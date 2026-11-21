@@ -4,6 +4,7 @@ import {
   fetchModelStatus,
   listInstalledModels,
   downloadModel,
+  cancelDownload,
   importOfflineModel,
   listenToDownloadProgress,
   InstalledModelInfo,
@@ -32,11 +33,17 @@ export const ModelsIndexing: React.FC = () => {
 
     let unlistenFn: (() => void) | null = null;
     listenToDownloadProgress((p) => {
-      setProgress(p.percentage);
-      const dlMb = (p.downloadedBytes / (1024 * 1024)).toFixed(1);
-      const totalMb = (p.totalBytes / (1024 * 1024)).toFixed(1);
-      setProgressText(`${dlMb} / ${totalMb} MB (${p.percentage.toFixed(0)}%)`);
-      if (p.percentage >= 100 || p.status === 'complete') {
+      const pct = typeof p.percentage === 'number' && !isNaN(p.percentage) ? p.percentage : 0;
+      setProgress(pct);
+      const dl = typeof p.downloadedBytes === 'number' && !isNaN(p.downloadedBytes) ? p.downloadedBytes : 0;
+      const tot = typeof p.totalBytes === 'number' && !isNaN(p.totalBytes) ? p.totalBytes : 0;
+      const dlMb = (dl / (1024 * 1024)).toFixed(1);
+      const totalMb = (tot / (1024 * 1024)).toFixed(1);
+      const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0
+        ? ` · ${p.speedMbps.toFixed(1)} MB/s`
+        : '';
+      setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
+      if (pct >= 100 || p.status === 'complete') {
         listInstalledModels().then(setModels);
       }
     }).then((fn) => {
@@ -66,7 +73,22 @@ export const ModelsIndexing: React.FC = () => {
       setDownloading(null);
       setProgress(0);
       setProgressText('');
-      alert(`Model download failed: ${err instanceof Error ? err.message : String(err)}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.toLowerCase().includes('cancel')) {
+        alert(`Model download failed: ${msg}`);
+      }
+      listInstalledModels().then(setModels);
+    }
+  };
+
+  const handleCancel = async (modelName: string) => {
+    try {
+      await cancelDownload(modelName);
+    } finally {
+      setDownloading(null);
+      setProgress(0);
+      setProgressText('');
+      listInstalledModels().then(setModels);
     }
   };
 
@@ -144,16 +166,26 @@ export const ModelsIndexing: React.FC = () => {
               <div>
                 {m.installed ? (
                   <span style={{ fontSize: '12px', color: '#34d399', fontWeight: 600 }}>✓ Installed</span>
+                ) : downloading === m.name ? (
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', color: '#60a5fa', fontWeight: 500 }}>
+                      ⚡ {progressText || `Downloading ${progress.toFixed(0)}%`}
+                    </span>
+                    <button
+                      onClick={() => handleCancel(m.name)}
+                      style={{ padding: '5px 12px', borderRadius: '4px', background: '#dc2626', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                    >
+                      Stop
+                    </button>
+                  </div>
                 ) : (
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button
                       onClick={() => handleDownload(m.name)}
-                      disabled={downloading === m.name}
-                      style={{ padding: '6px 14px', borderRadius: '4px', background: '#2563eb', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 500 }}
+                      disabled={downloading !== null}
+                      style={{ padding: '6px 14px', borderRadius: '4px', background: '#2563eb', color: '#fff', border: 'none', cursor: downloading !== null ? 'not-allowed' : 'pointer', fontSize: '12px', fontWeight: 500 }}
                     >
-                      {downloading === m.name
-                        ? (progressText ? `Downloading (${progressText})` : `Downloading ${progress.toFixed(0)}%`)
-                        : 'Download'}
+                      Download
                     </button>
                     <button
                       onClick={() => handleImport(m.name)}

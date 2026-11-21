@@ -54,6 +54,9 @@ pub struct InstalledModelInfo {
     pub engine_version: String,
 }
 
+#[derive(Default)]
+pub struct ActiveDownloads(pub std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>);
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetItemDto {

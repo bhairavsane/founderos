@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use tokio::sync::mpsc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DownloadProgress {
     pub model_name: String,
     pub downloaded_bytes: u64,
@@ -106,76 +107,14 @@ impl ModelDownloader {
         &self,
         artifact: &ModelArtifact,
         progress_tx: Option<mpsc::UnboundedSender<DownloadProgress>>,
+        cancel_rx: tokio::sync::watch::Receiver<bool>,
     ) -> Result<PathBuf, RuntimeError> {
         if !self.models_dir.exists() {
             std::fs::create_dir_all(&self.models_dir)
                 .map_err(|e| RuntimeError::Embedding(format!("Failed to create models dir: {e}")))?;
         }
-
         let target_path = self.models_dir.join(&artifact.filename);
-        if target_path.exists() && std::fs::metadata(&target_path).map(|m| m.len() >= artifact.size_bytes).unwrap_or(false) {
-            return Ok(target_path);
-        }
-
-        let part_path = self.models_dir.join(format!("{}.part", artifact.filename));
-        let client = reqwest::Client::builder()
-            .user_agent("FounderOS/0.1.0")
-            .build()
-            .map_err(|e| RuntimeError::Embedding(format!("HTTP client error: {e}")))?;
-
-        let mut res = client
-            .get(&artifact.url)
-            .send()
-            .await
-            .map_err(|e| RuntimeError::Embedding(format!("HTTP request failed: {e}")))?;
-
-        let status = res.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-            return Err(RuntimeError::Embedding(format!(
-                "Hugging Face gated access required for {} (HTTP {}). Please import pre-downloaded .gguf weights via the 'Import' button.",
-                artifact.name, status
-            )));
-        }
-        if !status.is_success() {
-            return Err(RuntimeError::Embedding(format!("Server returned HTTP: {status}")));
-        }
-
-        let total = res.content_length().unwrap_or(artifact.size_bytes);
-        let mut file = std::fs::File::create(&part_path)
-            .map_err(|e| RuntimeError::Embedding(format!("Failed to create download file: {e}")))?;
-
-        let mut downloaded: u64 = 0;
-        let mut last_reported = 0;
-        use std::io::Write;
-
-        while let Some(chunk) = res.chunk().await.map_err(|e| RuntimeError::Embedding(format!("Stream error: {e}")))? {
-            file.write_all(&chunk)
-                .map_err(|e| RuntimeError::Embedding(format!("Write error: {e}")))?;
-            downloaded += chunk.len() as u64;
-
-            if downloaded - last_reported >= 1024 * 1024 || downloaded == total {
-                last_reported = downloaded;
-                let pct = if total > 0 { (downloaded as f64 / total as f64) * 100.0 } else { 0.0 };
-                if let Some(ref tx) = progress_tx {
-                    let _ = tx.send(DownloadProgress {
-                        model_name: artifact.name.clone(),
-                        downloaded_bytes: downloaded,
-                        total_bytes: total,
-                        percentage: pct.min(100.0),
-                        speed_mbps: 0.0,
-                        status: if downloaded >= total { "complete".into() } else { "downloading".into() },
-                    });
-                }
-            }
-        }
-
-        file.flush().map_err(|e| RuntimeError::Embedding(format!("Flush error: {e}")))?;
-        drop(file);
-
-        std::fs::rename(&part_path, &target_path)
-            .map_err(|e| RuntimeError::Embedding(format!("Failed to finalize model file: {e}")))?;
-
-        Ok(target_path)
+        crate::parallel_downloader::download_parallel(artifact, &target_path, progress_tx, cancel_rx).await
     }
 
     pub async fn simulate_download(

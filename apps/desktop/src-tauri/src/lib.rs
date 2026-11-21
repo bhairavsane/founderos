@@ -1,8 +1,10 @@
 pub mod commands;
 pub mod dto;
+pub mod model_commands;
 pub mod paths;
 
 use commands::*;
+use model_commands::*;
 use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
 use founderos_runtime::DeterministicSidecarProvider;
@@ -38,6 +40,7 @@ pub fn run() {
         .manage(retriever)
         .manage(pipeline)
         .manage(storage)
+        .manage(dto::ActiveDownloads::default())
         .invoke_handler(tauri::generate_handler![
             search,
             ask,
@@ -45,6 +48,7 @@ pub fn run() {
             get_model_status,
             list_installed_models,
             download_model,
+            cancel_download,
             import_model,
             open_source_file,
             index_directory

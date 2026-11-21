@@ -157,6 +157,13 @@ export async function downloadModel(modelName: string): Promise<string> {
   throw new Error('Tauri backend is not available. Please run inside the FounderOS desktop app.');
 }
 
+export async function cancelDownload(modelName: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    return invoke<void>('cancel_download', { modelName });
+  }
+}
+
 export async function importOfflineModel(sourcePath: string, modelName: string): Promise<string> {
   const invoke = await getInvoke();
   if (invoke) {
