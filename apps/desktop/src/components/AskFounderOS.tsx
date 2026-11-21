@@ -15,30 +15,9 @@ export const AskFounderOS: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: 'm1',
-      sender: 'user',
-      text: 'What did Xerophylla agree to in our meeting and what was the quote?',
-    },
-    {
-      id: 'm2',
+      id: 'welcome',
       sender: 'assistant',
-      text: 'During the 10-minute client discussion, Xerophylla Corp agreed to contract pricing of $43,820 after final scope review.',
-      citations: [
-        {
-          fileName: 'client_call_10min.wav',
-          filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-          citationType: 'derived',
-          evidence: 'Whisper STT lexical index matching $43,820',
-          timestampOrPage: '07:20 - 07:50',
-        },
-        {
-          fileName: 'client_call_10min.wav',
-          filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-          citationType: 'native',
-          evidence: '768-d acoustic segment vector alignment for contract terms',
-          timestampOrPage: '07:20 - 07:50',
-        },
-      ],
+      text: 'Ask any question across your company documents, pitch decks, meeting audio, and financials. Answers are grounded in your private indexed records with verifiable citations.',
     },
   ]);
 

@@ -181,4 +181,33 @@ impl SqliteStorage {
         }
         Ok(chunks)
     }
+
+    pub fn list_all_assets(&self) -> Result<Vec<Asset>, StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut stmt = conn.prepare(
+            "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
+             FROM assets ORDER BY modified_at DESC",
+        ).map_err(|e| StorageError::Database(e.to_string()))?;
+        let rows = stmt.query_map([], |row| {
+            let status = match row.get::<_, String>(9)?.as_str() {
+                "indexed" => AssetStatus::Indexed,
+                "processing" => AssetStatus::Processing,
+                "failed" => AssetStatus::Failed,
+                _ => AssetStatus::Pending,
+            };
+            Ok(Asset {
+                id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
+                file_path: row.get(1)?, file_name: row.get(2)?, mime_type: row.get(3)?,
+                file_size: row.get::<_, i64>(4)? as u64, sha256: row.get(5)?,
+                created_at: Utc::now(), modified_at: Utc::now(), indexed_at: None, status,
+                metadata: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or(serde_json::json!({})),
+            })
+        }).map_err(|e| StorageError::Database(e.to_string()))?;
+
+        let mut assets = Vec::new();
+        for r in rows {
+            assets.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+        }
+        Ok(assets)
+    }
 }

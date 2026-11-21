@@ -53,3 +53,15 @@ pub struct InstalledModelInfo {
     pub size_bytes: u64,
     pub engine_version: String,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetItemDto {
+    pub id: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub mime_type: String,
+    pub file_size: u64,
+    pub status: String,
+    pub indexed_at: String,
+}

@@ -23,31 +23,7 @@ export async function searchFounderOS(queryText: string, modality: Modality | 'a
   if (invoke) {
     return invoke<SearchResultItem[]>('search', { queryText, modality });
   }
-
-  // Fallback dev mock
-  return [
-    {
-      id: 'mock-1',
-      assetId: 'ast-1',
-      fileName: 'client_call_10min.wav',
-      filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-      modality: 'audio',
-      snippet: 'Client Xerophylla Corp agreed to contract pricing of $43,820 after review.',
-      timestampOrPage: '07:20 - 07:50',
-      score: 0.95,
-      matchType: 'hybrid_fused',
-    },
-    {
-      id: 'mock-2',
-      assetId: 'ast-2',
-      fileName: 'financial_plan.txt',
-      filePath: '/Users/bhairav/Documents/founderos/data/financial_plan.txt',
-      modality: 'text',
-      snippet: 'FounderOS Q3 budget allocation for deep tech R&D and team hiring.',
-      score: 0.88,
-      matchType: 'vector_semantic',
-    },
-  ];
+  return [];
 }
 
 export async function askFounderOS(question: string): Promise<{ answer: string; citations: CitationItem[] }> {
@@ -55,25 +31,9 @@ export async function askFounderOS(question: string): Promise<{ answer: string; 
   if (invoke) {
     return invoke<{ answer: string; citations: CitationItem[] }>('ask', { question });
   }
-
   return {
-    answer: 'According to meeting recordings and financial notes, Xerophylla Corp agreed to contract pricing of $43,820 during the review discussion.',
-    citations: [
-      {
-        fileName: 'client_call_10min.wav',
-        filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-        citationType: 'derived',
-        evidence: 'Whisper STT transcript token index matching $43,820',
-        timestampOrPage: '07:20 - 07:50',
-      },
-      {
-        fileName: 'client_call_10min.wav',
-        filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-        citationType: 'native',
-        evidence: '768-d acoustic vector similarity for pricing terms',
-        timestampOrPage: '07:20 - 07:50',
-      },
-    ],
+    answer: 'No grounded documents indexed yet. Index your company folder in Knowledge Library to enable grounded answers.',
+    citations: [],
   };
 }
 
@@ -82,27 +42,7 @@ export async function fetchAssets(): Promise<AssetItem[]> {
   if (invoke) {
     return invoke<AssetItem[]>('list_assets');
   }
-
-  return [
-    {
-      id: 'ast-1',
-      fileName: 'financial_plan.txt',
-      filePath: '/Users/bhairav/Documents/founderos/data/financial_plan.txt',
-      mimeType: 'text/plain',
-      fileSize: 1048576,
-      status: 'indexed',
-      indexedAt: '2026-11-21 14:15',
-    },
-    {
-      id: 'ast-2',
-      fileName: 'client_call_10min.wav',
-      filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-      mimeType: 'audio/wav',
-      fileSize: 19200000,
-      status: 'indexed',
-      indexedAt: '2026-11-21 14:18',
-    },
-  ];
+  return [];
 }
 
 export async function fetchModelStatus(): Promise<ModelConfigState> {
