@@ -17,6 +17,17 @@ impl InMemoryVectorStore {
             records: RwLock::new(Vec::new()),
         }
     }
+
+    pub fn with_records(signature: VectorSignature, records: Vec<VectorRecord>) -> Self {
+        let valid: Vec<VectorRecord> = records
+            .into_iter()
+            .filter(|r| r.is_compatible_with(&signature))
+            .collect();
+        Self {
+            signature,
+            records: RwLock::new(valid),
+        }
+    }
 }
 
 #[async_trait]
