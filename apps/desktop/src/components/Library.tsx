@@ -124,36 +124,44 @@ export const Library: React.FC = () => {
             </tr>
           </thead>
           <tbody>
-            {assets.map((a) => (
-              <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: '12px 16px', fontWeight: 500, color: 'var(--text)' }}>{a.fileName}</td>
-                <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.mimeType}</td>
-                <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{formatBytes(a.fileSize)}</td>
-                <td style={{ padding: '12px 16px' }}>
-                  <span style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    background: a.status === 'indexed' ? '#064e3b' : '#374151',
-                    color: a.status === 'indexed' ? '#34d399' : '#9ca3af',
-                    textTransform: 'uppercase',
-                  }}>
-                    {a.status}
-                  </span>
-                </td>
-                <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.indexedAt}</td>
-                <td style={{ padding: '12px 16px' }}>
-                  <button
-                    onClick={() => openSourceFile(a.filePath)}
-                    title="Open Source"
-                    style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer' }}
-                  >
-                    <ExternalLink size={14} />
-                  </button>
+            {assets.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--muted)' }}>
+                  No documents indexed yet. Enter a directory path above to index your files.
                 </td>
               </tr>
-            ))}
+            ) : (
+              assets.map((a) => (
+                <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{ padding: '12px 16px', fontWeight: 500, color: 'var(--text)' }}>{a.fileName}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.mimeType}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{formatBytes(a.fileSize)}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      background: a.status === 'indexed' ? '#064e3b' : '#374151',
+                      color: a.status === 'indexed' ? '#34d399' : '#9ca3af',
+                      textTransform: 'uppercase',
+                    }}>
+                      {a.status}
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.indexedAt}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <button
+                      onClick={() => openSourceFile(a.filePath)}
+                      title="Open Source"
+                      style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer' }}
+                    >
+                      <ExternalLink size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

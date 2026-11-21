@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct SqliteStorage {
-    conn: Arc<Mutex<Connection>>,
+    pub(crate) conn: Arc<Mutex<Connection>>,
 }
 
 impl SqliteStorage {
@@ -38,6 +38,11 @@ impl SqliteStorage {
                 id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, chunk_index INTEGER NOT NULL,
                 modality TEXT NOT NULL, text_content TEXT, page_number INTEGER,
                 timestamp_start REAL, timestamp_end REAL, metadata TEXT NOT NULL,
+                FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS vectors (
+                id TEXT PRIMARY KEY, chunk_id TEXT NOT NULL, asset_id TEXT NOT NULL,
+                modality TEXT NOT NULL, signature TEXT NOT NULL, embedding BLOB NOT NULL,
                 FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(

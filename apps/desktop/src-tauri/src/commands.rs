@@ -1,4 +1,5 @@
 use crate::dto::*;
+use crate::paths::*;
 use founderos_domain::{Modality, SearchQuery};
 use founderos_pipeline::{FileScanner, HybridRetriever, IngestionPipeline, IndexingQueue};
 use std::path::Path;
@@ -112,28 +113,14 @@ pub async fn list_assets(
         .collect())
 }
 
-fn get_directory_size(path: &std::path::Path) -> u64 {
-    let mut total = 0;
-    if let Ok(entries) = std::fs::read_dir(path) {
-        for entry in entries.flatten() {
-            let p = entry.path();
-            if p.is_dir() {
-                total += get_directory_size(&p);
-            } else if let Ok(m) = entry.metadata() {
-                total += m.len();
-            }
-        }
-    }
-    total
-}
-
 #[tauri::command]
 pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
     let root = get_founderos_root();
     let bytes = get_directory_size(&root);
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
+    let is_ollama = check_ollama_online().await;
     Ok(ModelStatusPayload {
-        ollama_connected: true,
+        ollama_connected: is_ollama,
         embedding_model: "embeddinggemma-2:740m (Q8_0)".to_string(),
         dimension: 768,
         chat_model: "llama-3.2-3b-instruct (Q4_K_M)".to_string(),
@@ -141,17 +128,6 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
         storage_budget_gb: 10.0,
         storage_used_gb: used_gb,
     })
-}
-
-fn get_founderos_root() -> std::path::PathBuf {
-    let home = std::env::var("USERPROFILE")
-        .or_else(|_| std::env::var("HOME"))
-        .unwrap_or_else(|_| ".".to_string());
-    std::path::PathBuf::from(home).join(".founderos")
-}
-
-fn get_models_dir() -> std::path::PathBuf {
-    get_founderos_root().join("models")
 }
 
 #[tauri::command]
@@ -178,19 +154,24 @@ pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> 
 }
 
 #[tauri::command]
-pub async fn download_model(model_name: String) -> Result<String, String> {
+pub async fn download_model(window: tauri::Window, model_name: String) -> Result<String, String> {
+    use tauri::Emitter;
     let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
         .find_artifact(&model_name)
         .ok_or_else(|| format!("Unknown model: {model_name}"))?;
-    let path = match downloader.download_file(artifact, None).await {
-        Ok(p) => p,
-        Err(_) => downloader
-            .simulate_download(artifact, None)
-            .await
-            .map_err(|e| e.to_string())?,
-    };
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let win = window.clone();
+    tokio::spawn(async move {
+        while let Some(prog) = rx.recv().await {
+            let _ = win.emit("model-download-progress", &prog);
+        }
+    });
+    let path = downloader
+        .download_file(artifact, Some(tx))
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().to_string())
 }
 

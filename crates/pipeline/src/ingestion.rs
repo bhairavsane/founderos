@@ -39,6 +39,9 @@ impl IngestionPipeline {
         let sig = self.vector_repo.active_signature();
         let rec = VectorRecord::new(chunk.id, chunk.asset_id, m, sig, vec)
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        self.storage
+            .save_vectors(std::slice::from_ref(&rec))
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         self.vector_repo
             .insert_vectors(&[rec])
             .await

@@ -39,7 +39,8 @@ impl ModelDownloader {
     }
 
     pub fn is_model_installed(&self, filename: &str) -> bool {
-        self.models_dir.join(filename).exists()
+        let path = self.models_dir.join(filename);
+        path.exists() && std::fs::metadata(&path).map(|m| m.len() > 1024).unwrap_or(false)
     }
 
     pub fn get_model_path(&self, filename: &str) -> Option<PathBuf> {
@@ -112,7 +113,7 @@ impl ModelDownloader {
         }
 
         let target_path = self.models_dir.join(&artifact.filename);
-        if target_path.exists() && std::fs::metadata(&target_path).map(|m| m.len() > 0).unwrap_or(false) {
+        if target_path.exists() && std::fs::metadata(&target_path).map(|m| m.len() >= artifact.size_bytes).unwrap_or(false) {
             return Ok(target_path);
         }
 
@@ -206,8 +207,8 @@ impl ModelDownloader {
             tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
         }
 
-        // Write marker file for offline tests
-        std::fs::write(&target_path, b"FOUNDEROS_GGUF_MOCK_WEIGHTS")
+        // Write test weights for unit tests
+        std::fs::write(&target_path, vec![0u8; 2048])
             .map_err(|e| RuntimeError::Embedding(format!("Failed to save weights: {e}")))?;
 
         Ok(target_path)
@@ -224,7 +225,7 @@ mod tests {
         let downloader = ModelDownloader::new(temp_dir.clone());
 
         let artifact = downloader.manifest().embedding_text.clone();
-        assert_eq!(artifact.filename, "embeddinggemma-2-740m-q8_0.gguf");
+        assert_eq!(artifact.filename, "embeddinggemma-2-q8_0.gguf");
 
         let (tx, mut rx) = mpsc::unbounded_channel();
         let path = downloader.simulate_download(&artifact, Some(tx)).await.unwrap();

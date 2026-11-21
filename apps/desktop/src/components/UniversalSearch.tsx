@@ -81,84 +81,100 @@ export const UniversalSearch: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {filtered.map((r) => (
-          <div
-            key={r.id}
-            style={{
-              background: 'var(--card)',
-              border: '1px solid var(--border)',
-              borderRadius: '8px',
-              padding: '16px 20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text)' }}>{r.fileName}</span>
-                <span style={{
-                  fontSize: '11px',
-                  background: '#1a2238',
-                  color: '#60a5fa',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                  textTransform: 'uppercase',
-                  fontWeight: 600,
-                }}>
-                  {r.modality}
-                </span>
-                {r.timestampOrPage && (
-                  <span style={{ fontSize: '11px', color: 'var(--muted)' }}>({r.timestampOrPage})</span>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {r.timestampOrPage && (
+        {filtered.length === 0 ? (
+          <div style={{
+            background: 'var(--card)',
+            border: '1px solid var(--border)',
+            borderRadius: '8px',
+            padding: '36px 20px',
+            textAlign: 'center',
+            color: 'var(--muted)',
+            fontSize: '13px',
+          }}>
+            {query.trim()
+              ? `No matching records found for "${query}". Try indexing more files in Library.`
+              : 'Enter a search phrase above to query indexed company files and media.'}
+          </div>
+        ) : (
+          filtered.map((r) => (
+            <div
+              key={r.id}
+              style={{
+                background: 'var(--card)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '16px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text)' }}>{r.fileName}</span>
+                  <span style={{
+                    fontSize: '11px',
+                    background: '#1a2238',
+                    color: '#60a5fa',
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    textTransform: 'uppercase',
+                    fontWeight: 600,
+                  }}>
+                    {r.modality}
+                  </span>
+                  {r.timestampOrPage && (
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>({r.timestampOrPage})</span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {r.timestampOrPage && (
+                    <button
+                      onClick={() => setPlayingItem(r)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        background: '#1d4ed8',
+                        border: 'none',
+                        color: '#fff',
+                        fontSize: '12px',
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ▶ Play ({r.timestampOrPage})
+                    </button>
+                  )}
                   <button
-                    onClick={() => setPlayingItem(r)}
+                    onClick={() => handleOpenSource(r.filePath)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '4px',
-                      background: '#1d4ed8',
-                      border: 'none',
-                      color: '#fff',
+                      gap: '6px',
+                      background: '#1a2238',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text)',
                       fontSize: '12px',
                       padding: '6px 12px',
                       borderRadius: '6px',
                       cursor: 'pointer',
                     }}
                   >
-                    ▶ Play ({r.timestampOrPage})
+                    <ExternalLink size={12} />
+                    Open Source
                   </button>
-                )}
-                <button
-                  onClick={() => handleOpenSource(r.filePath)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: '#1a2238',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text)',
-                    fontSize: '12px',
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <ExternalLink size={12} />
-                  Open Source
-                </button>
+                </div>
+              </div>
+              <p style={{ fontSize: '13px', color: '#c4cad4', lineHeight: 1.5 }}>{r.snippet}</p>
+              <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'var(--muted)' }}>
+                <span>Score: {(r.score * 100).toFixed(1)}%</span>
+                <span>Match: {r.matchType.replace('_', ' ')}</span>
               </div>
             </div>
-            <p style={{ fontSize: '13px', color: '#c4cad4', lineHeight: 1.5 }}>{r.snippet}</p>
-            <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'var(--muted)' }}>
-              <span>Score: {(r.score * 100).toFixed(1)}%</span>
-              <span>Match: {r.matchType.replace('_', ' ')}</span>
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
 
       {playingItem && (

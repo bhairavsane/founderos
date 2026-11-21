@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { ModelConfigState } from '../types';
-import { fetchModelStatus, listInstalledModels, downloadModel, importOfflineModel, InstalledModelInfo } from '../services/api';
+import {
+  fetchModelStatus,
+  listInstalledModels,
+  downloadModel,
+  importOfflineModel,
+  listenToDownloadProgress,
+  InstalledModelInfo,
+} from '../services/api';
 
 export const ModelsIndexing: React.FC = () => {
   const [config, setConfig] = useState<ModelConfigState>({
@@ -16,32 +23,49 @@ export const ModelsIndexing: React.FC = () => {
   const [models, setModels] = useState<InstalledModelInfo[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
+  const [progressText, setProgressText] = useState<string>('');
   const [profile, setProfile] = useState<'lite' | 'standard' | 'performance'>('standard');
 
   useEffect(() => {
     fetchModelStatus().then(setConfig);
     listInstalledModels().then(setModels);
+
+    let unlistenFn: (() => void) | null = null;
+    listenToDownloadProgress((p) => {
+      setProgress(p.percentage);
+      const dlMb = (p.downloadedBytes / (1024 * 1024)).toFixed(1);
+      const totalMb = (p.totalBytes / (1024 * 1024)).toFixed(1);
+      setProgressText(`${dlMb} / ${totalMb} MB (${p.percentage.toFixed(0)}%)`);
+      if (p.percentage >= 100 || p.status === 'complete') {
+        listInstalledModels().then(setModels);
+      }
+    }).then((fn) => {
+      unlistenFn = fn;
+    });
+
+    return () => {
+      if (unlistenFn) unlistenFn();
+    };
   }, []);
 
   const handleDownload = async (modelName: string) => {
     setDownloading(modelName);
-    setProgress(15);
-    const interval = setInterval(() => {
-      setProgress((p) => (p >= 90 ? 95 : p + 15));
-    }, 150);
+    setProgress(0);
+    setProgressText('Connecting...');
     try {
       await downloadModel(modelName);
-      clearInterval(interval);
       setProgress(100);
+      setProgressText('Complete');
       setTimeout(() => {
         setDownloading(null);
         setProgress(0);
+        setProgressText('');
         listInstalledModels().then(setModels);
-      }, 400);
+      }, 500);
     } catch (err) {
-      clearInterval(interval);
       setDownloading(null);
       setProgress(0);
+      setProgressText('');
       alert(`Model download failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
@@ -127,7 +151,9 @@ export const ModelsIndexing: React.FC = () => {
                       disabled={downloading === m.name}
                       style={{ padding: '6px 14px', borderRadius: '4px', background: '#2563eb', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 500 }}
                     >
-                      {downloading === m.name ? `Downloading ${progress}%` : 'Download'}
+                      {downloading === m.name
+                        ? (progressText ? `Downloading (${progressText})` : `Downloading ${progress.toFixed(0)}%`)
+                        : 'Download'}
                     </button>
                     <button
                       onClick={() => handleImport(m.name)}

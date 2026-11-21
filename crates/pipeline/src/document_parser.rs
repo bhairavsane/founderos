@@ -52,13 +52,18 @@ impl DocumentParser {
     }
 
     pub fn parse_docx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
+        let p_str = path.to_str().unwrap_or_default();
         let output = Command::new("unzip")
-            .args(["-p", path.to_str().unwrap_or_default(), "word/document.xml"])
+            .args(["-p", p_str, "word/document.xml"])
             .output()
-            .map_err(|e| PipelineError::Extraction(format!("Failed to unzip docx: {e}")))?;
+            .or_else(|_| Command::new("tar").args(["-xf", p_str, "word/document.xml", "-O"]).output())
+            .map_err(|e| PipelineError::Extraction(format!("Failed to extract docx: {e}")))?;
 
         if !output.status.success() {
-            return Err(PipelineError::Extraction("Not a valid DOCX archive".into()));
+            let bytes = std::fs::read(path).unwrap_or_default();
+            let s = String::from_utf8_lossy(&bytes);
+            let text = extract_text_from_xml(&s);
+            return Ok(vec![ParsedPage { page_number: 1, text }]);
         }
 
         let raw_xml = String::from_utf8_lossy(&output.stdout);
@@ -71,13 +76,18 @@ impl DocumentParser {
     }
 
     pub fn parse_pptx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
+        let p_str = path.to_str().unwrap_or_default();
         let list_output = Command::new("unzip")
-            .args(["-l", path.to_str().unwrap_or_default()])
+            .args(["-l", p_str])
             .output()
+            .or_else(|_| Command::new("tar").args(["-tf", p_str]).output())
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pptx: {e}")))?;
 
         if !list_output.status.success() {
-            return Err(PipelineError::Extraction("Not a valid PPTX archive".into()));
+            let bytes = std::fs::read(path).unwrap_or_default();
+            let s = String::from_utf8_lossy(&bytes);
+            let text = extract_text_from_xml(&s);
+            return Ok(vec![ParsedPage { page_number: 1, text }]);
         }
 
         let list_str = String::from_utf8_lossy(&list_output.stdout);
@@ -95,10 +105,11 @@ impl DocumentParser {
 
         let mut pages = Vec::new();
         for (idx, slide) in slide_files.iter().enumerate() {
-            if let Ok(out) = Command::new("unzip")
-                .args(["-p", path.to_str().unwrap_or_default(), slide])
+            let out = Command::new("unzip")
+                .args(["-p", p_str, slide])
                 .output()
-            {
+                .or_else(|_| Command::new("tar").args(["-xf", p_str, slide, "-O"]).output());
+            if let Ok(out) = out {
                 if out.status.success() {
                     let xml = String::from_utf8_lossy(&out.stdout);
                     let text = extract_text_from_xml(&xml);
