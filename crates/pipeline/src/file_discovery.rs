@@ -58,7 +58,22 @@ fn is_ignored(path: &Path) -> bool {
     if name.starts_with('.') && name != "." {
         return true;
     }
-    matches!(name, "node_modules" | "target" | "dist" | "build" | "vendor" | ".git")
+    matches!(
+        name,
+        "node_modules"
+            | "target"
+            | "dist"
+            | "build"
+            | "vendor"
+            | ".git"
+            | "venv"
+            | ".venv"
+            | "__pycache__"
+            | "site-packages"
+            | "env"
+            | ".turbo"
+            | "coverage"
+    )
 }
 
 pub fn detect_mime_type(path: &Path) -> String {

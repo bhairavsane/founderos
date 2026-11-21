@@ -104,11 +104,14 @@ impl SqliteStorage {
 
     pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let sanitized = query.split_whitespace()
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
-            .filter(|w| !w.is_empty()).map(|w| format!("\"{w}\""))
-            .collect::<Vec<_>>().join(" OR ");
-        let match_expr = if sanitized.is_empty() { query.to_string() } else { sanitized };
+        let words: Vec<String> = query.split_whitespace()
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+            .filter(|w| !w.is_empty()).collect();
+        let filtered: Vec<String> = words.iter()
+            .filter(|w| !is_stop_word(w)).cloned().collect();
+        let active = if filtered.is_empty() { &words } else { &filtered };
+        let match_expr = active.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(" OR ");
+        let match_expr = if match_expr.is_empty() { query.to_string() } else { match_expr };
 
         let mut stmt = conn.prepare(
             "SELECT chunk_id, asset_id, bm25(chunks_fts) as rank, content FROM chunks_fts
@@ -130,6 +133,18 @@ impl SqliteStorage {
             results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
         }
         Ok(results)
+    }
+
+    pub fn get_chunk_text(&self, chunk_id: &Uuid) -> Result<Option<String>, StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut stmt = conn.prepare("SELECT text_content FROM chunks WHERE id = ?1")
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut rows = stmt.query_map(params![chunk_id.to_string()], |row| row.get(0))
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        match rows.next() {
+            Some(Ok(text)) => Ok(text),
+            _ => Ok(None),
+        }
     }
 
     pub fn get_asset(&self, id: &Uuid) -> Result<Option<Asset>, StorageError> {
@@ -215,4 +230,13 @@ impl SqliteStorage {
         }
         Ok(assets)
     }
+}
+
+fn is_stop_word(w: &str) -> bool {
+    matches!(
+        w.to_ascii_lowercase().as_str(),
+        "a" | "an" | "the" | "on" | "in" | "at" | "any" | "is" | "it" | "of" | "for"
+            | "with" | "app" | "about" | "from" | "to" | "and" | "or" | "what" | "which"
+            | "who" | "this" | "that" | "how" | "why" | "when" | "where" | "can" | "me"
+    )
 }

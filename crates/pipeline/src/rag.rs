@@ -85,22 +85,34 @@ fn build_citations(results: &[SearchResult]) -> Vec<Citation> {
 }
 
 fn synthesize_answer(question: &str, results: &[SearchResult], citations: &[Citation]) -> String {
-    let top = &results[0];
-    let sources: Vec<&str> = citations.iter().map(|c| c.file_name.as_str()).collect();
-    let unique_sources: Vec<&str> = {
-        let mut s = sources;
-        s.dedup();
-        s
-    };
+    if results.is_empty() {
+        return format!(
+            "No matching documents found for \"{}\".",
+            escape_injection(question)
+        );
+    }
 
+    let top = &results[0];
+    if top.score < 0.03
+        && top.match_type == MatchType::VectorSemantic
+        && top.snippet.contains("matching segment")
+    {
+        return format!(
+            "No relevant records found for \"{}\" in your indexed files. Please verify that the target folder has been indexed.",
+            escape_injection(question)
+        );
+    }
+
+    let sources: Vec<&str> = citations.iter().map(|c| c.file_name.as_str()).collect();
+    let mut unique_sources = sources;
+    unique_sources.dedup();
     let source_list = unique_sources.join(", ");
     let snippet_text = sanitize_snippet(&top.snippet);
 
     format!(
-        "Based on grounded records from [{source_list}]:\n\n\
+        "Found matching records in [{source_list}]:\n\n\
         \"{snippet_text}\"\n\n\
-        (Query: \"{}\" | Grounding: {} native/derived citation(s) verified)",
-        escape_injection(question),
+        (Grounded from {} verified source reference(s))",
         citations.len()
     )
 }
@@ -123,8 +135,8 @@ fn escape_injection(input: &str) -> String {
 
 fn sanitize_snippet(snippet: &str) -> String {
     let clean: String = snippet.chars().filter(|c| !c.is_control()).collect();
-    if clean.len() > 140 {
-        format!("{}...", &clean[..137])
+    if clean.len() > 400 {
+        format!("{}...", &clean[..397])
     } else {
         clean
     }
@@ -144,9 +156,9 @@ mod tests {
 
     #[test]
     fn test_snippet_sanitization() {
-        let long_str = "a".repeat(200);
+        let long_str = "a".repeat(500);
         let sanitized = sanitize_snippet(&long_str);
-        assert_eq!(sanitized.len(), 140);
+        assert_eq!(sanitized.len(), 400);
         assert!(sanitized.ends_with("..."));
     }
 }

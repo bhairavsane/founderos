@@ -133,15 +133,25 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn index_directory(
+    window: tauri::Window,
     pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
     dir_path: String,
 ) -> Result<usize, String> {
+    use tauri::Emitter;
     let scanner = FileScanner::default();
     let files = scanner
         .scan_directory(Path::new(&dir_path))
         .map_err(|e| e.to_string())?;
 
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let win = window.clone();
+    tokio::spawn(async move {
+        while let Some(prog) = rx.recv().await {
+            let _ = win.emit("indexing-progress", &prog);
+        }
+    });
+
     let queue = IndexingQueue::new(pipeline.inner().clone());
-    queue.process_batch(files, None).await.map_err(|e| e.to_string())
+    queue.process_batch(files, Some(tx)).await.map_err(|e| e.to_string())
 }
 

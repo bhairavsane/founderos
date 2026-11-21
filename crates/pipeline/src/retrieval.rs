@@ -101,9 +101,11 @@ impl HybridRetriever {
                 .map_err(|e| PipelineError::Search(e.to_string()))?
                 .ok_or_else(|| PipelineError::Search("Asset not found".to_string()))?;
 
-            let snippet = chunk_snippets
-                .remove(&chunk_id)
-                .unwrap_or_else(|| format!("{}: matching segment", asset.file_name));
+            let snippet = match chunk_snippets.remove(&chunk_id) {
+                Some(s) => s,
+                None => self.storage.get_chunk_text(&chunk_id).ok().flatten()
+                    .unwrap_or_else(|| format!("{}: matching segment", asset.file_name)),
+            };
 
             let match_type = chunk_types.get(&chunk_id).copied().unwrap_or(MatchType::VectorSemantic);
 
