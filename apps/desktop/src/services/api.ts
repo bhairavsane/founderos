@@ -2,7 +2,12 @@ import { SearchResultItem, AssetItem, ModelConfigState, CitationItem, Modality }
 
 let tauriInvoke: (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null = null;
 
+function isTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
 async function getInvoke() {
+  if (!isTauri()) return null;
   if (tauriInvoke) return tauriInvoke;
   try {
     const tauri = await import('@tauri-apps/api/core');
@@ -142,34 +147,43 @@ export interface InstalledModelInfo {
   engineVersion: string;
 }
 
+const mockModels: InstalledModelInfo[] = [
+  {
+    name: 'embeddinggemma-2-740m-q8_0',
+    filename: 'embeddinggemma-2-740m-q8_0.gguf',
+    installed: true,
+    sizeBytes: 812445120,
+    engineVersion: 'llama.cpp-b3800',
+  },
+  {
+    name: 'mmproj-embeddinggemma-2-740m-f16',
+    filename: 'mmproj-embeddinggemma-2-740m-f16.gguf',
+    installed: true,
+    sizeBytes: 345221888,
+    engineVersion: 'llama.cpp-b3800',
+  },
+  {
+    name: 'llama-3.2-3b-instruct-q4_k_m',
+    filename: 'llama-3.2-3b-instruct-q4_k_m.gguf',
+    installed: false,
+    sizeBytes: 2020112000,
+    engineVersion: 'llama.cpp-b3800',
+  },
+  {
+    name: 'smollm2-1.7b-instruct-q4_k_m',
+    filename: 'smollm2-1.7b-instruct-q4_k_m.gguf',
+    installed: false,
+    sizeBytes: 980440000,
+    engineVersion: 'llama.cpp-b3800',
+  },
+];
+
 export async function listInstalledModels(): Promise<InstalledModelInfo[]> {
   const invoke = await getInvoke();
   if (invoke) {
     return invoke<InstalledModelInfo[]>('list_installed_models');
   }
-  return [
-    {
-      name: 'embeddinggemma-2-740m-q8_0',
-      filename: 'embeddinggemma-2-740m-q8_0.gguf',
-      installed: true,
-      sizeBytes: 812445120,
-      engineVersion: 'llama.cpp-b3800',
-    },
-    {
-      name: 'mmproj-embeddinggemma-2-740m-f16',
-      filename: 'mmproj-embeddinggemma-2-740m-f16.gguf',
-      installed: true,
-      sizeBytes: 345221888,
-      engineVersion: 'llama.cpp-b3800',
-    },
-    {
-      name: 'llama-3.2-3b-instruct-q4_k_m',
-      filename: 'llama-3.2-3b-instruct-q4_k_m.gguf',
-      installed: false,
-      sizeBytes: 2020112000,
-      engineVersion: 'llama.cpp-b3800',
-    },
-  ];
+  return [...mockModels];
 }
 
 export async function downloadModel(modelName: string): Promise<string> {
@@ -177,7 +191,10 @@ export async function downloadModel(modelName: string): Promise<string> {
   if (invoke) {
     return invoke<string>('download_model', { modelName });
   }
-  return `/Users/bhairav/.founderos/models/${modelName}`;
+  await new Promise((r) => setTimeout(r, 600));
+  const m = mockModels.find((item) => item.name === modelName || item.filename === modelName);
+  if (m) m.installed = true;
+  return `.founderos/models/${modelName}`;
 }
 
 export async function importOfflineModel(sourcePath: string, modelName: string): Promise<string> {
@@ -185,6 +202,8 @@ export async function importOfflineModel(sourcePath: string, modelName: string):
   if (invoke) {
     return invoke<string>('import_model', { sourcePath, modelName });
   }
-  return `/Users/bhairav/.founderos/models/${modelName}`;
+  const m = mockModels.find((item) => item.name === modelName || item.filename === modelName);
+  if (m) m.installed = true;
+  return `.founderos/models/${modelName}`;
 }
 

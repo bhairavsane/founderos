@@ -9,10 +9,11 @@ use founderos_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 
 pub fn run() {
-    let sig = VectorSignature::canonical("metal", "canonical_v1");
+    let backend = if cfg!(target_os = "macos") { "metal" } else { "cpu" };
+    let sig = VectorSignature::canonical(backend, "canonical_v1");
     let storage = SqliteStorage::open_in_memory().expect("Failed to open SQLite");
     let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
-    let provider = Arc::new(DeterministicSidecarProvider::new("metal"));
+    let provider = Arc::new(DeterministicSidecarProvider::new(backend));
     let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(
         storage.clone(),
         vector_repo.clone(),

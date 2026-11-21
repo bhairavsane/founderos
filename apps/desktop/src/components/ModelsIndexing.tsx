@@ -27,7 +27,7 @@ export const ModelsIndexing: React.FC = () => {
     setDownloading(modelName);
     setProgress(15);
     const interval = setInterval(() => {
-      setProgress((p) => (p >= 90 ? 95 : p + 20));
+      setProgress((p) => (p >= 90 ? 95 : p + 15));
     }, 150);
     try {
       await downloadModel(modelName);
@@ -38,9 +38,11 @@ export const ModelsIndexing: React.FC = () => {
         setProgress(0);
         listInstalledModels().then(setModels);
       }, 400);
-    } catch {
+    } catch (err) {
       clearInterval(interval);
       setDownloading(null);
+      setProgress(0);
+      alert(`Model download failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 

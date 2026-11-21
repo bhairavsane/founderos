@@ -107,11 +107,16 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
     })
 }
 
+fn get_models_dir() -> std::path::PathBuf {
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_else(|_| ".".to_string());
+    std::path::PathBuf::from(home).join(".founderos").join("models")
+}
+
 #[tauri::command]
 pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
+    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
     let manifest = downloader.manifest();
     let artifacts = [
         &manifest.embedding_text,
@@ -134,9 +139,7 @@ pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> 
 
 #[tauri::command]
 pub async fn download_model(model_name: String) -> Result<String, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
+    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
         .find_artifact(&model_name)
@@ -150,9 +153,7 @@ pub async fn download_model(model_name: String) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn import_model(source_path: String, model_name: String) -> Result<String, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
+    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
         .find_artifact(&model_name)
@@ -173,7 +174,7 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
     let status = Command::new("xdg-open").arg(&file_path).status();
 
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd").args(["/C", "start", &file_path]).status();
+    let status = Command::new("cmd").args(["/C", "start", "", &file_path]).status();
 
     match status {
         Ok(s) if s.success() => Ok(()),

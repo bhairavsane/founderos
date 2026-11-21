@@ -89,6 +89,11 @@ impl ModelDownloader {
             )));
         }
 
+        if !self.models_dir.exists() {
+            std::fs::create_dir_all(&self.models_dir)
+                .map_err(|e| RuntimeError::Embedding(format!("Failed to create models dir: {e}")))?;
+        }
+
         let target_path = self.models_dir.join(&artifact.filename);
         std::fs::copy(source_path, &target_path)
             .map_err(|e| RuntimeError::Embedding(format!("Failed to copy model: {e}")))?;
@@ -101,6 +106,11 @@ impl ModelDownloader {
         artifact: &ModelArtifact,
         progress_tx: Option<mpsc::UnboundedSender<DownloadProgress>>,
     ) -> Result<PathBuf, RuntimeError> {
+        if !self.models_dir.exists() {
+            std::fs::create_dir_all(&self.models_dir)
+                .map_err(|e| RuntimeError::Embedding(format!("Failed to create models dir: {e}")))?;
+        }
+
         let target_path = self.models_dir.join(&artifact.filename);
         let total = artifact.size_bytes;
 

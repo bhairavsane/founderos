@@ -33,6 +33,7 @@ pub struct SearchResultDto {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelStatusPayload {
     pub ollama_connected: bool,
     pub embedding_model: String,
@@ -44,6 +45,7 @@ pub struct ModelStatusPayload {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InstalledModelInfo {
     pub name: String,
     pub filename: String,

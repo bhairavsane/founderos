@@ -6,7 +6,7 @@ import { fetchAssets, openSourceFile, indexDirectory } from '../services/api';
 export const Library: React.FC = () => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
   const [indexing, setIndexing] = useState(false);
-  const [folderPath, setFolderPath] = useState('/Users/bhairav/Documents/founderos/data');
+  const [folderPath, setFolderPath] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -75,7 +75,7 @@ export const Library: React.FC = () => {
             type="text"
             value={folderPath}
             onChange={(e) => setFolderPath(e.target.value)}
-            placeholder="Enter directory path (e.g. /path/to/company/docs)"
+            placeholder="Enter directory path (e.g. C:\docs or /path/to/docs)"
             style={{
               flex: 1,
               background: '#0d111d',
