@@ -6,7 +6,6 @@ fn main() {
         let log_path = std::path::PathBuf::from(home).join(".founderos").join("crash.log");
         let msg = format!("PANIC: {info}\n");
         let _ = std::fs::write(log_path, &msg);
-        eprintln!("{msg}");
     }));
     founderos_tauri::run();
 }
