@@ -1,3 +1,4 @@
+pub mod ask;
 pub mod asset;
 pub mod chunk;
 pub mod citation;
@@ -6,6 +7,7 @@ pub mod modality;
 pub mod search;
 pub mod vector;
 
+pub use ask::{AskStreamEvent, SourceChunk};
 pub use asset::{Asset, AssetStatus};
 pub use chunk::Chunk;
 pub use citation::{Citation, CitationType};

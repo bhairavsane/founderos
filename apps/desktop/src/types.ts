@@ -76,3 +76,22 @@ export interface IndexingProgress {
   etaSeconds?: number;
   rssMb: number;
 }
+
+export interface SourceChunk {
+  chunkId: string;
+  assetId: string;
+  filePath: string;
+  displayName: string;
+  modality: Modality;
+  pageNumber?: number;
+  timestampStart?: number;
+  timestampEnd?: number;
+  excerpt: string;
+  score: number;
+}
+
+export type AskStreamEvent =
+  | { type: 'sources'; chunks: SourceChunk[] }
+  | { type: 'token'; text: string }
+  | { type: 'done'; cancelled: boolean }
+  | { type: 'error'; code: string; message: string };

@@ -62,6 +62,11 @@ pub struct ActiveIndexingRuns(
     pub std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<founderos_pipeline::IndexingQueue>>>>
 );
 
+#[derive(Clone, Default)]
+pub struct ActiveAskStreams(
+    pub std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>>>
+);
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetItemDto {

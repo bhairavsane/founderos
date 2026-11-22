@@ -8,6 +8,7 @@ pub mod ingestion;
 pub mod media_processor;
 pub mod progress;
 pub mod rag;
+pub mod rag_formatter;
 pub mod retrieval;
 
 pub use chunking::{AudioChunker, TextChunker};

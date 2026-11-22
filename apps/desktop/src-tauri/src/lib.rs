@@ -1,9 +1,11 @@
+pub mod ask_commands;
 pub mod commands;
 pub mod dto;
 pub mod indexing_commands;
 pub mod model_commands;
 pub mod paths;
 
+use ask_commands::*;
 use commands::*;
 use indexing_commands::*;
 use model_commands::*;
@@ -44,9 +46,12 @@ pub fn run() {
         .manage(storage)
         .manage(dto::ActiveDownloads::default())
         .manage(dto::ActiveIndexingRuns::default())
+        .manage(dto::ActiveAskStreams::default())
         .invoke_handler(tauri::generate_handler![
             search,
             ask,
+            ask_stream,
+            cancel_ask,
             list_assets,
             get_model_status,
             list_installed_models,

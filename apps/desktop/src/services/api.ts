@@ -1,4 +1,4 @@
-import { SearchResultItem, AssetItem, ModelConfigState, CitationItem, Modality } from '../types';
+import { SearchResultItem, AssetItem, ModelConfigState, CitationItem, Modality, AskStreamEvent } from '../types';
 
 let tauriInvoke: (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null = null;
 
@@ -191,5 +191,33 @@ export async function importOfflineModel(sourcePath: string, modelName: string):
     return invoke<string>('import_model', { sourcePath, modelName });
   }
   throw new Error('Tauri backend is not available.');
+}
+
+export async function askStream(
+  requestId: string,
+  question: string,
+  onEvent: (event: AskStreamEvent) => void
+): Promise<void> {
+  if (!isTauri()) {
+    onEvent({ type: 'sources', chunks: [] });
+    onEvent({ type: 'token', text: 'Tauri backend is not available.' });
+    onEvent({ type: 'done', cancelled: false });
+    return;
+  }
+  try {
+    const { invoke, Channel } = await import('@tauri-apps/api/core');
+    const channel = new Channel<AskStreamEvent>();
+    channel.onmessage = (event) => onEvent(event);
+    await invoke('ask_stream', { requestId, question, onEvent: channel });
+  } catch (err: unknown) {
+    onEvent({ type: 'error', code: 'INVOKE_ERROR', message: String(err) });
+  }
+}
+
+export async function cancelAsk(requestId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('cancel_ask', { requestId });
+  }
 }
 

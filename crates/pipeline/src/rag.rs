@@ -1,7 +1,11 @@
 use crate::error::PipelineError;
+use crate::rag_formatter::*;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{Citation, CitationType, MatchType, SearchQuery, SearchResult};
+use founderos_domain::{
+    AskStreamEvent, Citation, CitationType, SearchQuery, SearchResult, SourceChunk,
+};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,6 +22,78 @@ pub struct RAGService {
 impl RAGService {
     pub fn new(retriever: Arc<HybridRetriever>) -> Self {
         Self { retriever }
+    }
+
+    pub async fn ask_stream<F>(
+        &self,
+        question: &str,
+        is_cancelled: Arc<AtomicBool>,
+        mut on_event: F,
+    ) -> Result<(), PipelineError>
+    where
+        F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
+    {
+        if is_cancelled.load(Ordering::Relaxed) {
+            on_event(AskStreamEvent::Done { cancelled: true })?;
+            return Ok(());
+        }
+
+        let trimmed = question.trim();
+        if trimmed.is_empty() {
+            on_event(AskStreamEvent::Done { cancelled: false })?;
+            return Ok(());
+        }
+
+        let query = SearchQuery::new_text(trimmed);
+        let results = self.retriever.search(&query).await?;
+
+        if results.is_empty() {
+            on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
+            let msg = format!(
+                "No grounded evidence found in your indexed company records for: \"{}\". Please index relevant files or recordings first.",
+                escape_injection(trimmed)
+            );
+            on_event(AskStreamEvent::Token { text: msg })?;
+            on_event(AskStreamEvent::Done { cancelled: false })?;
+            return Ok(());
+        }
+
+        let chunks: Vec<SourceChunk> = results
+            .iter()
+            .take(5)
+            .map(|r| SourceChunk {
+                chunk_id: r.chunk_id.to_string(),
+                asset_id: r.asset_id.to_string(),
+                file_path: r.file_path.clone(),
+                display_name: r.file_name.clone(),
+                modality: r.modality,
+                page_number: None,
+                timestamp_start: None,
+                timestamp_end: None,
+                excerpt: sanitize_snippet(&r.snippet),
+                score: r.score,
+            })
+            .collect();
+
+        // 1. Emit Sources event FIRST
+        on_event(AskStreamEvent::Sources {
+            chunks: chunks.clone(),
+        })?;
+
+        // 2. Stream tokens with citation markers
+        let full_text = synthesize_stream_text(trimmed, &chunks);
+        let tokens = tokenize_text(&full_text);
+
+        for token in tokens {
+            if is_cancelled.load(Ordering::Relaxed) {
+                on_event(AskStreamEvent::Done { cancelled: true })?;
+                return Ok(());
+            }
+            on_event(AskStreamEvent::Token { text: token })?;
+        }
+
+        on_event(AskStreamEvent::Done { cancelled: false })?;
+        Ok(())
     }
 
     pub async fn ask(&self, question: &str) -> Result<GroundedAnswer, PipelineError> {
@@ -61,7 +137,7 @@ fn build_citations(results: &[SearchResult]) -> Vec<Citation> {
         .take(5)
         .map(|r| {
             let citation_type = match r.match_type {
-                MatchType::VectorSemantic => CitationType::Native,
+                founderos_domain::MatchType::VectorSemantic => CitationType::Native,
                 _ => CitationType::Derived,
             };
             let loc_info = r.timestamp_or_page.as_deref().unwrap_or("general");
@@ -82,64 +158,6 @@ fn build_citations(results: &[SearchResult]) -> Vec<Citation> {
             }
         })
         .collect()
-}
-
-fn synthesize_answer(question: &str, results: &[SearchResult], citations: &[Citation]) -> String {
-    if results.is_empty() {
-        return format!(
-            "No matching documents found for \"{}\".",
-            escape_injection(question)
-        );
-    }
-
-    let top = &results[0];
-    if top.score < 0.03
-        && top.match_type == MatchType::VectorSemantic
-        && top.snippet.contains("matching segment")
-    {
-        return format!(
-            "No relevant records found for \"{}\" in your indexed files. Please verify that the target folder has been indexed.",
-            escape_injection(question)
-        );
-    }
-
-    let sources: Vec<&str> = citations.iter().map(|c| c.file_name.as_str()).collect();
-    let mut unique_sources = sources;
-    unique_sources.dedup();
-    let source_list = unique_sources.join(", ");
-    let snippet_text = sanitize_snippet(&top.snippet);
-
-    format!(
-        "Found matching records in [{source_list}]:\n\n\
-        \"{snippet_text}\"\n\n\
-        (Grounded from {} verified source reference(s))",
-        citations.len()
-    )
-}
-
-fn match_type_label(m: &MatchType) -> &'static str {
-    match m {
-        MatchType::VectorSemantic => "768-d Semantic Vector",
-        MatchType::LexicalFts => "Lexical FTS5 Exact Match",
-        MatchType::HybridFused => "Reciprocal Rank Fused (Hybrid)",
-    }
-}
-
-fn escape_injection(input: &str) -> String {
-    input
-        .chars()
-        .filter(|c| !c.is_control() && *c != '<' && *c != '>')
-        .take(120)
-        .collect()
-}
-
-fn sanitize_snippet(snippet: &str) -> String {
-    let clean: String = snippet.chars().filter(|c| !c.is_control()).collect();
-    if clean.len() > 400 {
-        format!("{}...", &clean[..397])
-    } else {
-        clean
-    }
 }
 
 #[cfg(test)]
