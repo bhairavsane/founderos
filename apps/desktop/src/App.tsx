@@ -4,6 +4,7 @@ import { UniversalSearch } from './components/UniversalSearch';
 import { AskFounderOS } from './components/AskFounderOS';
 import { Library } from './components/Library';
 import { ModelsIndexing } from './components/ModelsIndexing';
+import { WatcherStatusBar } from './components/WatcherStatusBar';
 import { NavTab } from './types';
 
 export const App: React.FC = () => {
@@ -12,12 +13,15 @@ export const App: React.FC = () => {
   return (
     <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden' }}>
       <Sidebar currentTab={currentTab} onSelectTab={setCurrentTab} />
-      <main style={{ flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
-        {currentTab === 'search' && <UniversalSearch />}
-        {currentTab === 'ask' && <AskFounderOS />}
-        {currentTab === 'library' && <Library />}
-        {currentTab === 'models' && <ModelsIndexing />}
-      </main>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+        <main style={{ flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
+          {currentTab === 'search' && <UniversalSearch />}
+          {currentTab === 'ask' && <AskFounderOS />}
+          {currentTab === 'library' && <Library />}
+          {currentTab === 'models' && <ModelsIndexing />}
+        </main>
+        <WatcherStatusBar />
+      </div>
     </div>
   );
 };
