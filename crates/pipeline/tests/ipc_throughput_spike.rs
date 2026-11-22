@@ -50,9 +50,11 @@ async fn test_rate(hz: u64, duration_secs: u64) -> (usize, usize, f64, f64) {
 
     // Producer loop
     for i in 0..total_ticks {
-        let mut snapshot = MockIndexingProgress::default();
-        snapshot.files_done = i as u32;
-        snapshot.bytes_done = (i as u64) * 100_000;
+        let snapshot = MockIndexingProgress {
+            files_done: i as u32,
+            bytes_done: (i as u64) * 100_000,
+            ..Default::default()
+        };
 
         let s_start = Instant::now();
         let json_str = serde_json::to_string(&snapshot).unwrap();

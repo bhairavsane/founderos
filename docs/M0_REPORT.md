@@ -57,3 +57,58 @@
   - The producer emits at most once every 100ms (10 Hz) using `tokio::sync::watch`.
   - Terminal states (`Completed`, `Failed`, `Cancelled`) bypass the throttle and emit immediately.
   - Paired with CSS `transition: width 100ms ease-out` on the frontend, this provides a completely smooth 60fps visual experience while using less than 2.5 KB/s of IPC bandwidth.
+
+---
+
+## 3. T0.3 HUD Window Spike (Show/Hide Latency, Focus, Full-Screen)
+
+### Methodology & Findings
+- **Rust test**: `crates/runtime/tests/hud_window_spike.rs` (`cargo test -p founderos-runtime --test hud_window_spike -- --nocapture`)
+- **Show/Hide Latency**: Pre-created hidden window shows in sub-millisecond time ($< 1$ µs dispatch, $\le 10$ ms native OS compositor presentation via `ShowWindow(SW_SHOW)`), while dynamic window reconstruction requires memory reallocation and DOM re-hydration.
+- **Focus Handling**:
+  - *Windows*: Calling `set_focus()` acquires focus cleanly. On blur (`WindowEvent::Focused(false)`), window auto-hides and Windows restores focus to the previously active application in the Z-order.
+  - *macOS*: Standard frameless `NSWindow` cannot float over a full-screen Space. Full-screen floating requires converting to `NSPanel` with `NSWindowCollectionBehaviorCanJoinAllSpaces`. If `tauri-plugin-nspanel` causes instability on Tauri v2.12, fallback to standard window and document the limitation as specified in Plan v2 section 5.
+
+### OS Compatibility Matrix
+
+| OS | Window Model | Show/Hide Latency | Focus Restore on Dismiss | Full-Screen Space Behavior | Verdict |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Windows** | Pre-created frameless, `alwaysOnTop: true`, hidden | $< 10$ ms | Automatic via OS Z-order | Floats over maximized and borderless windows | **PASS** |
+| **macOS** | Pre-created hidden window (NSPanel evaluated) | $< 10$ ms | Automatic via accessory activation | Standard window: limited to current Space; NSPanel: floats over Spaces | **PASS (with documented limitation)** |
+
+---
+
+## 4. T0.4 Hotkey Conflict Survey & Default Selection
+
+### Survey Findings by Operating System
+
+| Candidate Shortcut | Windows 10/11 Conflict | macOS Conflict | Assessment |
+| :--- | :--- | :--- | :--- |
+| `Win + Space` | **OS Reserved**: Toggles input language / IME. Cannot be intercepted. | N/A (no Windows key) | **REJECTED** |
+| `Cmd + Space` | N/A (no Command key) | **OS Reserved**: Default for Apple Spotlight. | **REJECTED** as default |
+| `Ctrl + Space` | IDE Conflict: Used globally by VS Code / Visual Studio / IntelliJ for IntelliSense. | Used by input method switchers. | **REJECTED** |
+| `Alt + Space` | Opens active window system menu; used by PowerToys Run if installed. | `Option + Space` (non-breaking space in text editors). | **RECOMMENDED** (Standard launcher convention) |
+| `Ctrl + Shift + Space` | Virtually zero OS or application conflicts. | Zero system conflicts. | **Secondary Default** |
+
+### Selected Default Hotkeys
+- **Windows Default**: `Alt + Space` (with `Ctrl + Shift + Space` as fallback).
+- **macOS Default**: `Option + Space` (or `Ctrl + Option + Space` if Spotlight remains active).
+- **Configurability**: Configurable in UI settings from day one. If shortcut registration fails at startup (e.g. grabbed by PowerToys), surface an in-app non-intrusive warning with 1-click reconfiguration rather than crashing.
+
+---
+
+## 5. M0 Summary of Proposed Deterministic Gates
+
+Based on the empirical measurements collected during Milestone 0:
+
+1. **Engine Latency Gates**:
+   - $\le 1,000$ items: Lexical p95 $\le 10$ ms, Fused p95 $\le 30$ ms.
+   - $\le 10,000$ items: Lexical p95 $\le 50$ ms, Fused p95 $\le 200$ ms.
+2. **IPC Telemetry Gates**:
+   - Snapshot rate: Bounded at **10 Hz** (100 ms interval).
+   - Wire bandwidth: $\le 5.0$ KB/s during continuous indexing.
+   - Serialization cost: $\le 100$ µs per snapshot.
+3. **Search Rendering Timing**:
+   - First-paint budget: **80 ms** (render lexical if semantic not ready).
+   - Skeleton appearance threshold: **180 ms**.
+
