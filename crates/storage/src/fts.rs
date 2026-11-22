@@ -5,10 +5,41 @@ use uuid::Uuid;
 pub fn is_stop_word(w: &str) -> bool {
     matches!(
         w.to_ascii_lowercase().as_str(),
-        "a" | "an" | "the" | "on" | "in" | "at" | "any" | "is" | "it" | "of" | "for"
-            | "with" | "app" | "about" | "from" | "to" | "and" | "or" | "what" | "which"
-            | "who" | "this" | "that" | "how" | "why" | "when" | "where" | "can" | "me"
-            | "tell" | "give" | "find" | "show" | "information" | "info" | "some"
+        "a" | "an"
+            | "the"
+            | "on"
+            | "in"
+            | "at"
+            | "any"
+            | "is"
+            | "it"
+            | "of"
+            | "for"
+            | "with"
+            | "app"
+            | "about"
+            | "from"
+            | "to"
+            | "and"
+            | "or"
+            | "what"
+            | "which"
+            | "who"
+            | "this"
+            | "that"
+            | "how"
+            | "why"
+            | "when"
+            | "where"
+            | "can"
+            | "me"
+            | "tell"
+            | "give"
+            | "find"
+            | "show"
+            | "information"
+            | "info"
+            | "some"
     )
 }
 
@@ -18,11 +49,7 @@ pub fn extract_active_keywords(query: &str) -> Vec<String> {
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
         .filter(|w| !w.is_empty())
         .collect();
-    let filtered: Vec<String> = words
-        .iter()
-        .filter(|w| !is_stop_word(w))
-        .cloned()
-        .collect();
+    let filtered: Vec<String> = words.iter().filter(|w| !is_stop_word(w)).cloned().collect();
     if filtered.is_empty() {
         words
     } else {
@@ -48,7 +75,11 @@ pub fn search_fts_internal(
 ) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
     let active = extract_active_keywords(query);
     let match_expr = build_fts_query(&active, " AND ");
-    let match_expr = if match_expr.is_empty() { query.to_string() } else { match_expr };
+    let match_expr = if match_expr.is_empty() {
+        query.to_string()
+    } else {
+        match_expr
+    };
 
     let mut stmt = conn
         .prepare(

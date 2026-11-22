@@ -18,6 +18,43 @@ pub trait ChatAdapter: Send + Sync {
     fn is_model_multimodal(&self, model: &str) -> bool;
 }
 
+pub const RAG_SYSTEM_PROMPT: &str = "\
+You are FounderOS, a private company intelligence assistant.\n\
+Answer the question in plain language in 1 to 5 short sentences or bullets.\n\
+Cite inline as [n] using only the provided numbered sources.\n\
+Never write a sources section or bibliography.\n\
+Never repeat or quote the context block.\n\
+If the evidence does not answer the question, say 'I could not find this in your files.'";
+
+pub fn clean_model_answer(raw: &str) -> String {
+    let mut cleaned = raw.to_string();
+    for stop in &[
+        "### Sources",
+        "### Sources & Evidence",
+        "### Evidence",
+        "Sources & Evidence:",
+        "Sources:",
+    ] {
+        if let Some(pos) = cleaned.find(stop) {
+            cleaned.truncate(pos);
+        }
+    }
+
+    let filtered: Vec<&str> = cleaned
+        .lines()
+        .filter(|line| {
+            let t = line.trim();
+            !t.starts_with("[Source:")
+                && !t.starts_with("[Evidence")
+                && !t.starts_with("Evidence:")
+                && !t.starts_with(
+                    "FounderOS, a private company intelligence assistant, provides evidence-based",
+                )
+        })
+        .collect();
+    filtered.join("\n").trim().to_string()
+}
+
 pub struct OllamaChatAdapter {
     base_url: String,
     client: reqwest::Client,
@@ -32,13 +69,18 @@ impl OllamaChatAdapter {
     }
 
     pub fn check_multimodal_heuristic(model: &str) -> bool {
-        let lower = model.to_ascii_lowercase();
-        lower.contains("vision")
-            || lower.contains("llava")
-            || lower.contains("minicpm")
-            || lower.contains("moondream")
-            || lower.contains("qwen-vl")
-            || lower.contains("vl")
+        let l = model.to_ascii_lowercase();
+        l.contains("vision") || l.contains("llava") || l.contains("minicpm")
+            || l.contains("moondream") || l.contains("qwen-vl") || l.contains("vl")
+    }
+
+    pub fn build_prompt(query: &str, context_chunks: &[String]) -> String {
+        let mut prompt = String::new();
+        for (i, chunk) in context_chunks.iter().enumerate() {
+            prompt.push_str(&format!("[{}] {}\n", i + 1, chunk));
+        }
+        prompt.push_str(&format!("\nQuestion: {query}\n"));
+        prompt
     }
 
     pub async fn select_best_chat_model(&self) -> String {
@@ -58,6 +100,48 @@ impl OllamaChatAdapter {
         }
         "qwen2.5-coder:3b".to_string()
     }
+
+    async fn send_chat_request(
+        &self,
+        model: &str,
+        messages: &[OllamaChatMessage],
+        options: Option<serde_json::Value>,
+    ) -> Result<OllamaChatResponse, RuntimeError> {
+        let url = format!("{}/api/chat", self.base_url);
+        let req = OllamaChatRequest {
+            model: model.to_string(),
+            messages: messages.to_vec(),
+            stream: false,
+            options: options.clone(),
+        };
+        let res = self.client.post(&url).json(&req).send().await
+            .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
+
+        let res = if !res.status().is_success() {
+            let fallback_model = self.select_best_chat_model().await;
+            if fallback_model != model {
+                let req_fb = OllamaChatRequest {
+                    model: fallback_model,
+                    messages: messages.to_vec(),
+                    stream: false,
+                    options,
+                };
+                self.client.post(&url).json(&req_fb).send().await
+                    .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
+            } else {
+                res
+            }
+        } else {
+            res
+        };
+
+        if !res.status().is_success() {
+            let status = res.status();
+            let err_txt = res.text().await.unwrap_or_default();
+            return Err(RuntimeError::Inference(format!("Chat error {status}: {err_txt}")));
+        }
+        res.json().await.map_err(|e| RuntimeError::Serialization(e.to_string()))
+    }
 }
 
 #[async_trait]
@@ -72,12 +156,12 @@ impl ChatAdapter for OllamaChatAdapter {
         query: &str,
         context_chunks: &[String],
         image_attachments: &[Vec<u8>],
-        citations: &[Citation],
+        _citations: &[Citation],
     ) -> Result<String, RuntimeError> {
         let is_mm = self.is_model_multimodal(model);
-        let mut prompt_content = "You are FounderOS, a private company intelligence assistant.\nAnswer the founder's question using ONLY the provided context below.\n\nCONTEXT:\n".to_string();
-        for (i, chunk) in context_chunks.iter().enumerate() {
-            prompt_content.push_str(&format!("[Evidence {}]: {}\n", i + 1, chunk));
+        let prompt_content = Self::build_prompt(query, context_chunks);
+        if std::env::var("FOUNDEROS_DUMP_PROMPT").as_deref() == Ok("1") {
+            eprintln!("[DEV_PROMPT_DUMP query=\"{query}\"]\n{prompt_content}\n[/DEV_PROMPT_DUMP]");
         }
 
         let images = if is_mm && !image_attachments.is_empty() {
@@ -86,72 +170,31 @@ impl ChatAdapter for OllamaChatAdapter {
             None
         };
 
-        prompt_content.push_str(&format!("\nQUESTION: {query}\nProvide a concise and grounded answer with precise citations.\n"));
-
         let chosen_model = if model.is_empty() || model == "auto" {
             self.select_best_chat_model().await
         } else {
             model.to_string()
         };
 
-        let req = OllamaChatRequest {
-            model: chosen_model.clone(),
-            messages: vec![OllamaChatMessage {
+        let messages = vec![
+            OllamaChatMessage {
+                role: "system".to_string(),
+                content: RAG_SYSTEM_PROMPT.to_string(),
+                images: None,
+            },
+            OllamaChatMessage {
                 role: "user".to_string(),
-                content: prompt_content.clone(),
-                images: images.clone(),
-            }],
-            stream: false,
-        };
+                content: prompt_content,
+                images,
+            },
+        ];
+        let options = Some(serde_json::json!({
+            "temperature": 0.1,
+            "stop": ["### Sources", "### Sources & Evidence", "### Evidence", "\nSources:", "\nSource:", "[Source:"]
+        }));
 
-        let url = format!("{}/api/chat", self.base_url);
-        let res = self
-            .client
-            .post(&url)
-            .json(&req)
-            .send()
-            .await
-            .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
-
-        let res = if !res.status().is_success() {
-            let fallback_model = self.select_best_chat_model().await;
-            if fallback_model != chosen_model {
-                let req_fallback = OllamaChatRequest {
-                    model: fallback_model,
-                    messages: vec![OllamaChatMessage {
-                        role: "user".to_string(),
-                        content: prompt_content,
-                        images,
-                    }],
-                    stream: false,
-                };
-                self.client.post(&url).json(&req_fallback).send().await
-                    .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
-            } else {
-                res
-            }
-        } else {
-            res
-        };
-
-        if !res.status().is_success() {
-            let status = res.status();
-            let err_txt = res.text().await.unwrap_or_default();
-            return Err(RuntimeError::Inference(format!("Chat error {status}: {err_txt}")));
-        }
-
-        let chat_res: OllamaChatResponse = res
-            .json()
-            .await
-            .map_err(|e| RuntimeError::Serialization(e.to_string()))?;
-
-        let mut answer = chat_res.message.content;
-        if !citations.is_empty() {
-            answer.push_str("\n\n### Sources & Evidence:\n");
-            for c in citations {
-                answer.push_str(&format!("- {}\n", c.format_citation()));
-            }
-        }
+        let chat_res = self.send_chat_request(&chosen_model, &messages, options).await?;
+        let answer = clean_model_answer(&chat_res.message.content);
         Ok(answer)
     }
 }

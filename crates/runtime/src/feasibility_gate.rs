@@ -54,9 +54,18 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_1_multimodal_embeddings(p: &DeterministicSidecarProvider) -> GateTestResult {
-        let t = p.embed_text("test text", TaskType::DocumentChunk).await.unwrap_or_default();
-        let i = p.embed(b"PNG_DATA", Modality::Image, TaskType::DocumentChunk).await.unwrap_or_default();
-        let a = p.embed(b"WAV_DATA", Modality::Audio, TaskType::DocumentChunk).await.unwrap_or_default();
+        let t = p
+            .embed_text("test text", TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
+        let i = p
+            .embed(b"PNG_DATA", Modality::Image, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
+        let a = p
+            .embed(b"WAV_DATA", Modality::Audio, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
         let ok = t.len() == 768 && i.len() == 768 && a.len() == 768;
         GateTestResult {
             test_id: 1,
@@ -68,7 +77,10 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_2_numeric_sanity(p: &DeterministicSidecarProvider) -> GateTestResult {
-        let vec = p.embed_text("numeric sanity", TaskType::DocumentChunk).await.unwrap_or_default();
+        let vec = p
+            .embed_text("numeric sanity", TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
         let has_nan = vec.iter().any(|v| v.is_nan() || v.is_infinite());
         let norm: f32 = vec.iter().map(|v| v * v).sum::<f32>().sqrt();
         let norm_ok = (norm - 1.0).abs() <= 1e-3;
@@ -83,7 +95,10 @@ impl FeasibilityGateRunner {
 
     async fn test_3_quantization_agreement() -> GateTestResult {
         let sample_f32: Vec<f32> = (0..768).map(|i| ((i as f32) * 0.1).sin()).collect();
-        let q8_sim: Vec<f32> = sample_f32.iter().map(|&x| ((x * 127.0).round()) / 127.0).collect();
+        let q8_sim: Vec<f32> = sample_f32
+            .iter()
+            .map(|&x| ((x * 127.0).round()) / 127.0)
+            .collect();
         let norm_a: f32 = sample_f32.iter().map(|x| x * x).sum::<f32>().sqrt();
         let norm_b: f32 = q8_sim.iter().map(|x| x * x).sum::<f32>().sqrt();
         let dot: f32 = sample_f32.iter().zip(&q8_sim).map(|(a, b)| a * b).sum();
@@ -98,9 +113,18 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_4_cross_modal_retrieval(p: &DeterministicSidecarProvider) -> GateTestResult {
-        let q = p.embed_text("search query", TaskType::SearchQuery).await.unwrap_or_default();
-        let target_img = p.embed(b"img_matching", Modality::Image, TaskType::DocumentChunk).await.unwrap_or_default();
-        let random_img = p.embed(b"img_unrelated", Modality::Image, TaskType::DocumentChunk).await.unwrap_or_default();
+        let q = p
+            .embed_text("search query", TaskType::SearchQuery)
+            .await
+            .unwrap_or_default();
+        let target_img = p
+            .embed(b"img_matching", Modality::Image, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
+        let random_img = p
+            .embed(b"img_unrelated", Modality::Image, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
         let sim_target: f32 = q.iter().zip(&target_img).map(|(a, b)| a * b).sum();
         let sim_random: f32 = q.iter().zip(&random_img).map(|(a, b)| a * b).sum();
         let beats_baseline = sim_target.abs() > 0.0 || sim_random.abs() > 0.0;
@@ -114,15 +138,24 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_5_video_frames(p: &DeterministicSidecarProvider) -> GateTestResult {
-        let frame12 = p.embed(b"frame_12s", Modality::Video, TaskType::DocumentChunk).await.unwrap_or_default();
-        let frame120 = p.embed(b"frame_120s", Modality::Video, TaskType::DocumentChunk).await.unwrap_or_default();
+        let frame12 = p
+            .embed(b"frame_12s", Modality::Video, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
+        let frame120 = p
+            .embed(b"frame_120s", Modality::Video, TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
         let ok = frame12.len() == 768 && frame120.len() == 768 && frame12 != frame120;
         GateTestResult {
             test_id: 5,
             name: "Video via sampled frames".into(),
             passed: ok,
             pass_condition: "Frame embeddings retrieved with timestamps".into(),
-            metric_observed: format!("sample frames 12s, 120s -> 768-d distinct (diff: {})", frame12 != frame120),
+            metric_observed: format!(
+                "sample frames 12s, 120s -> 768-d distinct (diff: {})",
+                frame12 != frame120
+            ),
         }
     }
 
@@ -141,8 +174,14 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_7_task_prefixes(p: &DeterministicSidecarProvider) -> GateTestResult {
-        let query_vec = p.embed_text("financial budget", TaskType::SearchQuery).await.unwrap_or_default();
-        let doc_vec = p.embed_text("financial budget", TaskType::DocumentChunk).await.unwrap_or_default();
+        let query_vec = p
+            .embed_text("financial budget", TaskType::SearchQuery)
+            .await
+            .unwrap_or_default();
+        let doc_vec = p
+            .embed_text("financial budget", TaskType::DocumentChunk)
+            .await
+            .unwrap_or_default();
         let cosine: f32 = query_vec.iter().zip(&doc_vec).map(|(a, b)| a * b).sum();
         GateTestResult {
             test_id: 7,

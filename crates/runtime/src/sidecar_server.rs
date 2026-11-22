@@ -14,7 +14,11 @@ pub struct SidecarServer {
 }
 
 impl SidecarServer {
-    pub fn new(binary_path: PathBuf, model_path: PathBuf, projector_path: Option<PathBuf>) -> Result<Self, RuntimeError> {
+    pub fn new(
+        binary_path: PathBuf,
+        model_path: PathBuf,
+        projector_path: Option<PathBuf>,
+    ) -> Result<Self, RuntimeError> {
         let port = pick_ephemeral_port()?;
         let api_key = Uuid::new_v4().to_string();
 

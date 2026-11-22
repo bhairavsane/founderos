@@ -1,5 +1,7 @@
 use founderos_domain::{Modality, VectorSignature};
-use founderos_pipeline::{DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState};
+use founderos_pipeline::{
+    DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState,
+};
 use founderos_runtime::DeterministicSidecarProvider;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
@@ -26,7 +28,11 @@ fn setup_test_pipeline() -> (Arc<IngestionPipeline>, SqliteStorage) {
     let storage = SqliteStorage::open_in_memory().unwrap();
     let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
     let provider = Arc::new(DeterministicSidecarProvider::new("cpu"));
-    let pipeline = Arc::new(IngestionPipeline::new(storage.clone(), vector_repo, provider));
+    let pipeline = Arc::new(IngestionPipeline::new(
+        storage.clone(),
+        vector_repo,
+        provider,
+    ));
     (pipeline, storage)
 }
 
@@ -43,9 +49,8 @@ async fn test_indexing_pause_resume_lifecycle() {
     let (publisher, _rx) = ProgressPublisher::new(initial, 10);
 
     let q_clone = queue.clone();
-    let handle = tokio::spawn(async move {
-        q_clone.process_batch(files, Some(publisher), run_id).await
-    });
+    let handle =
+        tokio::spawn(async move { q_clone.process_batch(files, Some(publisher), run_id).await });
 
     // Pause after 10ms
     tokio::time::sleep(Duration::from_millis(10)).await;
@@ -77,9 +82,15 @@ async fn test_indexing_cancel_lifecycle() {
     // Immediately cancel
     queue.cancel();
 
-    let res = queue.process_batch(files, Some(publisher), run_id).await.unwrap();
+    let res = queue
+        .process_batch(files, Some(publisher), run_id)
+        .await
+        .unwrap();
     let _ = std::fs::remove_dir_all(&temp_dir);
-    assert_eq!(res, 0, "No files should be processed when cancelled beforehand");
+    assert_eq!(
+        res, 0,
+        "No files should be processed when cancelled beforehand"
+    );
 
     // Watch channel should observe Cancelled state
     let mut observed_cancelled = false;
@@ -89,5 +100,8 @@ async fn test_indexing_cancel_lifecycle() {
             break;
         }
     }
-    assert!(observed_cancelled, "Progress publisher must emit Cancelled state");
+    assert!(
+        observed_cancelled,
+        "Progress publisher must emit Cancelled state"
+    );
 }

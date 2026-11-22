@@ -42,7 +42,11 @@ impl Citation {
             let e_sec = (e % 60.0).floor() as u32;
             loc = format!("{s_min:02}:{s_sec:02} - {e_min:02}:{e_sec:02}");
         }
-        let loc_str = if loc.is_empty() { String::new() } else { format!(" ({loc})") };
+        let loc_str = if loc.is_empty() {
+            String::new()
+        } else {
+            format!(" ({loc})")
+        };
         format!(
             "[Source: {}{} | Type: {} | Evidence: {}]",
             self.file_name, loc_str, self.citation_type, self.evidence_detail

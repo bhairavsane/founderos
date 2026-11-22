@@ -19,7 +19,11 @@ impl MediaProcessor {
         Self { ffmpeg_binary }
     }
 
-    pub fn extract_audio_16k(&self, input_path: &Path, output_wav: &Path) -> Result<(), PipelineError> {
+    pub fn extract_audio_16k(
+        &self,
+        input_path: &Path,
+        output_wav: &Path,
+    ) -> Result<(), PipelineError> {
         let output = Command::new(&self.ffmpeg_binary)
             .args([
                 "-y",
@@ -38,7 +42,9 @@ impl MediaProcessor {
 
         if !output.status.success() {
             let err = String::from_utf8_lossy(&output.stderr);
-            return Err(PipelineError::Media(format!("FFmpeg audio extraction failed: {err}")));
+            return Err(PipelineError::Media(format!(
+                "FFmpeg audio extraction failed: {err}"
+            )));
         }
         Ok(())
     }
@@ -66,7 +72,9 @@ impl MediaProcessor {
 
         if !output.status.success() {
             let err = String::from_utf8_lossy(&output.stderr);
-            return Err(PipelineError::Media(format!("FFmpeg scene extraction failed: {err}")));
+            return Err(PipelineError::Media(format!(
+                "FFmpeg scene extraction failed: {err}"
+            )));
         }
 
         let stderr = String::from_utf8_lossy(&output.stderr);

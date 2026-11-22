@@ -1,4 +1,6 @@
-use founderos_domain::{Asset, AssetStatus, Chunk, Modality, SearchQuery, VectorRecord, VectorSignature};
+use founderos_domain::{
+    Asset, AssetStatus, Chunk, Modality, SearchQuery, VectorRecord, VectorSignature,
+};
 use founderos_pipeline::HybridRetriever;
 use founderos_runtime::DeterministicSidecarProvider;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
@@ -73,9 +75,8 @@ fn populate_corpus(
         let dim_idx = (rng as usize) % 768;
         emb[dim_idx] = 1.0;
 
-        vector_records.push(
-            VectorRecord::new(chunk_id, asset_id, Modality::Text, sig, emb).unwrap(),
-        );
+        vector_records
+            .push(VectorRecord::new(chunk_id, asset_id, Modality::Text, sig, emb).unwrap());
     }
 }
 
@@ -113,7 +114,10 @@ async fn run_benchmark(count: usize) -> BenchmarkResults {
             // Semantic benchmark
             let dummy_vec = vec![1.0f32; 768];
             let t1 = Instant::now();
-            let _ = vector_repo.search_vectors(&dummy_vec, Some(Modality::Text), 20).await.unwrap();
+            let _ = vector_repo
+                .search_vectors(&dummy_vec, Some(Modality::Text), 20)
+                .await
+                .unwrap();
             sem_lats.push(t1.elapsed().as_secs_f64() * 1000.0);
 
             // Fused benchmark
@@ -139,15 +143,33 @@ async fn test_search_latency_harness() {
     println!("\n=== RUNNING T0.1 SEARCH LATENCY HARNESS ===");
     let r_1k = run_benchmark(1_000).await;
     println!("--- 1k items ---");
-    println!("Lexical:  p50 = {:.2} ms | p95 = {:.2} ms", r_1k.lexical_p50_ms, r_1k.lexical_p95_ms);
-    println!("Semantic: p50 = {:.2} ms | p95 = {:.2} ms", r_1k.semantic_p50_ms, r_1k.semantic_p95_ms);
-    println!("Fused:    p50 = {:.2} ms | p95 = {:.2} ms", r_1k.fused_p50_ms, r_1k.fused_p95_ms);
+    println!(
+        "Lexical:  p50 = {:.2} ms | p95 = {:.2} ms",
+        r_1k.lexical_p50_ms, r_1k.lexical_p95_ms
+    );
+    println!(
+        "Semantic: p50 = {:.2} ms | p95 = {:.2} ms",
+        r_1k.semantic_p50_ms, r_1k.semantic_p95_ms
+    );
+    println!(
+        "Fused:    p50 = {:.2} ms | p95 = {:.2} ms",
+        r_1k.fused_p50_ms, r_1k.fused_p95_ms
+    );
 
     let r_10k = run_benchmark(10_000).await;
     println!("--- 10k items ---");
-    println!("Lexical:  p50 = {:.2} ms | p95 = {:.2} ms", r_10k.lexical_p50_ms, r_10k.lexical_p95_ms);
-    println!("Semantic: p50 = {:.2} ms | p95 = {:.2} ms", r_10k.semantic_p50_ms, r_10k.semantic_p95_ms);
-    println!("Fused:    p50 = {:.2} ms | p95 = {:.2} ms", r_10k.fused_p50_ms, r_10k.fused_p95_ms);
+    println!(
+        "Lexical:  p50 = {:.2} ms | p95 = {:.2} ms",
+        r_10k.lexical_p50_ms, r_10k.lexical_p95_ms
+    );
+    println!(
+        "Semantic: p50 = {:.2} ms | p95 = {:.2} ms",
+        r_10k.semantic_p50_ms, r_10k.semantic_p95_ms
+    );
+    println!(
+        "Fused:    p50 = {:.2} ms | p95 = {:.2} ms",
+        r_10k.fused_p50_ms, r_10k.fused_p95_ms
+    );
 
     assert!(r_1k.lexical_p50_ms < 50.0);
     assert!(r_1k.fused_p50_ms < 150.0);

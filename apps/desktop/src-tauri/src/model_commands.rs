@@ -13,6 +13,13 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
     let manifest = downloader.manifest();
     let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
         format!("{} (installed)", manifest.embedding_text.name)
+    } else if is_ollama {
+        let adapter = founderos_runtime::OllamaEmbeddingAdapter::new(
+            crate::OLLAMA_BASE_URL.to_string(),
+            "founderos-embed".to_string(),
+        );
+        let active = adapter.select_best_embed_model().await;
+        format!("{active} (Ollama)")
     } else {
         format!("{} (not installed)", manifest.embedding_text.name)
     };
@@ -20,16 +27,21 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
         manifest.chat_standard.name.clone()
     } else if downloader.is_model_installed(&manifest.chat_lite.filename) {
         manifest.chat_lite.name.clone()
+    } else if is_ollama {
+        let adapter = founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string());
+        adapter.select_best_chat_model().await
     } else {
         "No chat model installed".to_string()
     };
+    let is_chat_multimodal =
+        founderos_runtime::OllamaChatAdapter::check_multimodal_heuristic(&chat_name);
 
     Ok(ModelStatusPayload {
         ollama_connected: is_ollama,
         embedding_model: embed_name,
         dimension: 768,
         chat_model: chat_name,
-        is_chat_multimodal: false,
+        is_chat_multimodal,
         storage_budget_gb: 10.0,
         storage_used_gb: used_gb,
     })

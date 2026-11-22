@@ -47,11 +47,22 @@ async fn test_progress_burst_throttling_and_terminal_guarantee() {
         .expect("Timeout waiting for receiver")
         .expect("Task join error");
 
-    println!("Burst 100,000 updates: received {} throttled snapshots", count);
+    println!(
+        "Burst 100,000 updates: received {} throttled snapshots",
+        count
+    );
     println!("Final state observed: {:?}", final_state);
 
     // Throttling must dramatically reduce snapshot flood (from 100,000 to < 100)
-    assert!(count < 100, "100k burst must produce <= 100 throttled snapshots, got {}", count);
+    assert!(
+        count < 100,
+        "100k burst must produce <= 100 throttled snapshots, got {}",
+        count
+    );
     // Terminal state MUST NEVER be dropped
-    assert_eq!(final_state, Some(RunState::Completed), "Final terminal state must be received");
+    assert_eq!(
+        final_state,
+        Some(RunState::Completed),
+        "Final terminal state must be received"
+    );
 }

@@ -29,9 +29,9 @@ pub async fn ask_stream(
     tokio::spawn(async move {
         let res = rag
             .ask_stream(&question, cancel_flag, |event| {
-                on_event.send(event).map_err(|e| {
-                    founderos_pipeline::PipelineError::Search(e.to_string())
-                })
+                on_event
+                    .send(event)
+                    .map_err(|e| founderos_pipeline::PipelineError::Search(e.to_string()))
             })
             .await;
 

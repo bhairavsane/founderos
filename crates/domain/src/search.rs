@@ -48,7 +48,10 @@ impl SearchQuery {
 }
 
 pub fn calculate_rrf_score(ranks: &[(f32, usize)], k: f32) -> f32 {
-    ranks.iter().map(|(weight, rank)| weight / (k + *rank as f32)).sum()
+    ranks
+        .iter()
+        .map(|(weight, rank)| weight / (k + *rank as f32))
+        .sum()
 }
 
 #[cfg(test)]

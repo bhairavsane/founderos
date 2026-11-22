@@ -84,7 +84,10 @@ pub struct ProgressPublisher {
 }
 
 impl ProgressPublisher {
-    pub fn new(initial: IndexingProgress, throttle_ms: u64) -> (Self, watch::Receiver<IndexingProgress>) {
+    pub fn new(
+        initial: IndexingProgress,
+        throttle_ms: u64,
+    ) -> (Self, watch::Receiver<IndexingProgress>) {
         let (tx, rx) = watch::channel(initial);
         (
             Self {

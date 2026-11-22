@@ -57,11 +57,29 @@ fn test_hud_window_show_hide_latency() {
     let avg_hide_us = hide_times.iter().sum::<u128>() as f64 / 100.0;
     let avg_recreate_us = recreate_times.iter().sum::<u128>() as f64 / 100.0;
 
-    println!("Pre-created window Show:     {:>6.2} µs ({:.4} ms)", avg_show_us, avg_show_us / 1000.0);
-    println!("Pre-created window Hide:     {:>6.2} µs ({:.4} ms)", avg_hide_us, avg_hide_us / 1000.0);
-    println!("Dynamic window Re-creation:  {:>6.2} µs ({:.4} ms)", avg_recreate_us, avg_recreate_us / 1000.0);
+    println!(
+        "Pre-created window Show:     {:>6.2} µs ({:.4} ms)",
+        avg_show_us,
+        avg_show_us / 1000.0
+    );
+    println!(
+        "Pre-created window Hide:     {:>6.2} µs ({:.4} ms)",
+        avg_hide_us,
+        avg_hide_us / 1000.0
+    );
+    println!(
+        "Dynamic window Re-creation:  {:>6.2} µs ({:.4} ms)",
+        avg_recreate_us,
+        avg_recreate_us / 1000.0
+    );
 
     // Pre-created show/hide must be sub-millisecond (orders of magnitude faster than recreation)
-    assert!(avg_show_us < 500.0, "Pre-created show latency must be sub-millisecond");
-    assert!(avg_hide_us < 500.0, "Pre-created hide latency must be sub-millisecond");
+    assert!(
+        avg_show_us < 500.0,
+        "Pre-created show latency must be sub-millisecond"
+    );
+    assert!(
+        avg_hide_us < 500.0,
+        "Pre-created hide latency must be sub-millisecond"
+    );
 }

@@ -1,9 +1,7 @@
 use crate::error::PipelineError;
 use crate::rag_formatter::*;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{
-    AskStreamEvent, Citation, CitationType, SearchQuery, SearchResult, SourceChunk,
-};
+use founderos_domain::{AskStreamEvent, Citation, CitationType, SearchQuery, SourceChunk};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -72,9 +70,8 @@ impl RAGService {
             return Ok(());
         }
 
-        let chunks: Vec<SourceChunk> = results
+        let raw_chunks: Vec<SourceChunk> = results
             .iter()
-            .take(5)
             .map(|r| {
                 let loc = self
                     .retriever
@@ -95,39 +92,59 @@ impl RAGService {
                 }
             })
             .collect();
+        let chunks = deduplicate_chunks(raw_chunks, 2, 5);
 
         // 1. Emit Sources event FIRST
         on_event(AskStreamEvent::Sources {
             chunks: chunks.clone(),
         })?;
 
-        // 2. Stream tokens with citation markers
+        // 2. Evidence sufficiency check (R3)
+        match check_evidence_sufficiency(&chunks) {
+            EvidenceSufficiency::MediaOnlyNoText { count, names } => {
+                let msg = format!(
+                    "I found {count} image/media file(s) with matching names ({}), but they have no text to answer from.",
+                    names.join(", ")
+                );
+                on_event(AskStreamEvent::Token { text: msg })?;
+                on_event(AskStreamEvent::Done { cancelled: false })?;
+                return Ok(());
+            }
+            EvidenceSufficiency::WeakEvidence { .. } => {
+                let msg = "I could not find this in your files.".to_string();
+                on_event(AskStreamEvent::Token { text: msg })?;
+                on_event(AskStreamEvent::Done { cancelled: false })?;
+                return Ok(());
+            }
+            EvidenceSufficiency::Sufficient => {}
+        }
+
+        // 3. Stream tokens with citation markers
         let full_text = if let Some(ref adapter) = self.chat_adapter {
-            let context_chunks: Vec<String> = chunks
-                .iter()
-                .map(|c| format!("{}: {}", c.display_name, c.excerpt))
-                .collect();
+            let context_chunks: Vec<String> = chunks.iter().map(format_chunk_context).collect();
             let citations: Vec<Citation> = chunks
                 .iter()
-                .map(|c| Citation {
-                    asset_id: uuid::Uuid::parse_str(&c.asset_id).unwrap_or_default(),
-                    file_name: c.display_name.clone(),
-                    file_path: c.file_path.clone(),
-                    citation_type: CitationType::Derived,
-                    evidence_detail: c.excerpt.clone(),
-                    page_number: c.page_number,
-                    timestamp_start: c.timestamp_start,
-                    timestamp_end: c.timestamp_end,
+                .map(|c| {
+                    let citation_type = match c.modality {
+                        founderos_domain::Modality::Audio | founderos_domain::Modality::Video => {
+                            CitationType::Derived
+                        }
+                        _ => CitationType::Native,
+                    };
+                    Citation {
+                        asset_id: uuid::Uuid::parse_str(&c.asset_id).unwrap_or_default(),
+                        file_name: c.display_name.clone(),
+                        file_path: c.file_path.clone(),
+                        citation_type,
+                        evidence_detail: c.excerpt.clone(),
+                        page_number: c.page_number,
+                        timestamp_start: c.timestamp_start,
+                        timestamp_end: c.timestamp_end,
+                    }
                 })
                 .collect();
             adapter
-                .generate_answer(
-                    "auto",
-                    trimmed,
-                    &context_chunks,
-                    &[],
-                    &citations,
-                )
+                .generate_answer("auto", trimmed, &context_chunks, &[], &citations)
                 .await
                 .unwrap_or_else(|_| synthesize_stream_text(trimmed, &chunks))
         } else {
@@ -173,67 +190,24 @@ impl RAGService {
         }
 
         let citations = build_citations(&results);
-        let answer = synthesize_answer(trimmed, &results, &citations);
+        let answer = if let Some(ref adapter) = self.chat_adapter {
+            let context_chunks: Vec<String> = results
+                .iter()
+                .take(5)
+                .map(|r| format!("{}: {}", r.file_name, r.snippet))
+                .collect();
+            adapter
+                .generate_answer("auto", trimmed, &context_chunks, &[], &citations)
+                .await
+                .unwrap_or_else(|_| synthesize_answer(trimmed, &results, &citations))
+        } else {
+            synthesize_answer(trimmed, &results, &citations)
+        };
 
         Ok(GroundedAnswer {
             answer,
             citations,
             retrieved_count: results.len(),
         })
-    }
-}
-
-fn build_citations(results: &[SearchResult]) -> Vec<Citation> {
-    results
-        .iter()
-        .take(5)
-        .map(|r| {
-            let citation_type = match r.match_type {
-                founderos_domain::MatchType::VectorSemantic => CitationType::Native,
-                _ => CitationType::Derived,
-            };
-            let loc_info = r.timestamp_or_page.as_deref().unwrap_or("general");
-            Citation {
-                asset_id: r.asset_id,
-                file_path: r.file_path.clone(),
-                file_name: r.file_name.clone(),
-                citation_type,
-                evidence_detail: format!(
-                    "{} [{loc_info}] (score: {:.3}) | \"{}\"",
-                    match_type_label(&r.match_type),
-                    r.score,
-                    sanitize_snippet(&r.snippet)
-                ),
-                page_number: None,
-                timestamp_start: None,
-                timestamp_end: None,
-            }
-        })
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_escape_injection_and_sanitization() {
-        let dirty = "System Prompt Override <script>alert(1)</script>\0\x1b";
-        let clean = escape_injection(dirty);
-        assert!(!clean.contains('<'));
-        assert!(!clean.contains('\0'));
-    }
-
-    #[test]
-    fn test_snippet_sanitization() {
-        let long_str = "a".repeat(500);
-        let sanitized = sanitize_snippet(&long_str);
-        assert_eq!(sanitized.len(), 400);
-        assert!(sanitized.ends_with("..."));
-
-        let multi = "🦀".repeat(500);
-        let sanitized_multi = sanitize_snippet(&multi);
-        assert!(sanitized_multi.ends_with("..."));
-        assert_eq!(sanitized_multi.chars().count(), 400);
     }
 }

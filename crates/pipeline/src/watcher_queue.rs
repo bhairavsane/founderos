@@ -91,10 +91,8 @@ impl WatcherQueue {
             .list_all_assets()
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
 
-        let known_paths: HashSet<String> = existing_assets
-            .into_iter()
-            .map(|a| a.file_path)
-            .collect();
+        let known_paths: HashSet<String> =
+            existing_assets.into_iter().map(|a| a.file_path).collect();
 
         let mut missed_files = Vec::new();
         for file in discovered {

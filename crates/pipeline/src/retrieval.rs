@@ -42,7 +42,11 @@ impl HybridRetriever {
 
         // 1. Vector Search
         let query_vec = if let Some(ref media) = query.media_bytes {
-            let mod_type = query.target_modalities.first().copied().unwrap_or(founderos_domain::Modality::Image);
+            let mod_type = query
+                .target_modalities
+                .first()
+                .copied()
+                .unwrap_or(founderos_domain::Modality::Image);
             self.provider
                 .embed_media(media, mod_type, TaskType::SearchQuery)
                 .await
@@ -81,10 +85,7 @@ impl HybridRetriever {
             .map_err(|e| PipelineError::Search(e.to_string()))?;
 
         for (rank, (chunk_id, asset_id, _score, snippet)) in fts_results.into_iter().enumerate() {
-            rrf_ranks
-                .entry(chunk_id)
-                .or_default()
-                .push((3.0, rank + 1));
+            rrf_ranks.entry(chunk_id).or_default().push((3.0, rank + 1));
             chunk_assets.insert(chunk_id, asset_id);
             chunk_snippets.insert(chunk_id, snippet);
             chunk_types
@@ -92,7 +93,6 @@ impl HybridRetriever {
                 .and_modify(|t| *t = MatchType::HybridFused)
                 .or_insert(MatchType::LexicalFts);
         }
-
 
         // 3. Compute RRF Scores & Fetch Asset Details
         let mut final_results = Vec::new();
@@ -110,11 +110,18 @@ impl HybridRetriever {
 
             let snippet = match chunk_snippets.remove(&chunk_id) {
                 Some(s) => s,
-                None => self.storage.get_chunk_text(&chunk_id).ok().flatten()
+                None => self
+                    .storage
+                    .get_chunk_text(&chunk_id)
+                    .ok()
+                    .flatten()
                     .unwrap_or_else(|| format!("{}: matching segment", asset.file_name)),
             };
 
-            let match_type = chunk_types.get(&chunk_id).copied().unwrap_or(MatchType::VectorSemantic);
+            let match_type = chunk_types
+                .get(&chunk_id)
+                .copied()
+                .unwrap_or(MatchType::VectorSemantic);
 
             let timestamp_or_page = match self.storage.get_chunk_location(&chunk_id) {
                 Ok((Some(page), _, _)) => Some(format!("Page {page}")),
@@ -146,7 +153,11 @@ impl HybridRetriever {
             });
         }
 
-        final_results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        final_results.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         final_results.truncate(query.limit);
         Ok(final_results)
     }

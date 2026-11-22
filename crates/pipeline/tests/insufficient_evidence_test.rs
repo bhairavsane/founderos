@@ -19,10 +19,14 @@ async fn test_insufficient_evidence_returns_clear_message_and_zero_sources() {
     let mut events = Vec::new();
     let cancel_flag = Arc::new(AtomicBool::new(false));
 
-    rag.ask_stream("what is the secret roadmap for 2030?", cancel_flag, |event| {
-        events.push(event);
-        Ok(())
-    })
+    rag.ask_stream(
+        "what is the secret roadmap for 2030?",
+        cancel_flag,
+        |event| {
+            events.push(event);
+            Ok(())
+        },
+    )
     .await
     .unwrap();
 
@@ -31,7 +35,10 @@ async fn test_insufficient_evidence_returns_clear_message_and_zero_sources() {
     // 1. Sources event must be empty
     match &events[0] {
         AskStreamEvent::Sources { chunks } => {
-            assert!(chunks.is_empty(), "Chunks must be empty for unindexed query");
+            assert!(
+                chunks.is_empty(),
+                "Chunks must be empty for unindexed query"
+            );
         }
         other => panic!("Expected Sources, got {:?}", other),
     }

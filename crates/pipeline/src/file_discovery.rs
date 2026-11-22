@@ -54,7 +54,10 @@ impl FileScanner {
 }
 
 fn is_ignored(path: &Path) -> bool {
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
     if name.starts_with('.') && name != "." {
         return true;
     }
@@ -85,13 +88,41 @@ fn is_ignored(path: &Path) -> bool {
 
     matches!(
         ext.as_str(),
-        "woff" | "woff2" | "ttf" | "otf" | "eot"
-            | "ico" | "icns" | "cur"
-            | "db" | "sqlite" | "sqlite3" | "db3"
-            | "lockb" | "bin" | "dat" | "pak"
-            | "exe" | "dll" | "so" | "dylib" | "class" | "wasm" | "o" | "obj" | "lib" | "a"
-            | "zip" | "tar" | "gz" | "7z" | "rar" | "tgz"
-            | "pyc" | "pyo" | "pyd"
+        "woff"
+            | "woff2"
+            | "ttf"
+            | "otf"
+            | "eot"
+            | "ico"
+            | "icns"
+            | "cur"
+            | "db"
+            | "sqlite"
+            | "sqlite3"
+            | "db3"
+            | "lockb"
+            | "bin"
+            | "dat"
+            | "pak"
+            | "exe"
+            | "dll"
+            | "so"
+            | "dylib"
+            | "class"
+            | "wasm"
+            | "o"
+            | "obj"
+            | "lib"
+            | "a"
+            | "zip"
+            | "tar"
+            | "gz"
+            | "7z"
+            | "rar"
+            | "tgz"
+            | "pyc"
+            | "pyo"
+            | "pyd"
     )
 }
 

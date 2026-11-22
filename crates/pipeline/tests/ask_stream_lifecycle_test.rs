@@ -42,7 +42,10 @@ async fn test_ask_stream_event_order_and_cancellation() {
     // Event 0 must be Sources
     match &events[0] {
         AskStreamEvent::Sources { chunks } => {
-            assert!(!chunks.is_empty(), "Should have retrieved at least 1 source chunk");
+            assert!(
+                !chunks.is_empty(),
+                "Should have retrieved at least 1 source chunk"
+            );
             assert_eq!(chunks[0].display_name, "arch.md");
         }
         other => panic!("Expected first event to be Sources, got {:?}", other),
@@ -78,9 +81,14 @@ async fn test_ask_stream_event_order_and_cancellation() {
     .await
     .unwrap();
 
-    assert!(seen_first_token, "Should have received at least one token before cancellation");
+    assert!(
+        seen_first_token,
+        "Should have received at least one token before cancellation"
+    );
     match cancel_events.last().unwrap() {
-        AskStreamEvent::Done { cancelled } => assert!(cancelled, "Final event must report cancelled: true"),
+        AskStreamEvent::Done { cancelled } => {
+            assert!(cancelled, "Final event must report cancelled: true")
+        }
         other => panic!("Expected Done {{ cancelled: true }}, got {:?}", other),
     }
 }

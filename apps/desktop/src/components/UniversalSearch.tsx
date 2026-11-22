@@ -1,13 +1,22 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modality, SearchResultItem } from '../types';
-import { Search, ExternalLink } from './Icons';
+import { Search, Sparkles } from './Icons';
 import { searchFounderOS, openSourceFile } from '../services/api';
 import { SearchResultPreviewModal } from './SearchResultPreviewModal';
+import { ResultCard } from './ResultCard';
 
 const MODALITIES = ['all', 'text', 'image', 'audio', 'video'] as const;
 
-export const UniversalSearch: React.FC = () => {
-  const [query, setQuery] = useState('');
+interface UniversalSearchProps {
+  initialQuery?: string;
+  onAskAboutResults?: (query: string) => void;
+}
+
+export const UniversalSearch: React.FC<UniversalSearchProps> = ({
+  initialQuery = '',
+  onAskAboutResults,
+}) => {
+  const [query, setQuery] = useState(initialQuery);
   const [activeModality, setActiveModality] = useState<Modality | 'all'>('all');
   const [primaryResults, setPrimaryResults] = useState<SearchResultItem[]>([]);
   const [relatedResults, setRelatedResults] = useState<SearchResultItem[]>([]);
@@ -17,6 +26,12 @@ export const UniversalSearch: React.FC = () => {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const allResults = [...primaryResults, ...relatedResults];
+
+  useEffect(() => {
+    if (initialQuery && initialQuery !== query) {
+      setQuery(initialQuery);
+    }
+  }, [initialQuery]);
 
   const executeSearch = useCallback((q: string, mod: Modality | 'all') => {
     if (!q.trim()) {
@@ -140,6 +155,30 @@ export const UniversalSearch: React.FC = () => {
         </div>
       )}
 
+      {allResults.length > 0 && onAskAboutResults && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+          <button
+            onClick={() => onAskAboutResults(query)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: '#1d4ed8',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px 14px',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Sparkles size={14} />
+            Ask FounderOS about these results
+          </button>
+        </div>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {allResults.length === 0 && !showSkeleton ? (
           <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '36px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: '13px' }}>
@@ -188,60 +227,3 @@ export const UniversalSearch: React.FC = () => {
     </div>
   );
 };
-
-interface ResultCardProps {
-  item: SearchResultItem;
-  selected: boolean;
-  onSelect: () => void;
-  onPreview: () => void;
-}
-
-const ResultCard: React.FC<ResultCardProps> = ({ item, selected, onSelect, onPreview }) => (
-  <div
-    onClick={onSelect}
-    style={{
-      background: selected ? '#131b2e' : 'var(--card)',
-      border: selected ? '1px solid #3b82f6' : '1px solid var(--border)',
-      borderRadius: '8px',
-      padding: '16px 20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '8px',
-      cursor: 'pointer',
-      boxShadow: selected ? '0 0 0 1px #3b82f6' : 'none',
-      transition: 'border-color 0.1s ease',
-    }}
-  >
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text)' }}>{item.fileName}</span>
-        <span style={{ fontSize: '11px', background: '#1a2238', color: '#60a5fa', padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase', fontWeight: 600 }}>
-          {item.modality}
-        </span>
-        {item.timestampOrPage && (
-          <span style={{ fontSize: '11px', color: 'var(--muted)' }}>({item.timestampOrPage})</span>
-        )}
-      </div>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button
-          onClick={(e) => { e.stopPropagation(); onPreview(); }}
-          style={{ background: '#1d4ed8', border: 'none', color: '#fff', fontSize: '12px', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
-        >
-          Preview
-        </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); openSourceFile(item.filePath); }}
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#1a2238', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '12px', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
-        >
-          <ExternalLink size={12} />
-          Open
-        </button>
-      </div>
-    </div>
-    <p style={{ fontSize: '13px', color: '#c4cad4', lineHeight: 1.5 }}>{item.snippet}</p>
-    <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'var(--muted)' }}>
-      <span>Score: {(item.score * 100).toFixed(1)}%</span>
-      <span>Match: {item.matchType.replace('_', ' ')}</span>
-    </div>
-  </div>
-);

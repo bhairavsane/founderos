@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { SourceChunk } from '../types.ts';
-import { ExternalLink } from './Icons';
 import { parseGroundedText } from '../services/citationParser.ts';
+import { SourceCard } from './SourceCard';
+
+export interface RoutingPrompt {
+  query: string;
+  onSearch: () => void;
+  onAskAnyway: () => void;
+}
 
 export interface ChatMessage {
   id: string;
@@ -9,11 +15,26 @@ export interface ChatMessage {
   text: string;
   sources?: SourceChunk[];
   isStreaming?: boolean;
+  routingPrompt?: RoutingPrompt;
 }
 
 interface ChatMessageBubbleProps {
   message: ChatMessage;
   onOpenSource: (filePath: string) => void;
+}
+
+function renderFormattedContent(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, pIdx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={pIdx} style={{ fontWeight: 600, color: '#f8fafc' }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
 }
 
 export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
@@ -35,7 +56,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         position: 'relative',
       }}
     >
-      <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)' }}>
+      <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>
         {message.isStreaming && !message.text && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd', fontSize: '13px', padding: '4px 0' }}>
             <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
@@ -44,7 +65,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         )}
         {segments.map((seg, idx) => {
           if (seg.type === 'text') {
-            return <span key={idx}>{seg.content}</span>;
+            return <span key={idx}>{renderFormattedContent(seg.content)}</span>;
           }
           return (
             <button
@@ -76,6 +97,40 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         )}
       </div>
 
+      {message.routingPrompt && (
+        <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            onClick={message.routingPrompt.onSearch}
+            style={{
+              background: '#2563eb',
+              border: 'none',
+              color: '#fff',
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '6px 12px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+            }}
+          >
+            View Search Results
+          </button>
+          <button
+            onClick={message.routingPrompt.onAskAnyway}
+            style={{
+              background: '#1e293b',
+              border: '1px solid var(--border)',
+              color: 'var(--text)',
+              fontSize: '12px',
+              padding: '6px 12px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+            }}
+          >
+            Ask anyway
+          </button>
+        </div>
+      )}
+
       {hoveredChunk && (
         <div
           style={{
@@ -106,32 +161,9 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '8px' }}>
             Sources & Evidence:
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {message.sources.map((c, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '11px',
-                  background: '#0e111a',
-                  padding: '6px 10px',
-                  borderRadius: '4px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#60a5fa', fontWeight: 700 }}>[{idx + 1}]</span>
-                  <span style={{ color: 'var(--text)', fontWeight: 500 }}>{c.displayName}</span>
-                  <span style={{ color: 'var(--muted)' }}>— {c.excerpt}</span>
-                </div>
-                <button
-                  onClick={() => onOpenSource(c.filePath)}
-                  style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                >
-                  <ExternalLink size={12} />
-                </button>
-              </div>
+              <SourceCard key={idx} index={idx + 1} chunk={c} onOpen={onOpenSource} />
             ))}
           </div>
         </div>

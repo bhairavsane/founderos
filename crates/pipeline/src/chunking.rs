@@ -9,8 +9,8 @@ pub struct TextChunker {
 impl Default for TextChunker {
     fn default() -> Self {
         Self {
-            max_chars_per_chunk: 800,
-            overlap_chars: 100,
+            max_chars_per_chunk: 2000,
+            overlap_chars: 200,
         }
     }
 }
@@ -30,14 +30,22 @@ impl TextChunker {
         while start < len {
             let mut end = (start + self.max_chars_per_chunk).min(len);
             if end < len {
-                if let Some(pos) = chars[start..end].iter().rposition(|&c| c == '\n' || c == '.') {
+                if let Some(pos) = chars[start..end]
+                    .iter()
+                    .rposition(|&c| c == '\n' || c == '.')
+                {
                     if pos > self.max_chars_per_chunk / 2 {
                         end = start + pos + 1;
                     }
                 }
             }
             let chunk_str: String = chars[start..end].iter().collect();
-            chunks.push(Chunk::new_text(asset_id, chunk_idx, chunk_str.trim().to_string(), page_number));
+            chunks.push(Chunk::new_text(
+                asset_id,
+                chunk_idx,
+                chunk_str.trim().to_string(),
+                page_number,
+            ));
             chunk_idx += 1;
             if end >= len {
                 break;
@@ -63,7 +71,12 @@ impl Default for AudioChunker {
 }
 
 impl AudioChunker {
-    pub fn chunk_audio(&self, asset_id: Uuid, total_duration_secs: f64, transcript_segments: &[(f64, f64, String)]) -> Vec<Chunk> {
+    pub fn chunk_audio(
+        &self,
+        asset_id: Uuid,
+        total_duration_secs: f64,
+        transcript_segments: &[(f64, f64, String)],
+    ) -> Vec<Chunk> {
         let mut chunks = Vec::new();
         let mut start = 0.0;
         let mut idx = 0;
@@ -82,7 +95,9 @@ impl AudioChunker {
                 Some(matching_text.join(" "))
             };
 
-            chunks.push(Chunk::new_audio_segment(asset_id, idx, start, end, transcript));
+            chunks.push(Chunk::new_audio_segment(
+                asset_id, idx, start, end, transcript,
+            ));
             idx += 1;
             if end >= total_duration_secs {
                 break;
@@ -99,7 +114,10 @@ mod tests {
 
     #[test]
     fn test_text_chunking() {
-        let chunker = TextChunker { max_chars_per_chunk: 20, overlap_chars: 5 };
+        let chunker = TextChunker {
+            max_chars_per_chunk: 20,
+            overlap_chars: 5,
+        };
         let aid = Uuid::new_v4();
         let chunks = chunker.chunk_text(aid, "Hello world. This is FounderOS test.", None);
         assert!(chunks.len() >= 2);
@@ -107,7 +125,10 @@ mod tests {
 
     #[test]
     fn test_audio_chunking() {
-        let chunker = AudioChunker { window_secs: 30.0, overlap_secs: 5.0 };
+        let chunker = AudioChunker {
+            window_secs: 30.0,
+            overlap_secs: 5.0,
+        };
         let aid = Uuid::new_v4();
         let segs = vec![(10.0, 15.0, "Pricing is $43,820".to_string())];
         let chunks = chunker.chunk_audio(aid, 60.0, &segs);

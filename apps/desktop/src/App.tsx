@@ -10,6 +10,18 @@ import { NavTab } from './types';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('search');
+  const [searchInitialQuery, setSearchInitialQuery] = useState('');
+  const [askInitialQuery, setAskInitialQuery] = useState('');
+
+  const navigateToSearch = (q: string) => {
+    setSearchInitialQuery(q);
+    setCurrentTab('search');
+  };
+
+  const navigateToAsk = (q: string) => {
+    setAskInitialQuery(q);
+    setCurrentTab('ask');
+  };
 
   return (
     <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden' }}>
@@ -19,8 +31,18 @@ export const App: React.FC = () => {
           <IndexingBanner />
         </div>
         <main style={{ flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
-          {currentTab === 'search' && <UniversalSearch />}
-          {currentTab === 'ask' && <AskFounderOS />}
+          {currentTab === 'search' && (
+            <UniversalSearch
+              initialQuery={searchInitialQuery}
+              onAskAboutResults={navigateToAsk}
+            />
+          )}
+          {currentTab === 'ask' && (
+            <AskFounderOS
+              initialQuery={askInitialQuery}
+              onNavigateToSearch={navigateToSearch}
+            />
+          )}
           {currentTab === 'library' && <Library />}
           {currentTab === 'models' && <ModelsIndexing />}
         </main>

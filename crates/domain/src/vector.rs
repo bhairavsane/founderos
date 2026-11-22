@@ -77,7 +77,9 @@ impl VectorRecord {
     pub fn l2_normalize(vec: &[f32]) -> Result<Vec<f32>, DomainError> {
         for &val in vec {
             if val.is_nan() || val.is_infinite() {
-                return Err(DomainError::InvalidNumericValue("Found NaN/Inf in vector".into()));
+                return Err(DomainError::InvalidNumericValue(
+                    "Found NaN/Inf in vector".into(),
+                ));
             }
         }
         let norm_sq: f32 = vec.iter().map(|x| x * x).sum();
@@ -122,7 +124,12 @@ impl VectorRecord {
                 actual: other.len(),
             });
         }
-        let dot: f32 = self.embedding.iter().zip(other.iter()).map(|(a, b)| a * b).sum();
+        let dot: f32 = self
+            .embedding
+            .iter()
+            .zip(other.iter())
+            .map(|(a, b)| a * b)
+            .sum();
         Ok(dot)
     }
 }
@@ -141,7 +148,14 @@ mod tests {
         let sig = VectorSignature::canonical("metal", "search_document");
         let mut raw_768 = vec![0.1f32; 768];
         raw_768[0] = 1.0;
-        let rec = VectorRecord::new(Uuid::new_v4(), Uuid::new_v4(), Modality::Text, &sig, raw_768).unwrap();
+        let rec = VectorRecord::new(
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            Modality::Text,
+            &sig,
+            raw_768,
+        )
+        .unwrap();
         let mrl = rec.truncate_mrl(256).unwrap();
         assert_eq!(mrl.signature.dimension, 256);
         let mrl_sum_sq: f32 = mrl.embedding.iter().map(|x| x * x).sum();

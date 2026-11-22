@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 #[tokio::test]
 async fn test_video_and_multipage_document_ingestion() {
-    let temp_db = std::env::temp_dir().join(format!("founderos_ingest_test_{}.db", std::process::id()));
+    let temp_db =
+        std::env::temp_dir().join(format!("founderos_ingest_test_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&temp_db);
 
     let storage = SqliteStorage::open(temp_db.to_str().unwrap()).unwrap();
@@ -50,7 +51,11 @@ async fn test_video_and_multipage_document_ingestion() {
     ];
     let transcripts = vec![
         (0.0, 5.0, "Welcome everyone to the sprint review.".into()),
-        (5.0, 15.0, "Today we demonstrate multimodal video indexing.".into()),
+        (
+            5.0,
+            15.0,
+            "Today we demonstrate multimodal video indexing.".into(),
+        ),
     ];
     let audio_bytes = vec![0u8; 256];
 
@@ -86,7 +91,11 @@ async fn test_video_and_multipage_document_ingestion() {
 #[test]
 fn test_document_parser_plain_fallback() {
     let temp_file = std::env::temp_dir().join(format!("test_notes_{}.txt", std::process::id()));
-    std::fs::write(&temp_file, "Note 1: Discuss customer contract.\nNote 2: Sign NDA.").unwrap();
+    std::fs::write(
+        &temp_file,
+        "Note 1: Discuss customer contract.\nNote 2: Sign NDA.",
+    )
+    .unwrap();
 
     let parser = DocumentParser;
     let parsed = parser.parse_file(&temp_file).unwrap();

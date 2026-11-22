@@ -55,16 +55,26 @@ pub struct InstalledModelInfo {
 }
 
 #[derive(Default)]
-pub struct ActiveDownloads(pub std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>);
+pub struct ActiveDownloads(
+    pub std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>,
+);
 
 #[derive(Clone, Default)]
 pub struct ActiveIndexingRuns(
-    pub std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<founderos_pipeline::IndexingQueue>>>>
+    pub  std::sync::Arc<
+        std::sync::Mutex<
+            std::collections::HashMap<String, std::sync::Arc<founderos_pipeline::IndexingQueue>>,
+        >,
+    >,
 );
 
 #[derive(Clone, Default)]
 pub struct ActiveAskStreams(
-    pub std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>>>
+    pub  std::sync::Arc<
+        std::sync::Mutex<
+            std::collections::HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+        >,
+    >,
 );
 
 #[derive(Debug, Serialize, Deserialize)]

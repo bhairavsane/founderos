@@ -41,6 +41,8 @@ async fn test_fts_precision_rejects_irrelevant_schema_files() {
 
     assert!(!results.is_empty(), "Should find tacitly notes");
     assert_eq!(results[0].file_name, "notes.txt");
-    assert!(!results.iter().any(|r| r.file_name == "desktop-schema.json"),
-        "Irrelevant schema file containing only 'information' must not match");
+    assert!(
+        !results.iter().any(|r| r.file_name == "desktop-schema.json"),
+        "Irrelevant schema file containing only 'information' must not match"
+    );
 }

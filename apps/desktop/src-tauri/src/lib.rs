@@ -8,19 +8,23 @@ pub mod paths;
 
 use ask_commands::*;
 use commands::*;
-use hud_commands::*;
-use indexing_commands::*;
-use model_commands::*;
 use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use hud_commands::*;
+use indexing_commands::*;
+use model_commands::*;
 use std::sync::Arc;
 use tauri::Manager;
 
 pub const OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
 
 pub fn run() {
-    let backend = if cfg!(target_os = "macos") { "metal" } else { "cpu" };
+    let backend = if cfg!(target_os = "macos") {
+        "metal"
+    } else {
+        "cpu"
+    };
     let sig = VectorSignature::canonical(backend, "canonical_v1");
     let db_path = paths::get_data_dir().join("founderos.db");
     let storage = SqliteStorage::open(&db_path.to_string_lossy())

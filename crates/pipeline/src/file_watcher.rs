@@ -74,30 +74,45 @@ impl WatcherManager {
         let canonical = path
             .canonicalize()
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-        let mut watcher_guard = self.watcher.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut watcher_guard = self
+            .watcher
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         if let Some(ref mut w) = *watcher_guard {
             w.watch(&canonical, RecursiveMode::Recursive)
                 .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         }
-        let mut map = self.folders.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut map = self
+            .folders
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         map.insert(canonical, false);
         Ok(())
     }
 
     pub fn unwatch_folder(&self, path: &Path) -> Result<(), PipelineError> {
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let mut watcher_guard = self.watcher.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut watcher_guard = self
+            .watcher
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         if let Some(ref mut w) = *watcher_guard {
             let _ = w.unwatch(&canonical);
         }
-        let mut map = self.folders.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut map = self
+            .folders
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         map.remove(&canonical);
         Ok(())
     }
 
     pub fn pause_folder(&self, path: &Path) -> Result<(), PipelineError> {
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let mut map = self.folders.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut map = self
+            .folders
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         if let Some(paused) = map.get_mut(&canonical) {
             *paused = true;
         }
@@ -106,7 +121,10 @@ impl WatcherManager {
 
     pub fn resume_folder(&self, path: &Path) -> Result<(), PipelineError> {
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let mut map = self.folders.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        let mut map = self
+            .folders
+            .lock()
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         if let Some(paused) = map.get_mut(&canonical) {
             *paused = false;
         }

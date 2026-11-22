@@ -8,10 +8,20 @@ pub fn is_ignored_path(path: &Path) -> bool {
 
     // 1. Version control & build directories
     let ignored_dirs = [
-        "/.git/", "\\.git\\", "/target/", "\\target\\",
-        "/node_modules/", "\\node_modules\\", "/dist/", "\\dist\\",
-        "/build/", "\\build\\", "/.turbo/", "\\.turbo\\",
-        "/__pycache__/", "\\__pycache__\\",
+        "/.git/",
+        "\\.git\\",
+        "/target/",
+        "\\target\\",
+        "/node_modules/",
+        "\\node_modules\\",
+        "/dist/",
+        "\\dist\\",
+        "/build/",
+        "\\build\\",
+        "/.turbo/",
+        "\\.turbo\\",
+        "/__pycache__/",
+        "\\__pycache__\\",
     ];
     for dir in &ignored_dirs {
         if path_str.contains(dir) {
@@ -131,7 +141,9 @@ mod tests {
         assert!(is_ignored_path(Path::new("server.key")));
         assert!(is_ignored_path(Path::new("id_rsa")));
         assert!(is_ignored_path(Path::new("/project/.git/HEAD")));
-        assert!(is_ignored_path(Path::new("project/node_modules/react/index.js")));
+        assert!(is_ignored_path(Path::new(
+            "project/node_modules/react/index.js"
+        )));
         assert!(is_ignored_path(Path::new("Cargo.lock")));
         assert!(is_ignored_path(Path::new("file.crdownload")));
         assert!(is_ignored_path(Path::new("file.tmp")));

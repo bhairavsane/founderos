@@ -1,5 +1,7 @@
 use crate::dto::ActiveIndexingRuns;
-use founderos_pipeline::{FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState};
+use founderos_pipeline::{
+    FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState,
+};
 use std::path::Path;
 use std::sync::Arc;
 

@@ -43,6 +43,9 @@ async fn test_rate(hz: u64, duration_secs: u64) -> (usize, usize, f64, f64) {
     let interval = Duration::from_micros(1_000_000 / hz);
     let total_ticks = (hz * duration_secs) as usize;
 
+    // Warm-up serializer to measure steady-state overhead
+    let _ = serde_json::to_string(&MockIndexingProgress::default());
+
     let t0 = Instant::now();
     let mut sent = 0;
     let mut serialized_bytes = 0;
@@ -96,6 +99,9 @@ async fn test_ipc_throughput_spike() {
             hz, sent, kb_per_sec, avg_us, total_ms
         );
         // Serialization overhead should be minuscule (< 50 microseconds)
-        assert!(avg_us < 100.0, "Serialization per snapshot should be < 100µs");
+        assert!(
+            avg_us < 100.0,
+            "Serialization per snapshot should be < 100µs"
+        );
     }
 }

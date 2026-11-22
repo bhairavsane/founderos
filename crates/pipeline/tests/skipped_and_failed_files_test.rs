@@ -1,5 +1,7 @@
 use founderos_domain::{Modality, VectorSignature};
-use founderos_pipeline::{DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher};
+use founderos_pipeline::{
+    DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher,
+};
 use founderos_runtime::DeterministicSidecarProvider;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage};
 use std::fs;
@@ -57,14 +59,26 @@ async fn test_skipped_and_failed_fixtures_tracking() {
     let initial = IndexingProgress::new_initial(run_id.clone());
     let (publisher, mut rx) = ProgressPublisher::new(initial, 10);
 
-    let completed = queue.process_batch(files, Some(publisher), run_id).await.unwrap();
+    let completed = queue
+        .process_batch(files, Some(publisher), run_id)
+        .await
+        .unwrap();
 
     let final_progress = rx.borrow_and_update().clone();
     println!("Final progress snapshot: {:?}", final_progress);
 
-    assert_eq!(final_progress.skipped, 1, "Zero-byte file must be counted in skipped");
-    assert!(final_progress.issues.iter().any(|i| i.file_name == "empty.txt" && i.reason.contains("Zero bytes")));
-    assert_eq!(completed, 2, "Processed non-zero items (1 corrupt parsed via fallback + 1 valid)");
+    assert_eq!(
+        final_progress.skipped, 1,
+        "Zero-byte file must be counted in skipped"
+    );
+    assert!(final_progress
+        .issues
+        .iter()
+        .any(|i| i.file_name == "empty.txt" && i.reason.contains("Zero bytes")));
+    assert_eq!(
+        completed, 2,
+        "Processed non-zero items (1 corrupt parsed via fallback + 1 valid)"
+    );
 
     // Cleanup
     let _ = fs::remove_dir_all(&temp_dir);

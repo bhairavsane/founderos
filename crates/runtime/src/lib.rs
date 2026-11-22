@@ -20,7 +20,8 @@ pub use model_downloader::{DownloadProgress, ModelDownloader};
 pub use model_manifest::{ModelArtifact, PinnedModelManifest};
 pub use parallel_downloader::download_parallel;
 pub use provider::{
-    DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider, TaskType,
+    DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider,
+    TaskType,
 };
 pub use sidecar_adapter::SidecarEmbeddingAdapter;
 pub use sidecar_server::SidecarServer;

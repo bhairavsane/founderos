@@ -13,11 +13,7 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
     let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
     let provider = Arc::new(DeterministicSidecarProvider::new("metal"));
 
-    let pipeline = IngestionPipeline::new(
-        storage.clone(),
-        vector_repo.clone(),
-        provider.clone(),
-    );
+    let pipeline = IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone());
 
     let start_ingest = Instant::now();
 
@@ -47,7 +43,9 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
 
     for (idx, topic) in text_topics.iter().enumerate() {
         let i = idx + 1;
-        let content = format!("Document #{i} Title: {topic}. Complete company records and operational details.");
+        let content = format!(
+            "Document #{i} Title: {topic}. Complete company records and operational details."
+        );
         pipeline
             .ingest_text_document(
                 format!("/data/docs/doc_{i:02}.txt"),
@@ -83,12 +81,29 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
     for i in 1..=5 {
         let segs = if i == 3 {
             vec![
-                (0.0, 30.0, "Welcome everyone to the pricing sync.".to_string()),
-                (440.0, 470.0, "Client Xerophylla Corp agreed to contract pricing of $43,820 after review.".to_string()),
-                (550.0, 580.0, "Action items finalized for next week.".to_string()),
+                (
+                    0.0,
+                    30.0,
+                    "Welcome everyone to the pricing sync.".to_string(),
+                ),
+                (
+                    440.0,
+                    470.0,
+                    "Client Xerophylla Corp agreed to contract pricing of $43,820 after review."
+                        .to_string(),
+                ),
+                (
+                    550.0,
+                    580.0,
+                    "Action items finalized for next week.".to_string(),
+                ),
             ]
         } else {
-            vec![(0.0, 30.0, format!("General team meeting discussion number {i} with staff"))]
+            vec![(
+                0.0,
+                30.0,
+                format!("General team meeting discussion number {i} with staff"),
+            )]
         };
         let dummy_audio = format!("AUDIO_RAW_PCM_{i}").into_bytes();
         pipeline
@@ -107,8 +122,16 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
     for i in 1..=5 {
         let dummy_video_track = format!("VIDEO_SCENE_TRACK_{i}").into_bytes();
         let scene_segs = vec![
-            (12.0, 24.0, format!("Keyframe scene change at 12s demoing product UI recording {i}")),
-            (120.0, 140.0, format!("Keyframe scene change at 120s displaying analytics dashboard {i}")),
+            (
+                12.0,
+                24.0,
+                format!("Keyframe scene change at 12s demoing product UI recording {i}"),
+            ),
+            (
+                120.0,
+                140.0,
+                format!("Keyframe scene change at 120s displaying analytics dashboard {i}"),
+            ),
         ];
         pipeline
             .ingest_audio_recording(
@@ -124,7 +147,10 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
 
     let ingest_duration = start_ingest.elapsed();
     let total_vectors = vector_repo.count().await.unwrap();
-    assert!(total_vectors >= 50, "Should index at least 50 multimodal items");
+    assert!(
+        total_vectors >= 50,
+        "Should index at least 50 multimodal items"
+    );
 
     // 5. Run Labeled Queries & Evaluate Metrics
     let retriever = HybridRetriever::new(storage, vector_repo, provider);
@@ -148,11 +174,23 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
         let elapsed_ms = q_start.elapsed().as_secs_f64() * 1000.0;
         total_latency_ms += elapsed_ms;
 
-        assert!(!results.is_empty(), "Query '{query_str}' must return results");
-        let rank = results.iter().position(|r| r.file_name == *expected_file).map(|idx| idx + 1);
+        assert!(
+            !results.is_empty(),
+            "Query '{query_str}' must return results"
+        );
+        let rank = results
+            .iter()
+            .position(|r| r.file_name == *expected_file)
+            .map(|idx| idx + 1);
 
-        println!("Query: '{query_str}' -> Expected: '{expected_file}', Top: '{}', Rank: {:?}",
-            results.first().map(|r| r.file_name.as_str()).unwrap_or("none"), rank);
+        println!(
+            "Query: '{query_str}' -> Expected: '{expected_file}', Top: '{}', Rank: {:?}",
+            results
+                .first()
+                .map(|r| r.file_name.as_str())
+                .unwrap_or("none"),
+            rank
+        );
 
         if let Some(r) = rank {
             reciprocal_ranks.push(1.0 / (r as f32));
@@ -163,7 +201,8 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
 
     let mrr: f32 = reciprocal_ranks.iter().sum::<f32>() / (test_cases.len() as f32);
     let avg_latency_ms = total_latency_ms / (test_cases.len() as f64);
-    let recall_at_5 = reciprocal_ranks.iter().filter(|&&r| r >= 0.2).count() as f32 / (test_cases.len() as f32);
+    let recall_at_5 =
+        reciprocal_ranks.iter().filter(|&&r| r >= 0.2).count() as f32 / (test_cases.len() as f32);
 
     println!("=== Multimodal Corpus Benchmark Report ===");
     println!("Total Items: 50 (20 docs, 20 images, 5 audio, 5 video)");
@@ -174,6 +213,9 @@ async fn test_multimodal_corpus_benchmark_and_acceptance() {
     println!("Mean Reciprocal Rank (MRR): {mrr:.3} (target >= 0.80)");
 
     assert!(avg_latency_ms < 150.0, "Latency must be under 150ms");
-    assert!(recall_at_5 >= 0.80, "Recall@5 must be at or above target 0.80");
+    assert!(
+        recall_at_5 >= 0.80,
+        "Recall@5 must be at or above target 0.80"
+    );
     assert!(mrr >= 0.80, "MRR must be at or above target 0.80");
 }

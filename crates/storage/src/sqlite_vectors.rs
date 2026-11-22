@@ -6,14 +6,21 @@ use uuid::Uuid;
 
 impl SqliteStorage {
     pub fn save_vectors(&self, records: &[VectorRecord]) -> Result<(), StorageError> {
-        let mut conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let tx = conn.transaction().map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| StorageError::Database(e.to_string()))?;
         {
-            let mut stmt = tx.prepare(
-                "INSERT INTO vectors (id, chunk_id, asset_id, modality, signature, embedding)
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO vectors (id, chunk_id, asset_id, modality, signature, embedding)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                  ON CONFLICT(id) DO UPDATE SET embedding=excluded.embedding",
-            ).map_err(|e| StorageError::Database(e.to_string()))?;
+                )
+                .map_err(|e| StorageError::Database(e.to_string()))?;
             for rec in records {
                 let sig_json = serde_json::to_string(&rec.signature)
                     .map_err(|e| StorageError::Database(e.to_string()))?;
@@ -25,33 +32,44 @@ impl SqliteStorage {
                     rec.modality.to_string(),
                     sig_json,
                     blob,
-                ]).map_err(|e| StorageError::Database(e.to_string()))?;
+                ])
+                .map_err(|e| StorageError::Database(e.to_string()))?;
             }
         }
-        tx.commit().map_err(|e| StorageError::Database(e.to_string()))?;
+        tx.commit()
+            .map_err(|e| StorageError::Database(e.to_string()))?;
         Ok(())
     }
 
-    pub fn load_vectors_by_signature(&self, target_sig: &VectorSignature) -> Result<Vec<VectorRecord>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn.prepare(
-            "SELECT id, chunk_id, asset_id, modality, signature, embedding FROM vectors",
-        ).map_err(|e| StorageError::Database(e.to_string()))?;
-        let rows = stmt.query_map([], |row| {
-            let id_str: String = row.get(0)?;
-            let chunk_str: String = row.get(1)?;
-            let asset_str: String = row.get(2)?;
-            let mod_str: String = row.get(3)?;
-            let sig_str: String = row.get(4)?;
-            let blob: Vec<u8> = row.get(5)?;
-            Ok((id_str, chunk_str, asset_str, mod_str, sig_str, blob))
-        }).map_err(|e| StorageError::Database(e.to_string()))?;
+    pub fn load_vectors_by_signature(
+        &self,
+        target_sig: &VectorSignature,
+    ) -> Result<Vec<VectorRecord>, StorageError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut stmt = conn
+            .prepare("SELECT id, chunk_id, asset_id, modality, signature, embedding FROM vectors")
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| {
+                let id_str: String = row.get(0)?;
+                let chunk_str: String = row.get(1)?;
+                let asset_str: String = row.get(2)?;
+                let mod_str: String = row.get(3)?;
+                let sig_str: String = row.get(4)?;
+                let blob: Vec<u8> = row.get(5)?;
+                Ok((id_str, chunk_str, asset_str, mod_str, sig_str, blob))
+            })
+            .map_err(|e| StorageError::Database(e.to_string()))?;
 
         let mut results = Vec::new();
         for r in rows {
             let (id_str, chunk_str, asset_str, mod_str, sig_str, blob) =
                 r.map_err(|e| StorageError::Database(e.to_string()))?;
-            let sig: VectorSignature = serde_json::from_str(&sig_str).unwrap_or_else(|_| target_sig.clone());
+            let sig: VectorSignature =
+                serde_json::from_str(&sig_str).unwrap_or_else(|_| target_sig.clone());
             if sig != *target_sig {
                 continue;
             }

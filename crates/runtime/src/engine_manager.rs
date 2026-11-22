@@ -52,7 +52,8 @@ impl InferenceEngineManager {
             Ok(child) => {
                 let pid = child.id();
                 // 4. Poll for readiness
-                let ready = Self::wait_for_ready(DEFAULT_OLLAMA_PORT, Duration::from_millis(3000)).await;
+                let ready =
+                    Self::wait_for_ready(DEFAULT_OLLAMA_PORT, Duration::from_millis(3000)).await;
                 if ready {
                     Self::register_downloaded_ggufs(DEFAULT_OLLAMA_PORT).await;
                     Self {
@@ -170,8 +171,14 @@ impl InferenceEngineManager {
         let bin = Self::discover_engine_binary();
 
         let pairs = [
-            ("founderos-chat", models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf")),
-            ("founderos-embed", models_dir.join("embeddinggemma-2-q8_0.gguf")),
+            (
+                "founderos-chat",
+                models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf"),
+            ),
+            (
+                "founderos-embed",
+                models_dir.join("embeddinggemma-2-q8_0.gguf"),
+            ),
         ];
 
         for (name, gguf_path) in pairs {
@@ -186,8 +193,11 @@ impl InferenceEngineManager {
                         "stream": false
                     });
                     let client = reqwest::Client::new();
-                    let _ = client.post(format!("http://127.0.0.1:{port}/api/create"))
-                        .json(&payload).send().await;
+                    let _ = client
+                        .post(format!("http://127.0.0.1:{port}/api/create"))
+                        .json(&payload)
+                        .send()
+                        .await;
                 }
             }
         }

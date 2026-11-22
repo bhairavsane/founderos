@@ -14,14 +14,8 @@ fn test_mrl_256d_truncation_quality_and_storage_savings() {
             let val = ((i * 37 + j * 17) % 100) as f32 / 100.0 - 0.5;
             raw.push(val);
         }
-        let rec = VectorRecord::new(
-            Uuid::new_v4(),
-            Uuid::new_v4(),
-            Modality::Text,
-            &sig768,
-            raw,
-        )
-        .unwrap();
+        let rec = VectorRecord::new(Uuid::new_v4(), Uuid::new_v4(), Modality::Text, &sig768, raw)
+            .unwrap();
 
         // MRL 256-d truncation with L2 re-normalization
         let truncated = rec.truncate_mrl(256).unwrap();

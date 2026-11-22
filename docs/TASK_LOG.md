@@ -24,3 +24,4 @@
 | T4.2 | Compact HUD search route reusing M1 search logic with 0 code duplication | `npm --prefix apps/desktop run lint` | PASS (SummonHUD route at /#hud, 80ms paint budget, arrow selection lock, Esc dismiss) | 2026-11-22 |
 | T4.3 | Grounded HUDPreviewPane per modality (document excerpt, audio waveform at timestamp, video frame) | `npm --prefix apps/desktop run lint` | PASS (live preview pane with grounded excerpts, waveform playhead, keyframe timestamp) | 2026-11-22 |
 | T4.4 | Dual-mode workspace: full window for models/library, HUD for instant keyboard summoning | `verify.sh --fast` | PASS (clean route separation, workspace intact, exit 0 across all deterministic gates) | 2026-11-22 |
+| ASK-V2 | Fix Ask FounderOS answer quality: prompt contract, context hygiene, evidence gate, intent routing, and source cards | `verify.sh --fast` | PASS (clean plain numbered context, media gate, keyword routing, code cards, zero duplicate sources) | 2026-11-23 |

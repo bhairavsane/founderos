@@ -14,7 +14,11 @@ pub async fn download_parallel(
     progress_tx: Option<mpsc::UnboundedSender<DownloadProgress>>,
     cancel_rx: watch::Receiver<bool>,
 ) -> Result<PathBuf, RuntimeError> {
-    if target_path.exists() && std::fs::metadata(target_path).map(|m| m.len() >= artifact.size_bytes).unwrap_or(false) {
+    if target_path.exists()
+        && std::fs::metadata(target_path)
+            .map(|m| m.len() >= artifact.size_bytes)
+            .unwrap_or(false)
+    {
         return Ok(target_path.to_path_buf());
     }
 
@@ -23,7 +27,11 @@ pub async fn download_parallel(
         .build()
         .map_err(|e| RuntimeError::Embedding(format!("HTTP client error: {e}")))?;
 
-    let probe = client.get(&artifact.url).header("Range", "bytes=0-0").send().await
+    let probe = client
+        .get(&artifact.url)
+        .header("Range", "bytes=0-0")
+        .send()
+        .await
         .map_err(|e| RuntimeError::Embedding(format!("Request failed: {e}")))?;
 
     let status = probe.status();
@@ -44,7 +52,11 @@ pub async fn download_parallel(
 
     for i in 0..num_parts {
         let start = i as u64 * part_size;
-        let end = if i == num_parts - 1 { total - 1 } else { (i as u64 + 1) * part_size - 1 };
+        let end = if i == num_parts - 1 {
+            total - 1
+        } else {
+            (i as u64 + 1) * part_size - 1
+        };
         let part_file = target_path.with_extension(format!("part{i}"));
         part_paths.push(part_file.clone());
 
@@ -68,15 +80,21 @@ pub async fn download_parallel(
                 .map_err(|e| RuntimeError::Embedding(format!("Create part error: {e}")))?;
 
             let mut stream = res;
-            while let Some(chunk) = stream.chunk().await.map_err(|e| RuntimeError::Embedding(e.to_string()))? {
+            while let Some(chunk) = stream
+                .chunk()
+                .await
+                .map_err(|e| RuntimeError::Embedding(e.to_string()))?
+            {
                 if *rx.borrow() {
                     let _ = std::fs::remove_file(&part_file);
                     return Err(RuntimeError::DownloadCancelled);
                 }
-                file.write_all(&chunk).map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+                file.write_all(&chunk)
+                    .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
                 downloaded.fetch_add(chunk.len() as u64, Ordering::Relaxed);
             }
-            file.flush().map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+            file.flush()
+                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
             Ok(part_file)
         });
     }
@@ -105,7 +123,11 @@ pub async fn download_parallel(
             };
             last_bytes = current;
             last_time = now;
-            let pct = if total > 0 { (current as f64 / total as f64) * 100.0 } else { 0.0 };
+            let pct = if total > 0 {
+                (current as f64 / total as f64) * 100.0
+            } else {
+                0.0
+            };
             if let Some(ref tx) = mon_tx {
                 let _ = tx.send(DownloadProgress {
                     model_name: mon_artifact.name.clone(),
@@ -113,7 +135,11 @@ pub async fn download_parallel(
                     total_bytes: total,
                     percentage: pct.min(100.0),
                     speed_mbps: speed,
-                    status: if current >= total { "complete".into() } else { "downloading".into() },
+                    status: if current >= total {
+                        "complete".into()
+                    } else {
+                        "downloading".into()
+                    },
                 });
             }
             if current >= total {
@@ -156,16 +182,22 @@ pub async fn download_parallel(
             .map_err(|e| RuntimeError::Embedding(format!("Read part error: {e}")))?;
         let mut buf = vec![0u8; 1024 * 1024];
         loop {
-            let n = part.read(&mut buf).map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+            let n = part
+                .read(&mut buf)
+                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
             if n == 0 {
                 break;
             }
-            final_file.write_all(&buf[..n]).map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+            final_file
+                .write_all(&buf[..n])
+                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
         }
         drop(part);
         let _ = std::fs::remove_file(p);
     }
-    final_file.flush().map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+    final_file
+        .flush()
+        .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
 
     if let Some(ref tx) = progress_tx {
         let _ = tx.send(DownloadProgress {

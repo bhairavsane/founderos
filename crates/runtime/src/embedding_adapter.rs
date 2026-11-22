@@ -33,8 +33,16 @@ pub fn to_base64(data: &[u8]) -> String {
 #[async_trait]
 pub trait EmbeddingAdapter: Send + Sync {
     async fn embed_text(&self, text: &str, is_query: bool) -> Result<Vec<f32>, RuntimeError>;
-    async fn embed_image(&self, image_bytes: &[u8], is_query: bool) -> Result<Vec<f32>, RuntimeError>;
-    async fn embed_audio(&self, audio_bytes: &[u8], is_query: bool) -> Result<Vec<f32>, RuntimeError>;
+    async fn embed_image(
+        &self,
+        image_bytes: &[u8],
+        is_query: bool,
+    ) -> Result<Vec<f32>, RuntimeError>;
+    async fn embed_audio(
+        &self,
+        audio_bytes: &[u8],
+        is_query: bool,
+    ) -> Result<Vec<f32>, RuntimeError>;
     fn dimension(&self) -> usize;
     fn model_tag(&self) -> &str;
 }
@@ -71,7 +79,15 @@ impl OllamaEmbeddingAdapter {
         if let Ok(res) = self.client.get(&url).send().await {
             if let Ok(tags) = res.json::<crate::types::OllamaTagsResponse>().await {
                 let names: Vec<String> = tags.models.into_iter().map(|m| m.name).collect();
-                for pref in &["founderos-embed", "embeddinggemma", "nomic-embed", "bge", "all-minilm", "qwen2.5-coder:3b", "qwen"] {
+                for pref in &[
+                    "founderos-embed",
+                    "embeddinggemma",
+                    "nomic-embed",
+                    "bge",
+                    "all-minilm",
+                    "qwen2.5-coder:3b",
+                    "qwen",
+                ] {
                     if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
                         return m.clone();
                     }
@@ -84,16 +100,28 @@ impl OllamaEmbeddingAdapter {
         self.initial_tag.clone()
     }
 
-    pub async fn embed_text_batch(&self, texts: &[String], is_query: bool) -> Result<Vec<Vec<f32>>, RuntimeError> {
+    pub async fn embed_text_batch(
+        &self,
+        texts: &[String],
+        is_query: bool,
+    ) -> Result<Vec<Vec<f32>>, RuntimeError> {
         let prefixed: Vec<serde_json::Value> = texts
             .iter()
             .map(|t| serde_json::Value::String(Self::format_prefix(t, is_query)))
             .collect();
-        self.call_embed_batch(serde_json::Value::Array(prefixed)).await
+        self.call_embed_batch(serde_json::Value::Array(prefixed))
+            .await
     }
 
-    async fn call_embed_batch(&self, input_val: serde_json::Value) -> Result<Vec<Vec<f32>>, RuntimeError> {
-        let active = self.active_tag.read().unwrap().clone();
+    async fn call_embed_batch(
+        &self,
+        input_val: serde_json::Value,
+    ) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let active = self
+            .active_tag
+            .read()
+            .map(|l| l.clone())
+            .unwrap_or_else(|_| self.initial_tag.clone());
         let url = format!("{}/api/embed", self.base_url);
         let req = OllamaEmbedRequest {
             model: active.clone(),
@@ -117,7 +145,11 @@ impl OllamaEmbeddingAdapter {
                     model: fallback_model,
                     input: input_val,
                 };
-                self.client.post(&url).json(&req_fallback).send().await
+                self.client
+                    .post(&url)
+                    .json(&req_fallback)
+                    .send()
+                    .await
                     .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
             } else {
                 res
@@ -129,7 +161,9 @@ impl OllamaEmbeddingAdapter {
         if !res.status().is_success() {
             let status = res.status();
             let text = res.text().await.unwrap_or_default();
-            return Err(RuntimeError::Inference(format!("Ollama error {status}: {text}")));
+            return Err(RuntimeError::Inference(format!(
+                "Ollama error {status}: {text}"
+            )));
         }
 
         let parsed: OllamaEmbedResponse = res
@@ -156,13 +190,21 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
         self.call_embed(serde_json::Value::String(prefixed)).await
     }
 
-    async fn embed_image(&self, image_bytes: &[u8], _is_query: bool) -> Result<Vec<f32>, RuntimeError> {
+    async fn embed_image(
+        &self,
+        image_bytes: &[u8],
+        _is_query: bool,
+    ) -> Result<Vec<f32>, RuntimeError> {
         let b64 = to_base64(image_bytes);
         let payload = serde_json::json!([{ "image": b64 }]);
         self.call_embed(payload).await
     }
 
-    async fn embed_audio(&self, audio_bytes: &[u8], _is_query: bool) -> Result<Vec<f32>, RuntimeError> {
+    async fn embed_audio(
+        &self,
+        audio_bytes: &[u8],
+        _is_query: bool,
+    ) -> Result<Vec<f32>, RuntimeError> {
         let b64 = to_base64(audio_bytes);
         let payload = serde_json::json!([{ "audio": b64 }]);
         self.call_embed(payload).await

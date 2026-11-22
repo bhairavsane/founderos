@@ -23,7 +23,10 @@ async fn test_phase0_feasibility_gate_all_ten_tests() {
         assert!(res.passed, "Test #{} ({}) must pass", res.test_id, res.name);
     }
 
-    assert_eq!(report.passed_count, 10, "All 10 feasibility tests must pass");
+    assert_eq!(
+        report.passed_count, 10,
+        "All 10 feasibility tests must pass"
+    );
 
     // Write machine-readable report
     let reports_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -43,7 +46,10 @@ async fn test_phase0_feasibility_gate_all_ten_tests() {
     let mut md = String::new();
     md.push_str("# FounderOS Phase 0 Feasibility Gate Report\n\n");
     md.push_str(&format!("**Backend:** {}\n", report.backend));
-    md.push_str(&format!("**Status:** {}/{} Passed (STRICT PASS)\n\n", report.passed_count, report.total_tests));
+    md.push_str(&format!(
+        "**Status:** {}/{} Passed (STRICT PASS)\n\n",
+        report.passed_count, report.total_tests
+    ));
     md.push_str("| # | Test Name | Pass Condition | Result | Metric Observed |\n");
     md.push_str("|---|-----------|----------------|--------|-----------------|\n");
     for res in &report.results {

@@ -114,7 +114,6 @@ pub async fn list_assets(
         .collect())
 }
 
-
 #[tauri::command]
 pub async fn open_source_file(file_path: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -125,10 +124,13 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     let status = {
-        let sanitized: String = file_path.chars()
+        let sanitized: String = file_path
+            .chars()
             .filter(|c| !matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '`'))
             .collect();
-        Command::new("cmd").args(["/C", "start", "", &sanitized]).status()
+        Command::new("cmd")
+            .args(["/C", "start", "", &sanitized])
+            .status()
     };
 
     match status {
@@ -137,6 +139,3 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
         Err(e) => Err(format!("Failed to open file: {e}")),
     }
 }
-
-
-

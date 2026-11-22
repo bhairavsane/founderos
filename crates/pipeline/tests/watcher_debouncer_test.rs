@@ -20,14 +20,21 @@ async fn test_atomic_save_sequence_debounces_to_single_event() {
 
     // Immediately check: not ready yet (duration hasn't elapsed)
     let immediate = debouncer.take_ready_paths();
-    assert!(immediate.is_empty(), "Should not be ready before debounce duration");
+    assert!(
+        immediate.is_empty(),
+        "Should not be ready before debounce duration"
+    );
 
     // Wait 100ms
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     // After debounce window settles: exactly ONE event for the target file
     let ready = debouncer.take_ready_paths();
-    assert_eq!(ready.len(), 1, "Atomic save sequence must produce exactly 1 ready event");
+    assert_eq!(
+        ready.len(),
+        1,
+        "Atomic save sequence must produce exactly 1 ready event"
+    );
     assert_eq!(ready[0], target_file);
 
     // Queue should now be empty
@@ -53,17 +60,25 @@ fn test_ignored_patterns_never_enter_queue() {
 
     for path in &ignored_samples {
         let p = PathBuf::from(path);
-        assert!(is_ignored_path(&p), "Path should be classified as ignored: {path}");
+        assert!(
+            is_ignored_path(&p),
+            "Path should be classified as ignored: {path}"
+        );
         let accepted = debouncer.record_event(p);
         assert!(!accepted, "Ignored path must not be recorded");
     }
 
-    assert_eq!(debouncer.pending_count(), 0, "No ignored files should reach pending queue");
+    assert_eq!(
+        debouncer.pending_count(),
+        0,
+        "No ignored files should reach pending queue"
+    );
 }
 
 #[tokio::test]
 async fn test_file_stability_check_on_stable_and_growing_file() {
-    let temp_file = std::env::temp_dir().join(format!("founderos_stability_{}.txt", std::process::id()));
+    let temp_file =
+        std::env::temp_dir().join(format!("founderos_stability_{}.txt", std::process::id()));
     {
         let mut f = std::fs::File::create(&temp_file).unwrap();
         f.write_all(b"initial payload").unwrap();

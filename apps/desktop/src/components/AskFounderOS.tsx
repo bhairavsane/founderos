@@ -2,10 +2,19 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles } from './Icons';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
 import { SplitTokenBuffer } from '../services/citationParser.ts';
+import { classifyQueryIntent } from '../services/queryIntent.ts';
 import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 
-export const AskFounderOS: React.FC = () => {
-  const [input, setInput] = useState('');
+interface AskFounderOSProps {
+  initialQuery?: string;
+  onNavigateToSearch?: (query: string) => void;
+}
+
+export const AskFounderOS: React.FC<AskFounderOSProps> = ({
+  initialQuery = '',
+  onNavigateToSearch,
+}) => {
+  const [input, setInput] = useState(initialQuery);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -21,9 +30,36 @@ export const AskFounderOS: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = async () => {
-    const trimmed = input.trim();
+  useEffect(() => {
+    if (initialQuery && initialQuery !== input) {
+      setInput(initialQuery);
+    }
+  }, [initialQuery]);
+
+  const handleSend = async (forceAsk = false, queryOverride?: string) => {
+    const trimmed = (queryOverride ?? input).trim();
     if (!trimmed || activeRequestId) return;
+
+    if (!forceAsk) {
+      const intent = classifyQueryIntent(trimmed);
+      if (!intent.isQuestion) {
+        const routeMsgId = `route-${Date.now()}`;
+        const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
+        const suggestionMsg: ChatMessage = {
+          id: routeMsgId,
+          sender: 'assistant',
+          text: `"${trimmed}" looks like a keyword query rather than a question. Would you like to view search results, or ask anyway?`,
+          routingPrompt: {
+            query: trimmed,
+            onSearch: () => onNavigateToSearch?.(trimmed),
+            onAskAnyway: () => handleSend(true, trimmed),
+          },
+        };
+        setMessages((prev) => [...prev, userMsg, suggestionMsg]);
+        setInput('');
+        return;
+      }
+    }
 
     const reqId = `req-${Date.now()}`;
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
@@ -106,7 +142,7 @@ export const AskFounderOS: React.FC = () => {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          onKeyDown={(e) => e.key === 'Enter' && handleSend(false)}
           placeholder="Ask FounderOS about meetings, decisions, financial numbers, or designs..."
           style={{
             flex: 1,
@@ -139,7 +175,7 @@ export const AskFounderOS: React.FC = () => {
           </button>
         ) : (
           <button
-            onClick={handleSend}
+            onClick={() => handleSend(false)}
             style={{
               padding: '0 20px',
               background: '#2563eb',

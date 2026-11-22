@@ -21,8 +21,14 @@ pub use file_watcher::{FsChangeEvent, WatchedFolderInfo, WatcherManager};
 pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
 pub use media_processor::MediaProcessor;
-pub use progress::{FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState};
+pub use progress::{
+    FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState,
+};
 pub use rag::{GroundedAnswer, RAGService};
+pub use rag_formatter::{
+    check_evidence_sufficiency, deduplicate_chunks, escape_injection, format_chunk_context,
+    sanitize_snippet, EvidenceSufficiency,
+};
 pub use retrieval::HybridRetriever;
 pub use watcher_debouncer::{check_file_stability, is_ignored_path, PathDebouncer};
 pub use watcher_queue::{IndexActivityRecord, WatcherQueue};

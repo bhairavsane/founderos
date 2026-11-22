@@ -101,7 +101,8 @@ mod tests {
 
     #[test]
     fn test_storage_budget_tracking() {
-        let temp_dir = std::env::temp_dir().join(format!("founderos_budget_test_{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("founderos_budget_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&temp_dir);
         std::fs::create_dir_all(&temp_dir).unwrap();
 
