@@ -6,16 +6,102 @@ use founderos_domain::Modality;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tokio::sync::mpsc;
+use std::time::{Duration, Instant};
+use tokio::sync::watch;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RunState {
+    Running,
+    Paused,
+    Completed,
+    Cancelled,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IndexingStage {
+    Scanning,
+    Parsing,
+    Embedding,
+    Storing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileRef {
+    pub name: String,
+    pub path: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexingProgress {
-    pub file_name: String,
-    pub file_path: String,
-    pub current_file: usize,
-    pub total_files: usize,
-    pub stage: String,
+    pub run_id: String,
+    pub state: RunState,
+    pub stage: IndexingStage,
+    pub current_file: Option<FileRef>,
+    pub modality: Option<Modality>,
+    pub files_done: u32,
+    pub files_total: Option<u32>,
+    pub bytes_done: u64,
+    pub bytes_total: Option<u64>,
+    pub skipped: u32,
+    pub failed: u32,
+    pub eta_seconds: Option<u32>,
+    pub rss_mb: f32,
+}
+
+impl IndexingProgress {
+    pub fn new_initial(run_id: String) -> Self {
+        Self {
+            run_id,
+            state: RunState::Running,
+            stage: IndexingStage::Scanning,
+            current_file: None,
+            modality: None,
+            files_done: 0,
+            files_total: None,
+            bytes_done: 0,
+            bytes_total: None,
+            skipped: 0,
+            failed: 0,
+            eta_seconds: None,
+            rss_mb: 0.0,
+        }
+    }
+}
+
+pub struct ProgressPublisher {
+    tx: watch::Sender<IndexingProgress>,
+    last_emit: Instant,
+    throttle_interval: Duration,
+}
+
+impl ProgressPublisher {
+    pub fn new(initial: IndexingProgress, throttle_ms: u64) -> (Self, watch::Receiver<IndexingProgress>) {
+        let (tx, rx) = watch::channel(initial);
+        (
+            Self {
+                tx,
+                last_emit: Instant::now() - Duration::from_secs(1),
+                throttle_interval: Duration::from_millis(throttle_ms),
+            },
+            rx,
+        )
+    }
+
+    pub fn publish(&mut self, progress: IndexingProgress) {
+        let is_terminal = matches!(
+            progress.state,
+            RunState::Completed | RunState::Cancelled | RunState::Failed
+        );
+        if is_terminal || self.last_emit.elapsed() >= self.throttle_interval {
+            let _ = self.tx.send(progress);
+            self.last_emit = Instant::now();
+        }
+    }
 }
 
 pub struct IndexingQueue {
@@ -46,38 +132,90 @@ impl IndexingQueue {
     pub async fn process_batch(
         &self,
         files: Vec<DiscoveredFile>,
-        progress_tx: Option<mpsc::UnboundedSender<IndexingProgress>>,
+        mut publisher: Option<ProgressPublisher>,
+        run_id: String,
     ) -> Result<usize, PipelineError> {
-        let total = files.len();
+        let total = files.len() as u32;
+        let total_bytes: u64 = files.iter().map(|f| f.size_bytes).sum();
         let mut completed = 0;
+        let mut bytes_done = 0u64;
 
         for (idx, file) in files.into_iter().enumerate() {
             if self.cancelled.load(Ordering::SeqCst) {
+                if let Some(ref mut publ) = publisher {
+                    let mut p = IndexingProgress::new_initial(run_id.clone());
+                    p.state = RunState::Cancelled;
+                    p.files_done = completed;
+                    p.files_total = Some(total);
+                    publ.publish(p);
+                }
                 break;
             }
 
             while self.paused.load(Ordering::SeqCst) {
-                tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+                tokio::time::sleep(Duration::from_millis(50)).await;
                 if self.cancelled.load(Ordering::SeqCst) {
-                    return Ok(completed);
+                    if let Some(ref mut publ) = publisher {
+                        let mut p = IndexingProgress::new_initial(run_id);
+                        p.state = RunState::Cancelled;
+                        p.files_done = completed;
+                        p.files_total = Some(total);
+                        publ.publish(p);
+                    }
+                    return Ok(completed as usize);
                 }
             }
 
-            if let Some(ref tx) = progress_tx {
-                let _ = tx.send(IndexingProgress {
-                    file_name: file.name.clone(),
-                    file_path: file.path.to_string_lossy().to_string(),
-                    current_file: idx + 1,
-                    total_files: total,
-                    stage: "embedding".to_string(),
+            if let Some(ref mut publ) = publisher {
+                publ.publish(IndexingProgress {
+                    run_id: run_id.clone(),
+                    state: RunState::Running,
+                    stage: IndexingStage::Embedding,
+                    current_file: Some(FileRef {
+                        name: file.name.clone(),
+                        path: file.path.to_string_lossy().to_string(),
+                    }),
+                    modality: Some(file.modality),
+                    files_done: idx as u32,
+                    files_total: Some(total),
+                    bytes_done,
+                    bytes_total: Some(total_bytes),
+                    skipped: 0,
+                    failed: 0,
+                    eta_seconds: None,
+                    rss_mb: 0.0,
                 });
             }
 
             self.ingest_discovered_file(&file).await;
+            bytes_done += file.size_bytes;
             completed += 1;
         }
 
-        Ok(completed)
+        if let Some(ref mut publ) = publisher {
+            let state = if self.cancelled.load(Ordering::SeqCst) {
+                RunState::Cancelled
+            } else {
+                RunState::Completed
+            };
+            publ.publish(IndexingProgress {
+                run_id,
+                state,
+                stage: IndexingStage::Storing,
+                current_file: None,
+                modality: None,
+                files_done: completed,
+                files_total: Some(total),
+                bytes_done,
+                bytes_total: Some(total_bytes),
+                skipped: 0,
+                failed: 0,
+                eta_seconds: Some(0),
+                rss_mb: 0.0,
+            });
+        }
+
+        Ok(completed as usize)
     }
 
     async fn ingest_discovered_file(&self, file: &DiscoveredFile) {
