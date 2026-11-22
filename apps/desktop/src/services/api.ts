@@ -52,13 +52,13 @@ export async function fetchModelStatus(): Promise<ModelConfigState> {
   }
 
   return {
-    ollamaConnected: true,
+    ollamaConnected: false,
     embeddingModel: 'embeddinggemma-2:740m',
     dimension: 768,
-    chatModel: 'llama3.2-vision:11b',
-    isChatMultimodal: true,
+    chatModel: 'smollm2:1.7b',
+    isChatMultimodal: false,
     storageBudgetGb: 10.0,
-    storageUsedGb: 1.45,
+    storageUsedGb: 0.0,
   };
 }
 
@@ -76,7 +76,7 @@ export async function indexDirectory(dirPath: string): Promise<string> {
   if (invoke) {
     return invoke<string>('index_directory', { dirPath });
   }
-  return 'mock-run-id';
+  throw new Error('Tauri desktop backend is not available.');
 }
 
 export async function pauseIndexing(runId: string): Promise<void> {
