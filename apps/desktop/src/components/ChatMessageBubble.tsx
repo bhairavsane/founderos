@@ -36,6 +36,12 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       }}
     >
       <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)' }}>
+        {message.isStreaming && !message.text && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd', fontSize: '13px', padding: '4px 0' }}>
+            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
+            <span>Searching grounded records & citations...</span>
+          </div>
+        )}
         {segments.map((seg, idx) => {
           if (seg.type === 'text') {
             return <span key={idx}>{seg.content}</span>;

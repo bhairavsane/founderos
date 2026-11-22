@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { AssetItem, IndexingProgress } from '../types';
 import { ExternalLink } from './Icons';
-import { IndexingBanner } from './IndexingBanner';
 import { fetchAssets, openSourceFile, indexDirectory } from '../services/api';
 
 export const Library: React.FC = () => {
@@ -126,7 +125,6 @@ export const Library: React.FC = () => {
         </div>
       </div>
 
-      <IndexingBanner />
 
       <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
