@@ -13,7 +13,6 @@ use indexing_commands::*;
 use model_commands::*;
 use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
-use founderos_runtime::DeterministicSidecarProvider;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 use tauri::Manager;
