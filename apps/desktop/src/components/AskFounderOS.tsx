@@ -1,48 +1,89 @@
-import React, { useState } from 'react';
-import { CitationItem } from '../types';
-import { Sparkles, ExternalLink } from './Icons';
-import { askFounderOS, openSourceFile } from '../services/api';
-
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'assistant';
-  text: string;
-  citations?: CitationItem[];
-}
+import React, { useState, useRef, useEffect } from 'react';
+import { Sparkles } from './Icons';
+import { askStream, cancelAsk, openSourceFile } from '../services/api';
+import { SplitTokenBuffer } from '../services/citationParser.ts';
+import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 
 export const AskFounderOS: React.FC = () => {
   const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Ask any question across your company documents, pitch decks, meeting audio, and financials. Answers are grounded in your private indexed records with verifiable citations.',
+      text: 'Ask any question across your company documents, pitch decks, meeting audio, and financials. Answers are streamed and grounded in your private indexed records with verified citations.',
     },
   ]);
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-    const q = input;
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: q };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setLoading(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    try {
-      const res = await askFounderOS(q);
-      const botMsg: ChatMessage = {
-        id: `b-${Date.now()}`,
-        sender: 'assistant',
-        text: res.answer,
-        citations: res.citations,
-      };
-      setMessages((prev) => [...prev, botMsg]);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSend = async () => {
+    const trimmed = input.trim();
+    if (!trimmed || activeRequestId) return;
+
+    const reqId = `req-${Date.now()}`;
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
+    const botMsg: ChatMessage = {
+      id: reqId,
+      sender: 'assistant',
+      text: '',
+      sources: [],
+      isStreaming: true,
+    };
+
+    setMessages((prev) => [...prev, userMsg, botMsg]);
+    setInput('');
+    setActiveRequestId(reqId);
+
+    const tokenBuffer = new SplitTokenBuffer();
+
+    await askStream(reqId, trimmed, (event) => {
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== reqId) return m;
+
+          switch (event.type) {
+            case 'sources':
+              return { ...m, sources: event.chunks };
+            case 'token': {
+              const processed = tokenBuffer.processToken(event.text);
+              return { ...m, text: m.text + processed };
+            }
+            case 'done': {
+              const remaining = tokenBuffer.flush();
+              return { ...m, text: m.text + remaining, isStreaming: false };
+            }
+            case 'error':
+              return {
+                ...m,
+                text: m.text ? `${m.text}\n\n[Error: ${event.message}]` : `Error: ${event.message}`,
+                isStreaming: false,
+              };
+            default:
+              return m;
+          }
+        })
+      );
+
+      if (event.type === 'done' || event.type === 'error') {
+        setActiveRequestId(null);
+      }
+    });
   };
 
+  const handleCancel = async () => {
+    if (activeRequestId) {
+      await cancelAsk(activeRequestId);
+      setActiveRequestId(null);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === activeRequestId ? { ...m, isStreaming: false } : m))
+      );
+    }
+  };
 
   return (
     <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100vh', boxSizing: 'border-box' }}>
@@ -55,68 +96,9 @@ export const AskFounderOS: React.FC = () => {
 
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingRight: '8px' }}>
         {messages.map((m) => (
-          <div
-            key={m.id}
-            style={{
-              alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '85%',
-              background: m.sender === 'user' ? '#1e293b' : 'var(--card)',
-              border: '1px solid var(--border)',
-              borderRadius: '8px',
-              padding: '16px 20px',
-            }}
-          >
-            <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)' }}>{m.text}</div>
-
-            {m.citations && m.citations.length > 0 && (
-              <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '8px' }}>
-                  Sources & Evidence:
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {m.citations.map((c, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '11px',
-                        background: '#0e111a',
-                        padding: '6px 10px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{
-                          padding: '1px 6px',
-                          borderRadius: '3px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          background: c.citationType === 'native' ? '#065f46' : '#78350f',
-                          color: c.citationType === 'native' ? '#34d399' : '#fde68a',
-                          textTransform: 'uppercase',
-                        }}>
-                          {c.citationType}
-                        </span>
-                        <span style={{ color: 'var(--text)', fontWeight: 500 }}>{c.fileName}</span>
-                        {c.timestampOrPage && <span style={{ color: 'var(--muted)' }}>({c.timestampOrPage})</span>}
-                        <span style={{ color: 'var(--muted)' }}>— {c.evidence}</span>
-                      </div>
-                      <button
-                        onClick={() => openSourceFile(c.filePath)}
-                        style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                      >
-                        <ExternalLink size={12} />
-                      </button>
-
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ChatMessageBubble key={m.id} message={m} onOpenSource={openSourceFile} />
         ))}
+        <div ref={messagesEndRef} />
       </div>
 
       <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
@@ -137,24 +119,44 @@ export const AskFounderOS: React.FC = () => {
             outline: 'none',
           }}
         />
-        <button
-          onClick={handleSend}
-          style={{
-            padding: '0 20px',
-            background: '#2563eb',
-            border: 'none',
-            borderRadius: '6px',
-            color: '#fff',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <Sparkles size={16} />
-          Ask
-        </button>
+        {activeRequestId ? (
+          <button
+            onClick={handleCancel}
+            style={{
+              padding: '0 20px',
+              background: '#dc2626',
+              border: 'none',
+              borderRadius: '6px',
+              color: '#fff',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            Stop
+          </button>
+        ) : (
+          <button
+            onClick={handleSend}
+            style={{
+              padding: '0 20px',
+              background: '#2563eb',
+              border: 'none',
+              borderRadius: '6px',
+              color: '#fff',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <Sparkles size={16} />
+            Ask
+          </button>
+        )}
       </div>
     </div>
   );
