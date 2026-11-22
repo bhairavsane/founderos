@@ -51,6 +51,12 @@ export interface FileRef {
   path: string;
 }
 
+export interface FileIssue {
+  fileName: string;
+  filePath: string;
+  reason: string;
+}
+
 export type RunState = 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
 export type IndexingStage = 'scanning' | 'parsing' | 'embedding' | 'storing';
 
@@ -66,6 +72,7 @@ export interface IndexingProgress {
   bytesTotal?: number;
   skipped: number;
   failed: number;
+  issues?: FileIssue[];
   etaSeconds?: number;
   rssMb: number;
 }

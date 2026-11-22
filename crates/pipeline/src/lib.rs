@@ -6,6 +6,7 @@ pub mod file_watcher;
 pub mod indexing_queue;
 pub mod ingestion;
 pub mod media_processor;
+pub mod progress;
 pub mod rag;
 pub mod retrieval;
 
@@ -14,8 +15,9 @@ pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};
 pub use error::PipelineError;
 pub use file_discovery::{detect_mime_type, DiscoveredFile, FileScanner};
 pub use file_watcher::{DirectoryWatcher, FsChangeEvent};
-pub use indexing_queue::{FileRef, IndexingProgress, IndexingQueue, IndexingStage, ProgressPublisher, RunState};
+pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
 pub use media_processor::MediaProcessor;
+pub use progress::{FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState};
 pub use rag::{GroundedAnswer, RAGService};
 pub use retrieval::HybridRetriever;
