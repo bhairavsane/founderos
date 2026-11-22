@@ -1,9 +1,11 @@
 pub mod commands;
 pub mod dto;
+pub mod indexing_commands;
 pub mod model_commands;
 pub mod paths;
 
 use commands::*;
+use indexing_commands::*;
 use model_commands::*;
 use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
@@ -41,6 +43,7 @@ pub fn run() {
         .manage(pipeline)
         .manage(storage)
         .manage(dto::ActiveDownloads::default())
+        .manage(dto::ActiveIndexingRuns::default())
         .invoke_handler(tauri::generate_handler![
             search,
             ask,
@@ -51,7 +54,10 @@ pub fn run() {
             cancel_download,
             import_model,
             open_source_file,
-            index_directory
+            index_directory,
+            pause_indexing,
+            resume_indexing,
+            cancel_indexing
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

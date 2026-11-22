@@ -1,7 +1,6 @@
 use crate::dto::*;
 use founderos_domain::{Modality, SearchQuery};
-use founderos_pipeline::{FileScanner, HybridRetriever, IngestionPipeline, IndexingQueue};
-use std::path::Path;
+use founderos_pipeline::HybridRetriever;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -131,42 +130,5 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-pub async fn index_directory(
-    window: tauri::Window,
-    pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
-    dir_path: String,
-) -> Result<usize, String> {
-    use tauri::Emitter;
-    let scanner = FileScanner::default();
-    let files = scanner
-        .scan_directory(Path::new(&dir_path))
-        .map_err(|e| e.to_string())?;
 
-    let run_id = uuid::Uuid::new_v4().to_string();
-    let initial = founderos_pipeline::IndexingProgress::new_initial(run_id.clone());
-    let (publisher, mut rx) = founderos_pipeline::ProgressPublisher::new(initial, 100);
-
-    let win = window.clone();
-    tokio::spawn(async move {
-        while rx.changed().await.is_ok() {
-            let prog = rx.borrow().clone();
-            let _ = win.emit("indexing-progress", &prog);
-            if matches!(
-                prog.state,
-                founderos_pipeline::RunState::Completed
-                    | founderos_pipeline::RunState::Cancelled
-                    | founderos_pipeline::RunState::Failed
-            ) {
-                break;
-            }
-        }
-    });
-
-    let queue = IndexingQueue::new(pipeline.inner().clone());
-    queue
-        .process_batch(files, Some(publisher), run_id)
-        .await
-        .map_err(|e| e.to_string())
-}
 

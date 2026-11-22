@@ -45,3 +45,27 @@ export interface ModelConfigState {
   storageBudgetGb: number;
   storageUsedGb: number;
 }
+
+export interface FileRef {
+  name: string;
+  path: string;
+}
+
+export type RunState = 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
+export type IndexingStage = 'scanning' | 'parsing' | 'embedding' | 'storing';
+
+export interface IndexingProgress {
+  runId: string;
+  state: RunState;
+  stage: IndexingStage;
+  currentFile?: FileRef;
+  modality?: Modality;
+  filesDone: number;
+  filesTotal?: number;
+  bytesDone: number;
+  bytesTotal?: number;
+  skipped: number;
+  failed: number;
+  etaSeconds?: number;
+  rssMb: number;
+}

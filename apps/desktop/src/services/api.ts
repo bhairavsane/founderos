@@ -71,12 +71,33 @@ export async function openSourceFile(filePath: string): Promise<void> {
   }
 }
 
-export async function indexDirectory(dirPath: string): Promise<number> {
+export async function indexDirectory(dirPath: string): Promise<string> {
   const invoke = await getInvoke();
   if (invoke) {
-    return invoke<number>('index_directory', { dirPath });
+    return invoke<string>('index_directory', { dirPath });
   }
-  return 42;
+  return 'mock-run-id';
+}
+
+export async function pauseIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('pause_indexing', { runId });
+  }
+}
+
+export async function resumeIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('resume_indexing', { runId });
+  }
+}
+
+export async function cancelIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('cancel_indexing', { runId });
+  }
 }
 
 export interface InstalledModelInfo {

@@ -57,6 +57,11 @@ pub struct InstalledModelInfo {
 #[derive(Default)]
 pub struct ActiveDownloads(pub std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>);
 
+#[derive(Clone, Default)]
+pub struct ActiveIndexingRuns(
+    pub std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<founderos_pipeline::IndexingQueue>>>>
+);
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetItemDto {

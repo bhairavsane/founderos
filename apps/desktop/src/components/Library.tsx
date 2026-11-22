@@ -1,16 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import { AssetItem } from '../types';
+import { AssetItem, IndexingProgress } from '../types';
 import { ExternalLink } from './Icons';
 import { fetchAssets, openSourceFile, indexDirectory } from '../services/api';
-
-interface IndexingProgressPayload {
-  fileName: string;
-  filePath: string;
-  currentFile: number;
-  totalFiles: number;
-  stage: string;
-}
 
 export const Library: React.FC = () => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
@@ -18,13 +10,21 @@ export const Library: React.FC = () => {
   const [folderPath, setFolderPath] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [progress, setProgress] = useState<IndexingProgressPayload | null>(null);
+  const [progress, setProgress] = useState<IndexingProgress | null>(null);
 
   useEffect(() => {
     fetchAssets().then(setAssets);
     let unlisten: (() => void) | undefined;
-    listen<IndexingProgressPayload>('indexing-progress', (e) => {
+    listen<IndexingProgress>('indexing-progress', (e) => {
       setProgress(e.payload);
+      if (e.payload.state === 'completed') {
+        setStatusMessage(`Successfully indexed ${e.payload.filesDone} files.`);
+        setIndexing(false);
+        fetchAssets().then(setAssets);
+      } else if (e.payload.state === 'cancelled') {
+        setStatusMessage('Indexing cancelled.');
+        setIndexing(false);
+      }
     }).then((fn) => {
       unlisten = fn;
     });
@@ -40,15 +40,11 @@ export const Library: React.FC = () => {
     setProgress(null);
     setStatusMessage(`Scanning ${dir}...`);
     try {
-      const count = await indexDirectory(dir);
-      setStatusMessage(`Successfully indexed ${count} files into 768-d multimodal store.`);
-      const updated = await fetchAssets();
-      setAssets(updated);
+      const runId = await indexDirectory(dir);
+      setStatusMessage(`Indexing started (run ${runId.slice(0, 8)})...`);
     } catch (e) {
       setStatusMessage(`Indexing failed: ${e}`);
-    } finally {
       setIndexing(false);
-      setProgress(null);
     }
   };
 
@@ -133,15 +129,15 @@ export const Library: React.FC = () => {
         {indexing && progress && (
           <div style={{ marginTop: '8px', padding: '10px 14px', background: '#111827', borderRadius: '6px', border: '1px solid #1f2937' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#93c5fd', marginBottom: '6px' }}>
-              <span style={{ fontWeight: 600 }}>⚡ [{progress.currentFile}/{progress.totalFiles}] {progress.fileName}</span>
-              <span>{Math.round((progress.currentFile / Math.max(progress.totalFiles, 1)) * 100)}%</span>
+              <span style={{ fontWeight: 600 }}>⚡ [{progress.filesDone}/{progress.filesTotal || '?'}] {progress.currentFile?.name || 'Processing...'}</span>
+              <span>{Math.round((progress.filesDone / Math.max(progress.filesTotal || 1, 1)) * 100)}%</span>
             </div>
             <div style={{ width: '100%', height: '5px', background: '#374151', borderRadius: '3px', overflow: 'hidden' }}>
               <div
                 style={{
                   height: '100%',
                   background: 'linear-gradient(90deg, #3b82f6, #60a5fa)',
-                  width: `${(progress.currentFile / Math.max(progress.totalFiles, 1)) * 100}%`,
+                  width: `${(progress.filesDone / Math.max(progress.filesTotal || 1, 1)) * 100}%`,
                   transition: 'width 150ms ease-out',
                 }}
               />
