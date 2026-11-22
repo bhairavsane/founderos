@@ -77,7 +77,10 @@ pub fn search_fts_internal(
         results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
     }
 
-    if results.is_empty() && !active.is_empty() {
+    let mut combined = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    if !active.is_empty() {
         let pattern = format!("%{}%", active[0]);
         let mut path_stmt = conn
             .prepare(
@@ -104,11 +107,20 @@ pub fn search_fts_internal(
             .map_err(|e| StorageError::Database(e.to_string()))?;
 
         for r in path_rows {
-            results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+            let item = r.map_err(|e| StorageError::Database(e.to_string()))?;
+            seen.insert(item.1);
+            combined.push(item);
         }
     }
 
-    Ok(results)
+    for item in results {
+        if !seen.contains(&item.1) {
+            seen.insert(item.1);
+            combined.push(item);
+        }
+    }
+
+    Ok(combined.into_iter().take(limit).collect())
 }
 
 #[cfg(test)]
