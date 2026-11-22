@@ -33,3 +33,27 @@
 3. **Proposed Engine Latency Gate**:
    - 1k items: Lexical p95 $\le 10$ms, Fused p95 $\le 30$ms.
    - 10k items: Lexical p95 $\le 50$ms, Fused p95 $\le 200$ms.
+
+---
+
+## 2. T0.2 IPC Telemetry Throughput Spike
+
+### Benchmark Methodology
+- **Rust test**: `crates/pipeline/tests/ipc_throughput_spike.rs` (`cargo test -p founderos-pipeline --test ipc_throughput_spike -- --nocapture`)
+- **Node / Webview test**: `apps/desktop/scripts/measure_frame_time.js` (`node apps/desktop/scripts/measure_frame_time.js`)
+- Tested emission rates: 1 Hz, 10 Hz, 15 Hz, 60 Hz emitting full `IndexingProgress` JSON snapshots over Tokio watch channel and JS event loop dispatch.
+
+### Measured Throughput Table
+
+| Rate (Hz) | Wire Data (KB/s) | Rust Avg Serialization (µs) | JS Event Loop Lag (ms) | JS Parse/Update (µs) | Verdict |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1 Hz** | 0.22 KB/s | 88.80 µs | 13.32 ms | 17.9 µs | Too sluggish; progress bar feels jerky / frozen |
+| **10 Hz** | 2.21 KB/s | 39.56 µs | 5.01 ms | 19.2 µs | **Recommended**: Smooth 100ms updates, negligible CPU overhead |
+| **15 Hz** | 3.33 KB/s | 27.79 µs | 2.71 ms | 19.5 µs | Excellent responsiveness; acceptable upper ceiling |
+| **60 Hz** | 13.39 KB/s | 31.31 µs | 3.42 ms | 24.2 µs | Floods IPC bridge, introduces timer jitter, unnecessary |
+
+### Decision for Milestone 1
+- **Adopt 10 Hz (interval 100ms) with burst throttling**:
+  - The producer emits at most once every 100ms (10 Hz) using `tokio::sync::watch`.
+  - Terminal states (`Completed`, `Failed`, `Cancelled`) bypass the throttle and emit immediately.
+  - Paired with CSS `transition: width 100ms ease-out` on the frontend, this provides a completely smooth 60fps visual experience while using less than 2.5 KB/s of IPC bandwidth.
