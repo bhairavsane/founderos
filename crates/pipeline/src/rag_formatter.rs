@@ -42,7 +42,7 @@ pub fn synthesize_stream_text(question: &str, chunks: &[SourceChunk]) -> String 
     }
     let top = &chunks[0];
     format!(
-        "Based on grounded evidence from {} [1]:\n\n\"{}\"\n\n(Retrieved from {} verified source record(s))",
+        "Found relevant grounded information in {} [1].\n\nKey excerpt from record:\n\"{}\"\n\n(Local AI engine offline — showing direct verified citation from {} indexed records)",
         top.display_name,
         top.excerpt,
         chunks.len(),

@@ -19,7 +19,10 @@ pub async fn ask_stream(
         map.insert(request_id.clone(), cancel_flag.clone());
     }
 
-    let rag = RAGService::new(retriever.inner().clone());
+    let adapter = Arc::new(founderos_runtime::OllamaChatAdapter::new(
+        "http://127.0.0.1:11434".to_string(),
+    ));
+    let rag = RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
     let req_id = request_id.clone();
     let streams = active_streams.inner().clone();
 

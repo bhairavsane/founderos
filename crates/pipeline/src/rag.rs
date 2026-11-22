@@ -17,11 +17,25 @@ pub struct GroundedAnswer {
 
 pub struct RAGService {
     retriever: Arc<HybridRetriever>,
+    chat_adapter: Option<Arc<dyn founderos_runtime::ChatAdapter>>,
 }
 
 impl RAGService {
     pub fn new(retriever: Arc<HybridRetriever>) -> Self {
-        Self { retriever }
+        Self {
+            retriever,
+            chat_adapter: None,
+        }
+    }
+
+    pub fn with_chat_adapter(
+        retriever: Arc<HybridRetriever>,
+        chat_adapter: Arc<dyn founderos_runtime::ChatAdapter>,
+    ) -> Self {
+        Self {
+            retriever,
+            chat_adapter: Some(chat_adapter),
+        }
     }
 
     pub async fn ask_stream<F>(
@@ -81,7 +95,37 @@ impl RAGService {
         })?;
 
         // 2. Stream tokens with citation markers
-        let full_text = synthesize_stream_text(trimmed, &chunks);
+        let full_text = if let Some(ref adapter) = self.chat_adapter {
+            let context_chunks: Vec<String> = chunks
+                .iter()
+                .map(|c| format!("{}: {}", c.display_name, c.excerpt))
+                .collect();
+            let citations: Vec<Citation> = chunks
+                .iter()
+                .map(|c| Citation {
+                    asset_id: uuid::Uuid::parse_str(&c.asset_id).unwrap_or_default(),
+                    file_name: c.display_name.clone(),
+                    file_path: c.file_path.clone(),
+                    citation_type: CitationType::Derived,
+                    evidence_detail: c.excerpt.clone(),
+                    page_number: c.page_number,
+                    timestamp_start: c.timestamp_start,
+                    timestamp_end: c.timestamp_end,
+                })
+                .collect();
+            adapter
+                .generate_answer(
+                    "smollm2:1.7b",
+                    trimmed,
+                    &context_chunks,
+                    &[],
+                    &citations,
+                )
+                .await
+                .unwrap_or_else(|_| synthesize_stream_text(trimmed, &chunks))
+        } else {
+            synthesize_stream_text(trimmed, &chunks)
+        };
         let tokens = tokenize_text(&full_text);
 
         for token in tokens {
@@ -90,6 +134,7 @@ impl RAGService {
                 return Ok(());
             }
             on_event(AskStreamEvent::Token { text: token })?;
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
 
         on_event(AskStreamEvent::Done { cancelled: false })?;
