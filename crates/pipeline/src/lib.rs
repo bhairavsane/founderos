@@ -10,6 +10,7 @@ pub mod progress;
 pub mod rag;
 pub mod rag_formatter;
 pub mod retrieval;
+pub mod watcher_debouncer;
 
 pub use chunking::{AudioChunker, TextChunker};
 pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};
@@ -22,3 +23,4 @@ pub use media_processor::MediaProcessor;
 pub use progress::{FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState};
 pub use rag::{GroundedAnswer, RAGService};
 pub use retrieval::HybridRetriever;
+pub use watcher_debouncer::{check_file_stability, is_ignored_path, PathDebouncer};
