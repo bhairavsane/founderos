@@ -27,7 +27,11 @@ pub fn run() {
         .expect("Failed to initialize SQLite");
     let initial_vectors = storage.load_vectors_by_signature(&sig).unwrap_or_default();
     let vector_repo = Arc::new(InMemoryVectorStore::with_records(sig, initial_vectors));
-    let provider = Arc::new(DeterministicSidecarProvider::new(backend));
+    let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new(
+        backend,
+        "http://127.0.0.1:11434",
+        "embeddinggemma-2:740m",
+    ));
     let engine_manager = tokio::runtime::Runtime::new()
         .ok()
         .map(|rt| rt.block_on(founderos_runtime::InferenceEngineManager::init_or_attach()));

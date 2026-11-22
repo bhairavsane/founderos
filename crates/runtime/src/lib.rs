@@ -19,7 +19,9 @@ pub use feasibility_gate::{FeasibilityGateRunner, GateTestResult, Phase0Report};
 pub use model_downloader::{DownloadProgress, ModelDownloader};
 pub use model_manifest::{ModelArtifact, PinnedModelManifest};
 pub use parallel_downloader::download_parallel;
-pub use provider::{DeterministicSidecarProvider, HealthStatus, InferenceProvider, TaskType};
+pub use provider::{
+    DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider, TaskType,
+};
 pub use sidecar_adapter::SidecarEmbeddingAdapter;
 pub use sidecar_server::SidecarServer;
 pub use types::{ModelInfo, OllamaChatMessage, OllamaChatRequest, OllamaEmbedRequest};

@@ -1,3 +1,4 @@
+use crate::embedding_adapter::EmbeddingAdapter;
 use crate::error::RuntimeError;
 use async_trait::async_trait;
 use founderos_domain::{Modality, VectorSignature};
@@ -90,6 +91,57 @@ impl InferenceProvider for DeterministicSidecarProvider {
         Ok(HealthStatus::Healthy {
             memory_bytes: 567 * 1024 * 1024, // 567 MB reported by Google
         })
+    }
+
+    fn identity(&self) -> VectorSignature {
+        self.signature.clone()
+    }
+}
+
+pub struct HybridInferenceProvider {
+    signature: VectorSignature,
+    adapter: crate::embedding_adapter::OllamaEmbeddingAdapter,
+    fallback: DeterministicSidecarProvider,
+}
+
+impl HybridInferenceProvider {
+    pub fn new(backend: &str, base_url: &str, model_tag: &str) -> Self {
+        Self {
+            signature: VectorSignature::canonical(backend, "canonical_v1"),
+            adapter: crate::embedding_adapter::OllamaEmbeddingAdapter::new(
+                base_url.to_string(),
+                model_tag.to_string(),
+            ),
+            fallback: DeterministicSidecarProvider::new(backend),
+        }
+    }
+}
+
+#[async_trait]
+impl InferenceProvider for HybridInferenceProvider {
+    async fn embed(
+        &self,
+        input: &[u8],
+        modality: Modality,
+        task: TaskType,
+    ) -> Result<Vec<f32>, RuntimeError> {
+        if modality == Modality::Text {
+            if let Ok(text) = std::str::from_utf8(input) {
+                let is_query = task == TaskType::SearchQuery;
+                if let Ok(vec) = self.adapter.embed_text(text, is_query).await {
+                    return Ok(vec);
+                }
+            }
+        }
+        self.fallback.embed(input, modality, task).await
+    }
+
+    fn capabilities(&self) -> Vec<Modality> {
+        self.fallback.capabilities()
+    }
+
+    async fn health(&self) -> Result<HealthStatus, RuntimeError> {
+        self.fallback.health().await
     }
 
     fn identity(&self) -> VectorSignature {
