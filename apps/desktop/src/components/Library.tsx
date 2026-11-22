@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { AssetItem, IndexingProgress } from '../types';
 import { ExternalLink } from './Icons';
+import { IndexingBanner } from './IndexingBanner';
 import { fetchAssets, openSourceFile, indexDirectory } from '../services/api';
 
 export const Library: React.FC = () => {
@@ -10,13 +11,11 @@ export const Library: React.FC = () => {
   const [folderPath, setFolderPath] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [progress, setProgress] = useState<IndexingProgress | null>(null);
 
   useEffect(() => {
     fetchAssets().then(setAssets);
     let unlisten: (() => void) | undefined;
     listen<IndexingProgress>('indexing-progress', (e) => {
-      setProgress(e.payload);
       if (e.payload.state === 'completed') {
         setStatusMessage(`Successfully indexed ${e.payload.filesDone} files.`);
         setIndexing(false);
@@ -37,7 +36,6 @@ export const Library: React.FC = () => {
     const dir = pathToIndex || folderPath.trim();
     if (!dir) return;
     setIndexing(true);
-    setProgress(null);
     setStatusMessage(`Scanning ${dir}...`);
     try {
       const runId = await indexDirectory(dir);
@@ -126,25 +124,9 @@ export const Library: React.FC = () => {
           <span>Supported: PDF, DOCX, TXT, PNG, JPG, WAV, MP4 · Drag & drop supported</span>
           {statusMessage && <span style={{ color: '#34d399', fontWeight: 500 }}>{statusMessage}</span>}
         </div>
-        {indexing && progress && (
-          <div style={{ marginTop: '8px', padding: '10px 14px', background: '#111827', borderRadius: '6px', border: '1px solid #1f2937' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#93c5fd', marginBottom: '6px' }}>
-              <span style={{ fontWeight: 600 }}>⚡ [{progress.filesDone}/{progress.filesTotal || '?'}] {progress.currentFile?.name || 'Processing...'}</span>
-              <span>{Math.round((progress.filesDone / Math.max(progress.filesTotal || 1, 1)) * 100)}%</span>
-            </div>
-            <div style={{ width: '100%', height: '5px', background: '#374151', borderRadius: '3px', overflow: 'hidden' }}>
-              <div
-                style={{
-                  height: '100%',
-                  background: 'linear-gradient(90deg, #3b82f6, #60a5fa)',
-                  width: `${(progress.filesDone / Math.max(progress.filesTotal || 1, 1)) * 100}%`,
-                  transition: 'width 150ms ease-out',
-                }}
-              />
-            </div>
-          </div>
-        )}
       </div>
+
+      <IndexingBanner />
 
       <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>

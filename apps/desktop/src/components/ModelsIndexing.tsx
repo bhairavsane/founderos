@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ModelConfigState } from '../types';
+import { IndexingBanner } from './IndexingBanner';
 import {
   fetchModelStatus,
   listInstalledModels,
@@ -112,6 +113,8 @@ export const ModelsIndexing: React.FC = () => {
           Self-contained local AI inference runtimes, pinned model weights, and zero-dependency offline setup.
         </p>
       </div>
+
+      <IndexingBanner />
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
