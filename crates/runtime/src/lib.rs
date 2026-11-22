@@ -1,5 +1,6 @@
 pub mod chat_adapter;
 pub mod embedding_adapter;
+pub mod engine_manager;
 pub mod error;
 pub mod feasibility_gate;
 pub mod model_downloader;
@@ -12,6 +13,7 @@ pub mod types;
 
 pub use chat_adapter::{ChatAdapter, OllamaChatAdapter};
 pub use embedding_adapter::{to_base64, EmbeddingAdapter, OllamaEmbeddingAdapter};
+pub use engine_manager::{EngineStatus, InferenceEngineManager};
 pub use error::RuntimeError;
 pub use feasibility_gate::{FeasibilityGateRunner, GateTestResult, Phase0Report};
 pub use model_downloader::{DownloadProgress, ModelDownloader};

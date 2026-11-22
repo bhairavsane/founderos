@@ -28,6 +28,10 @@ pub fn run() {
     let initial_vectors = storage.load_vectors_by_signature(&sig).unwrap_or_default();
     let vector_repo = Arc::new(InMemoryVectorStore::with_records(sig, initial_vectors));
     let provider = Arc::new(DeterministicSidecarProvider::new(backend));
+    let engine_manager = tokio::runtime::Runtime::new()
+        .ok()
+        .map(|rt| rt.block_on(founderos_runtime::InferenceEngineManager::init_or_attach()));
+
     let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(
         storage.clone(),
         vector_repo.clone(),
@@ -54,6 +58,7 @@ pub fn run() {
         .manage(retriever)
         .manage(pipeline)
         .manage(storage)
+        .manage(std::sync::Mutex::new(engine_manager))
         .manage(dto::ActiveDownloads::default())
         .manage(dto::ActiveIndexingRuns::default())
         .manage(dto::ActiveAskStreams::default())
