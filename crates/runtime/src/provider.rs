@@ -36,6 +36,13 @@ pub trait InferenceProvider: Send + Sync {
     async fn embed_text(&self, text: &str, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
         self.embed(text.as_bytes(), Modality::Text, task).await
     }
+    async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let mut results = Vec::with_capacity(texts.len());
+        for t in texts {
+            results.push(self.embed_text(t, task).await?);
+        }
+        Ok(results)
+    }
     async fn embed_media(&self, data: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
         self.embed(data, modality, task).await
     }
@@ -125,15 +132,46 @@ impl InferenceProvider for HybridInferenceProvider {
         modality: Modality,
         task: TaskType,
     ) -> Result<Vec<f32>, RuntimeError> {
-        if modality == Modality::Text {
-            if let Ok(text) = std::str::from_utf8(input) {
-                let is_query = task == TaskType::SearchQuery;
-                if let Ok(vec) = self.adapter.embed_text(text, is_query).await {
+        let is_query = task == TaskType::SearchQuery;
+        match modality {
+            Modality::Text => {
+                if let Ok(text) = std::str::from_utf8(input) {
+                    if let Ok(vec) = self.adapter.embed_text(text, is_query).await {
+                        return Ok(vec);
+                    }
+                }
+            }
+            Modality::Image => {
+                if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
+                    return Ok(vec);
+                }
+            }
+            Modality::Audio => {
+                if let Ok(vec) = self.adapter.embed_audio(input, is_query).await {
+                    return Ok(vec);
+                }
+            }
+            Modality::Video => {
+                if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
                     return Ok(vec);
                 }
             }
         }
         self.fallback.embed(input, modality, task).await
+    }
+
+    async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let is_query = task == TaskType::SearchQuery;
+        if let Ok(vecs) = self.adapter.embed_text_batch(texts, is_query).await {
+            if vecs.len() == texts.len() {
+                return Ok(vecs);
+            }
+        }
+        let mut results = Vec::with_capacity(texts.len());
+        for t in texts {
+            results.push(self.embed_text(t, task).await?);
+        }
+        Ok(results)
     }
 
     fn capabilities(&self) -> Vec<Modality> {
@@ -166,5 +204,16 @@ mod tests {
         // Verify task prefix creates distinct embedding
         let vec2 = provider.embed(b"Cap Table", Modality::Text, TaskType::SearchQuery).await.unwrap();
         assert_ne!(vec1, vec2);
+    }
+
+    #[tokio::test]
+    async fn test_inference_provider_embed_batch() {
+        let provider = DeterministicSidecarProvider::new("metal");
+        let texts = vec!["Chunk 1".to_string(), "Chunk 2".to_string()];
+        let vecs = provider.embed_text_batch(&texts, TaskType::DocumentChunk).await.unwrap();
+        assert_eq!(vecs.len(), 2);
+        assert_eq!(vecs[0].len(), 768);
+        assert_eq!(vecs[1].len(), 768);
+        assert_ne!(vecs[0], vecs[1]);
     }
 }

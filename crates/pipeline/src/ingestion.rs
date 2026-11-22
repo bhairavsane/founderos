@@ -83,14 +83,25 @@ impl IngestionPipeline {
         let mut asset = Asset::new(path, doc.file_name.clone(), mime, total as u64, format!("{total:x}"));
         self.persist_asset(&mut asset, false)?;
 
+        let mut all_chunks = Vec::new();
         for page in &doc.pages {
             let chunks = self.text_chunker.chunk_text(asset.id, &page.text, Some(page.page_number as u32));
-            for chunk in &chunks {
-                if let Some(ref text) = chunk.text_content {
-                    let vec = self.provider.embed_text(text, TaskType::DocumentChunk).await
-                        .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-                    self.store_chunk_and_vec(chunk, vec, Modality::Text).await?;
-                }
+            all_chunks.extend(chunks);
+        }
+
+        for batch in all_chunks.chunks(32) {
+            let texts: Vec<String> = batch
+                .iter()
+                .map(|c| c.text_content.as_deref().unwrap_or_default().to_string())
+                .collect();
+            let vectors = self
+                .provider
+                .embed_text_batch(&texts, TaskType::DocumentChunk)
+                .await
+                .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+
+            for (chunk, vec) in batch.iter().zip(vectors) {
+                self.store_chunk_and_vec(chunk, vec, Modality::Text).await?;
             }
         }
         self.persist_asset(&mut asset, true)?;

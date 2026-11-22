@@ -2,6 +2,7 @@ use crate::error::RuntimeError;
 use crate::types::{OllamaEmbedRequest, OllamaEmbedResponse};
 use async_trait::async_trait;
 use founderos_domain::VectorRecord;
+use std::sync::RwLock;
 
 pub fn to_base64(data: &[u8]) -> String {
     const CHARSET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -40,7 +41,8 @@ pub trait EmbeddingAdapter: Send + Sync {
 
 pub struct OllamaEmbeddingAdapter {
     base_url: String,
-    model_tag: String,
+    initial_tag: String,
+    active_tag: RwLock<String>,
     dimension: usize,
     client: reqwest::Client,
 }
@@ -49,7 +51,8 @@ impl OllamaEmbeddingAdapter {
     pub fn new(base_url: String, model_tag: String) -> Self {
         Self {
             base_url,
-            model_tag,
+            initial_tag: model_tag.clone(),
+            active_tag: RwLock::new(model_tag),
             dimension: VectorRecord::CANONICAL_DIM,
             client: reqwest::Client::new(),
         }
@@ -78,13 +81,22 @@ impl OllamaEmbeddingAdapter {
                 }
             }
         }
-        self.model_tag.clone()
+        self.initial_tag.clone()
     }
 
-    async fn call_embed(&self, input_val: serde_json::Value) -> Result<Vec<f32>, RuntimeError> {
+    pub async fn embed_text_batch(&self, texts: &[String], is_query: bool) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let prefixed: Vec<serde_json::Value> = texts
+            .iter()
+            .map(|t| serde_json::Value::String(Self::format_prefix(t, is_query)))
+            .collect();
+        self.call_embed_batch(serde_json::Value::Array(prefixed)).await
+    }
+
+    async fn call_embed_batch(&self, input_val: serde_json::Value) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let active = self.active_tag.read().unwrap().clone();
         let url = format!("{}/api/embed", self.base_url);
         let req = OllamaEmbedRequest {
-            model: self.model_tag.clone(),
+            model: active.clone(),
             input: input_val.clone(),
         };
         let res = self
@@ -97,7 +109,10 @@ impl OllamaEmbeddingAdapter {
 
         let res = if !res.status().is_success() {
             let fallback_model = self.select_best_embed_model().await;
-            if fallback_model != self.model_tag {
+            if fallback_model != active {
+                if let Ok(mut lock) = self.active_tag.write() {
+                    *lock = fallback_model.clone();
+                }
                 let req_fallback = OllamaEmbedRequest {
                     model: fallback_model,
                     input: input_val,
@@ -122,8 +137,12 @@ impl OllamaEmbeddingAdapter {
             .await
             .map_err(|e| RuntimeError::Serialization(e.to_string()))?;
 
-        parsed
-            .embeddings
+        Ok(parsed.embeddings)
+    }
+
+    async fn call_embed(&self, input_val: serde_json::Value) -> Result<Vec<f32>, RuntimeError> {
+        let embeddings = self.call_embed_batch(input_val).await?;
+        embeddings
             .into_iter()
             .next()
             .ok_or_else(|| RuntimeError::Inference("Empty embedding returned".to_string()))
@@ -154,6 +173,6 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
     }
 
     fn model_tag(&self) -> &str {
-        &self.model_tag
+        &self.initial_tag
     }
 }
