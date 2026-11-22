@@ -1,12 +1,14 @@
 pub mod ask_commands;
 pub mod commands;
 pub mod dto;
+pub mod hud_commands;
 pub mod indexing_commands;
 pub mod model_commands;
 pub mod paths;
 
 use ask_commands::*;
 use commands::*;
+use hud_commands::*;
 use indexing_commands::*;
 use model_commands::*;
 use founderos_domain::VectorSignature;
@@ -39,6 +41,14 @@ pub fn run() {
                 let _ = w.show();
                 let _ = w.set_focus();
             }
+            if let Some(hud) = app.get_webview_window("hud") {
+                let hud_clone = hud.clone();
+                hud.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        let _ = hud_clone.hide();
+                    }
+                });
+            }
             Ok(())
         })
         .manage(retriever)
@@ -52,6 +62,9 @@ pub fn run() {
             ask,
             ask_stream,
             cancel_ask,
+            toggle_hud,
+            hide_hud,
+            get_hud_shortcut_config,
             list_assets,
             get_model_status,
             list_installed_models,

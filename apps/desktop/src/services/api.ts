@@ -221,3 +221,10 @@ export async function cancelAsk(requestId: string): Promise<void> {
   }
 }
 
+export async function hideHud(): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('hide_hud');
+  }
+}
+
