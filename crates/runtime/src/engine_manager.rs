@@ -162,33 +162,44 @@ impl InferenceEngineManager {
     }
 
     pub async fn register_downloaded_ggufs(port: u16) {
-        let client = reqwest::Client::new();
-        let base_url = format!("http://127.0.0.1:{port}");
         let home = std::env::var("USERPROFILE")
             .or_else(|_| std::env::var("HOME"))
             .unwrap_or_default();
         let models_dir = PathBuf::from(home).join(".founderos").join("models");
+        let bin = Self::discover_engine_binary();
 
-        let chat_gguf = models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf");
-        if chat_gguf.exists() {
-            let p_str = chat_gguf.to_string_lossy().replace('\\', "/");
-            let payload = serde_json::json!({
-                "name": "founderos-chat",
-                "modelfile": format!("FROM \"{p_str}\""),
-                "stream": false
-            });
-            let _ = client.post(format!("{base_url}/api/create")).json(&payload).send().await;
+        let pairs = [
+            ("founderos-chat", models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf")),
+            ("founderos-embed", models_dir.join("embeddinggemma-2-q8_0.gguf")),
+        ];
+
+        for (name, gguf_path) in pairs {
+            if gguf_path.exists() {
+                if let Some(ref binary) = bin {
+                    Self::register_via_cli(binary, name, &gguf_path);
+                } else {
+                    let p_str = gguf_path.to_string_lossy().replace('\\', "/");
+                    let payload = serde_json::json!({
+                        "name": name,
+                        "modelfile": format!("FROM \"{p_str}\""),
+                        "stream": false
+                    });
+                    let client = reqwest::Client::new();
+                    let _ = client.post(format!("http://127.0.0.1:{port}/api/create"))
+                        .json(&payload).send().await;
+                }
+            }
         }
+    }
 
-        let embed_gguf = models_dir.join("embeddinggemma-2-q8_0.gguf");
-        if embed_gguf.exists() {
-            let p_str = embed_gguf.to_string_lossy().replace('\\', "/");
-            let payload = serde_json::json!({
-                "name": "founderos-embed",
-                "modelfile": format!("FROM \"{p_str}\""),
-                "stream": false
-            });
-            let _ = client.post(format!("{base_url}/api/create")).json(&payload).send().await;
+    fn register_via_cli(bin: &Path, name: &str, gguf_path: &Path) {
+        let p_str = gguf_path.to_string_lossy().replace('\\', "/");
+        let temp_file = std::env::temp_dir().join(format!("Modelfile.{name}"));
+        if std::fs::write(&temp_file, format!("FROM \"{p_str}\"")).is_ok() {
+            let _ = Command::new(bin)
+                .args(["create", name, "-f", &temp_file.to_string_lossy()])
+                .output();
+            let _ = std::fs::remove_file(&temp_file);
         }
     }
 }
