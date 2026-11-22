@@ -36,8 +36,15 @@ impl DocumentParser {
             "pptx" => self.parse_pptx(path)?,
             "pdf" => self.parse_pdf(path)?,
             _ => {
-                let content = std::fs::read_to_string(path)
+                let bytes = std::fs::read(path)
                     .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+                if bytes.iter().take(1024).any(|&b| b == 0) {
+                    return Ok(ParsedDocument {
+                        file_name: name,
+                        pages: vec![],
+                    });
+                }
+                let content = String::from_utf8_lossy(&bytes).into_owned();
                 vec![ParsedPage {
                     page_number: 1,
                     text: content,

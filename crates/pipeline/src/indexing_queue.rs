@@ -137,11 +137,21 @@ impl IndexingQueue {
         let path_str = file.path.to_string_lossy().to_string();
         match file.modality {
             Modality::Text => {
+                if file.mime_type == "application/octet-stream" {
+                    return Ok(());
+                }
                 if let Ok(doc) = self.parser.parse_file(&file.path) {
+                    if doc.pages.is_empty() {
+                        return Ok(());
+                    }
                     self.pipeline.ingest_document_asset(path_str, file.mime_type.clone(), &doc).await?;
                 } else {
-                    let text = std::fs::read_to_string(&file.path)
+                    let bytes = std::fs::read(&file.path)
                         .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+                    if bytes.iter().take(1024).any(|&b| b == 0) {
+                        return Ok(());
+                    }
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
                     self.pipeline.ingest_text_document(path_str, file.name.clone(), &text).await?;
                 }
             }

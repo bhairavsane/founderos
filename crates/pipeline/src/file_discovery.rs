@@ -58,7 +58,7 @@ fn is_ignored(path: &Path) -> bool {
     if name.starts_with('.') && name != "." {
         return true;
     }
-    matches!(
+    if matches!(
         name,
         "node_modules"
             | "target"
@@ -73,6 +73,25 @@ fn is_ignored(path: &Path) -> bool {
             | "env"
             | ".turbo"
             | "coverage"
+    ) {
+        return true;
+    }
+
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+
+    matches!(
+        ext.as_str(),
+        "woff" | "woff2" | "ttf" | "otf" | "eot"
+            | "ico" | "icns" | "cur"
+            | "db" | "sqlite" | "sqlite3" | "db3"
+            | "lockb" | "bin" | "dat" | "pak"
+            | "exe" | "dll" | "so" | "dylib" | "class" | "wasm" | "o" | "obj" | "lib" | "a"
+            | "zip" | "tar" | "gz" | "7z" | "rar" | "tgz"
+            | "pyc" | "pyo" | "pyd"
     )
 }
 
@@ -88,10 +107,12 @@ pub fn detect_mime_type(path: &Path) -> String {
         "pdf" => "application/pdf".to_string(),
         "json" => "application/json".to_string(),
         "csv" => "text/csv".to_string(),
-        "rs" | "ts" | "tsx" | "js" | "py" | "go" | "html" => "text/plain".to_string(),
+        "rs" | "ts" | "tsx" | "js" | "py" | "go" | "html" | "css" | "svg" | "xml" | "yaml"
+        | "yml" | "toml" | "sql" | "sh" | "bat" | "ps1" => "text/plain".to_string(),
         "png" => "image/png".to_string(),
         "jpg" | "jpeg" => "image/jpeg".to_string(),
         "webp" => "image/webp".to_string(),
+        "gif" => "image/gif".to_string(),
         "wav" => "audio/wav".to_string(),
         "mp3" => "audio/mp3".to_string(),
         "m4a" => "audio/m4a".to_string(),
