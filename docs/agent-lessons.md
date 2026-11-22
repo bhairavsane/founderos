@@ -3,3 +3,4 @@
 - Always run `verify.sh` before saying work is done.
 - Audio chunk transcript matching must use interval overlap (*s < end && *e > start) rather than strict containment.
 - In SQLite never use INSERT OR REPLACE with ON DELETE CASCADE foreign keys; use INSERT ... ON CONFLICT(id) DO UPDATE to prevent cascading child deletion.
+- Cache resolved model tags in memory and batch chunk embeddings to avoid per-chunk 404 fallback loops and serial inference bottlenecks.
