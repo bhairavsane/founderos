@@ -15,7 +15,7 @@ pub use chunking::{AudioChunker, TextChunker};
 pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};
 pub use error::PipelineError;
 pub use file_discovery::{detect_mime_type, DiscoveredFile, FileScanner};
-pub use file_watcher::{DirectoryWatcher, FsChangeEvent};
+pub use file_watcher::{FsChangeEvent, WatchedFolderInfo, WatcherManager};
 pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
 pub use media_processor::MediaProcessor;
