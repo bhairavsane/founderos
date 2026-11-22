@@ -63,11 +63,29 @@ impl OllamaEmbeddingAdapter {
         }
     }
 
+    pub async fn select_best_embed_model(&self) -> String {
+        let url = format!("{}/api/tags", self.base_url);
+        if let Ok(res) = self.client.get(&url).send().await {
+            if let Ok(tags) = res.json::<crate::types::OllamaTagsResponse>().await {
+                let names: Vec<String> = tags.models.into_iter().map(|m| m.name).collect();
+                for pref in &["founderos-embed", "embeddinggemma", "nomic-embed", "bge", "all-minilm", "qwen2.5-coder:3b", "qwen"] {
+                    if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
+                        return m.clone();
+                    }
+                }
+                if let Some(first) = names.first() {
+                    return first.clone();
+                }
+            }
+        }
+        self.model_tag.clone()
+    }
+
     async fn call_embed(&self, input_val: serde_json::Value) -> Result<Vec<f32>, RuntimeError> {
         let url = format!("{}/api/embed", self.base_url);
         let req = OllamaEmbedRequest {
             model: self.model_tag.clone(),
-            input: input_val,
+            input: input_val.clone(),
         };
         let res = self
             .client
@@ -76,6 +94,22 @@ impl OllamaEmbeddingAdapter {
             .send()
             .await
             .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
+
+        let res = if !res.status().is_success() {
+            let fallback_model = self.select_best_embed_model().await;
+            if fallback_model != self.model_tag {
+                let req_fallback = OllamaEmbedRequest {
+                    model: fallback_model,
+                    input: input_val,
+                };
+                self.client.post(&url).json(&req_fallback).send().await
+                    .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
+            } else {
+                res
+            }
+        } else {
+            res
+        };
 
         if !res.status().is_success() {
             let status = res.status();

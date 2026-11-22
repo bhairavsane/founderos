@@ -40,6 +40,24 @@ impl OllamaChatAdapter {
             || lower.contains("qwen-vl")
             || lower.contains("vl")
     }
+
+    pub async fn select_best_chat_model(&self) -> String {
+        let url = format!("{}/api/tags", self.base_url);
+        if let Ok(res) = self.client.get(&url).send().await {
+            if let Ok(tags) = res.json::<crate::types::OllamaTagsResponse>().await {
+                let names: Vec<String> = tags.models.into_iter().map(|m| m.name).collect();
+                for pref in &["founderos-chat", "smollm2", "qwen2.5-coder:3b", "qwen3", "qwen", "llama"] {
+                    if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
+                        return m.clone();
+                    }
+                }
+                if let Some(first) = names.first() {
+                    return first.clone();
+                }
+            }
+        }
+        "qwen2.5-coder:3b".to_string()
+    }
 }
 
 #[async_trait]
@@ -70,12 +88,18 @@ impl ChatAdapter for OllamaChatAdapter {
 
         prompt_content.push_str(&format!("\nQUESTION: {query}\nProvide a concise and grounded answer with precise citations.\n"));
 
+        let chosen_model = if model.is_empty() || model == "auto" {
+            self.select_best_chat_model().await
+        } else {
+            model.to_string()
+        };
+
         let req = OllamaChatRequest {
-            model: model.to_string(),
+            model: chosen_model.clone(),
             messages: vec![OllamaChatMessage {
                 role: "user".to_string(),
-                content: prompt_content,
-                images,
+                content: prompt_content.clone(),
+                images: images.clone(),
             }],
             stream: false,
         };
@@ -88,6 +112,27 @@ impl ChatAdapter for OllamaChatAdapter {
             .send()
             .await
             .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
+
+        let res = if !res.status().is_success() {
+            let fallback_model = self.select_best_chat_model().await;
+            if fallback_model != chosen_model {
+                let req_fallback = OllamaChatRequest {
+                    model: fallback_model,
+                    messages: vec![OllamaChatMessage {
+                        role: "user".to_string(),
+                        content: prompt_content,
+                        images,
+                    }],
+                    stream: false,
+                };
+                self.client.post(&url).json(&req_fallback).send().await
+                    .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
+            } else {
+                res
+            }
+        } else {
+            res
+        };
 
         if !res.status().is_success() {
             let status = res.status();

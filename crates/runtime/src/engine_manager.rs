@@ -27,6 +27,7 @@ impl InferenceEngineManager {
 
         // 1. Check if already running
         if Self::check_port_active(DEFAULT_OLLAMA_PORT).await {
+            Self::register_downloaded_ggufs(DEFAULT_OLLAMA_PORT).await;
             return Self {
                 child: None,
                 status: EngineStatus::AlreadyRunning,
@@ -53,6 +54,7 @@ impl InferenceEngineManager {
                 // 4. Poll for readiness
                 let ready = Self::wait_for_ready(DEFAULT_OLLAMA_PORT, Duration::from_millis(3000)).await;
                 if ready {
+                    Self::register_downloaded_ggufs(DEFAULT_OLLAMA_PORT).await;
                     Self {
                         child: Some(child),
                         status: EngineStatus::SpawnedManaged { pid },
@@ -156,6 +158,37 @@ impl InferenceEngineManager {
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();
+        }
+    }
+
+    pub async fn register_downloaded_ggufs(port: u16) {
+        let client = reqwest::Client::new();
+        let base_url = format!("http://127.0.0.1:{port}");
+        let home = std::env::var("USERPROFILE")
+            .or_else(|_| std::env::var("HOME"))
+            .unwrap_or_default();
+        let models_dir = PathBuf::from(home).join(".founderos").join("models");
+
+        let chat_gguf = models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf");
+        if chat_gguf.exists() {
+            let p_str = chat_gguf.to_string_lossy().replace('\\', "/");
+            let payload = serde_json::json!({
+                "name": "founderos-chat",
+                "modelfile": format!("FROM \"{p_str}\""),
+                "stream": false
+            });
+            let _ = client.post(format!("{base_url}/api/create")).json(&payload).send().await;
+        }
+
+        let embed_gguf = models_dir.join("embeddinggemma-2-q8_0.gguf");
+        if embed_gguf.exists() {
+            let p_str = embed_gguf.to_string_lossy().replace('\\', "/");
+            let payload = serde_json::json!({
+                "name": "founderos-embed",
+                "modelfile": format!("FROM \"{p_str}\""),
+                "stream": false
+            });
+            let _ = client.post(format!("{base_url}/api/create")).json(&payload).send().await;
         }
     }
 }
