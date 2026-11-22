@@ -1,4 +1,5 @@
 pub mod error;
+pub mod fts;
 pub mod repository;
 pub mod sqlite;
 pub mod sqlite_vectors;

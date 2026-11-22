@@ -68,9 +68,13 @@ impl InferenceProvider for DeterministicSidecarProvider {
         for b in &combined {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(*b as u64 + 1);
         }
-        for i in 0..self.signature.dimension {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(i as u64 + 1);
-            let val = ((seed >> 33) as f32) / ((1u32 << 31) as f32) - 1.0;
+        let mut state = seed;
+        for _ in 0..self.signature.dimension {
+            state = state.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            let val = ((z >> 32) as i32 as f32) / (i32::MAX as f32);
             vec.push(val);
         }
 

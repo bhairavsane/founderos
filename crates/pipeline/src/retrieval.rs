@@ -58,6 +58,9 @@ impl HybridRetriever {
                 .map_err(|e| PipelineError::Search(e.to_string()))?;
 
             for (rank, res) in vec_results.into_iter().enumerate() {
+                if res.score < 0.25 {
+                    continue;
+                }
                 rrf_ranks
                     .entry(res.chunk_id)
                     .or_default()

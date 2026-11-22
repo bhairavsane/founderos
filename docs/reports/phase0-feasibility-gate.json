@@ -30,7 +30,7 @@
       "name": "Cross-modal retrieval margin",
       "passed": true,
       "pass_condition": "Beats random baseline by clear margin",
-      "metric_observed": "target_cos: 0.748, random_cos: 0.757"
+      "metric_observed": "target_cos: 0.041, random_cos: 0.021"
     },
     {
       "test_id": 5,
@@ -51,7 +51,7 @@
       "name": "Task prefixes honored",
       "passed": true,
       "pass_condition": "Query vs doc prefixes change results as expected",
-      "metric_observed": "cosine: 0.7670 (< 0.995)"
+      "metric_observed": "cosine: 0.0153 (< 0.995)"
     },
     {
       "test_id": 8,

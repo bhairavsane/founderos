@@ -104,35 +104,7 @@ impl SqliteStorage {
 
     pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let words: Vec<String> = query.split_whitespace()
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
-            .filter(|w| !w.is_empty()).collect();
-        let filtered: Vec<String> = words.iter()
-            .filter(|w| !is_stop_word(w)).cloned().collect();
-        let active = if filtered.is_empty() { &words } else { &filtered };
-        let match_expr = active.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(" OR ");
-        let match_expr = if match_expr.is_empty() { query.to_string() } else { match_expr };
-
-        let mut stmt = conn.prepare(
-            "SELECT chunk_id, asset_id, bm25(chunks_fts) as rank, content FROM chunks_fts
-             WHERE chunks_fts MATCH ?1 ORDER BY rank ASC LIMIT ?2",
-        ).map_err(|e| StorageError::Database(e.to_string()))?;
-
-        let rows = stmt.query_map(params![match_expr, limit as i64], |row| {
-            let chunk_id_str: String = row.get(0)?;
-            let asset_id_str: String = row.get(1)?;
-            let rank: f64 = row.get(2)?;
-            let snippet: String = row.get(3)?;
-            Ok((Uuid::parse_str(&chunk_id_str).unwrap_or_default(),
-                Uuid::parse_str(&asset_id_str).unwrap_or_default(),
-                rank as f32, snippet))
-        }).map_err(|e| StorageError::Database(e.to_string()))?;
-
-        let mut results = Vec::new();
-        for r in rows {
-            results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-        }
-        Ok(results)
+        crate::fts::search_fts_internal(&conn, query, limit)
     }
 
     pub fn get_chunk_text(&self, chunk_id: &Uuid) -> Result<Option<String>, StorageError> {
@@ -230,13 +202,4 @@ impl SqliteStorage {
         }
         Ok(assets)
     }
-}
-
-fn is_stop_word(w: &str) -> bool {
-    matches!(
-        w.to_ascii_lowercase().as_str(),
-        "a" | "an" | "the" | "on" | "in" | "at" | "any" | "is" | "it" | "of" | "for"
-            | "with" | "app" | "about" | "from" | "to" | "and" | "or" | "what" | "which"
-            | "who" | "this" | "that" | "how" | "why" | "when" | "where" | "can" | "me"
-    )
 }
