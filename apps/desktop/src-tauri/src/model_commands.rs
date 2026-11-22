@@ -8,12 +8,28 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
     let bytes = get_directory_size(&root);
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
     let is_ollama = check_ollama_online().await;
+
+    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
+    let manifest = downloader.manifest();
+    let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
+        format!("{} (installed)", manifest.embedding_text.name)
+    } else {
+        format!("{} (not installed)", manifest.embedding_text.name)
+    };
+    let chat_name = if downloader.is_model_installed(&manifest.chat_standard.filename) {
+        manifest.chat_standard.name.clone()
+    } else if downloader.is_model_installed(&manifest.chat_lite.filename) {
+        manifest.chat_lite.name.clone()
+    } else {
+        "No chat model installed".to_string()
+    };
+
     Ok(ModelStatusPayload {
         ollama_connected: is_ollama,
-        embedding_model: "embeddinggemma-2:740m (Q8_0)".to_string(),
+        embedding_model: embed_name,
         dimension: 768,
-        chat_model: "llama-3.2-3b-instruct (Q4_K_M)".to_string(),
-        is_chat_multimodal: true,
+        chat_model: chat_name,
+        is_chat_multimodal: false,
         storage_budget_gb: 10.0,
         storage_used_gb: used_gb,
     })
@@ -56,7 +72,8 @@ pub async fn download_model(
         .ok_or_else(|| format!("Unknown model: {model_name}"))?;
 
     let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
-    if let Ok(mut map) = downloads.0.lock() {
+    {
+        let mut map = downloads.0.lock().map_err(|e| e.to_string())?;
         map.insert(model_name.clone(), cancel_tx);
     }
 
@@ -85,10 +102,9 @@ pub async fn cancel_download(
     downloads: tauri::State<'_, ActiveDownloads>,
     model_name: String,
 ) -> Result<(), String> {
-    if let Ok(map) = downloads.0.lock() {
-        if let Some(tx) = map.get(&model_name) {
-            let _ = tx.send(true);
-        }
+    let map = downloads.0.lock().map_err(|e| e.to_string())?;
+    if let Some(tx) = map.get(&model_name) {
+        let _ = tx.send(true);
     }
     Ok(())
 }

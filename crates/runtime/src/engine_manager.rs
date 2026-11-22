@@ -101,8 +101,9 @@ impl InferenceEngineManager {
 
     pub fn discover_engine_binary() -> Option<PathBuf> {
         let candidates = [
-            "D:\\Ollama\\ollama.exe",
             "C:\\Program Files\\Ollama\\ollama.exe",
+            "D:\\Ollama\\ollama.exe",
+            "C:\\Ollama\\ollama.exe",
         ];
 
         for c in &candidates {

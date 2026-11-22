@@ -25,6 +25,10 @@ impl HybridRetriever {
         }
     }
 
+    pub fn storage(&self) -> &SqliteStorage {
+        &self.storage
+    }
+
     pub async fn search(&self, query: &SearchQuery) -> Result<Vec<SearchResult>, PipelineError> {
         let text_query = match query.text {
             Some(ref t) if !t.trim().is_empty() => t.trim(),
@@ -112,6 +116,23 @@ impl HybridRetriever {
 
             let match_type = chunk_types.get(&chunk_id).copied().unwrap_or(MatchType::VectorSemantic);
 
+            let timestamp_or_page = match self.storage.get_chunk_location(&chunk_id) {
+                Ok((Some(page), _, _)) => Some(format!("Page {page}")),
+                Ok((_, Some(start), Some(end))) => {
+                    let s_min = (start / 60.0).floor() as u32;
+                    let s_sec = (start % 60.0).floor() as u32;
+                    let e_min = (end / 60.0).floor() as u32;
+                    let e_sec = (end % 60.0).floor() as u32;
+                    Some(format!("{s_min:02}:{s_sec:02} - {e_min:02}:{e_sec:02}"))
+                }
+                Ok((_, Some(start), None)) => {
+                    let s_min = (start / 60.0).floor() as u32;
+                    let s_sec = (start % 60.0).floor() as u32;
+                    Some(format!("{s_min:02}:{s_sec:02}"))
+                }
+                _ => None,
+            };
+
             final_results.push(SearchResult {
                 asset_id,
                 chunk_id,
@@ -119,7 +140,7 @@ impl HybridRetriever {
                 file_name: asset.file_name,
                 modality: founderos_domain::Modality::from_mime_type(&asset.mime_type),
                 snippet,
-                timestamp_or_page: None,
+                timestamp_or_page,
                 score,
                 match_type,
             });

@@ -22,11 +22,39 @@ impl SidecarEmbeddingAdapter {
         &self.sidecar_path
     }
 
+    async fn try_http_embed(&self, text: &str) -> Option<Vec<f32>> {
+        if self.sidecar_path.starts_with("http://") || self.sidecar_path.starts_with("https://") {
+            let client = reqwest::Client::new();
+            let url = format!("{}/v1/embeddings", self.sidecar_path.trim_end_matches('/'));
+            let body = serde_json::json!({
+                "model": self.model_tag,
+                "input": text,
+            });
+            if let Ok(res) = client.post(&url).json(&body).send().await {
+                if let Ok(json) = res.json::<serde_json::Value>().await {
+                    if let Some(vec) = json.get("data")
+                        .and_then(|d| d.get(0))
+                        .and_then(|item| item.get("embedding"))
+                        .and_then(|e| e.as_array())
+                    {
+                        let parsed: Vec<f32> = vec.iter().filter_map(|v| v.as_f64().map(|f| f as f32)).collect();
+                        if parsed.len() == self.dimension {
+                            return Some(parsed);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
 }
 
 #[async_trait]
 impl EmbeddingAdapter for SidecarEmbeddingAdapter {
     async fn embed_text(&self, text: &str, _is_query: bool) -> Result<Vec<f32>, RuntimeError> {
+        if let Some(vec) = self.try_http_embed(text).await {
+            return Ok(vec);
+        }
         generate_deterministic_vector(text.as_bytes(), self.dimension)
     }
 

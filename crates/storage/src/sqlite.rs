@@ -5,6 +5,8 @@ use rusqlite::{params, Connection};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
+pub type ChunkLocation = (Option<u32>, Option<f64>, Option<f64>);
+
 #[derive(Clone)]
 pub struct SqliteStorage {
     pub(crate) conn: Arc<Mutex<Connection>>,
@@ -116,6 +118,19 @@ impl SqliteStorage {
         match rows.next() {
             Some(Ok(text)) => Ok(text),
             _ => Ok(None),
+        }
+    }
+
+    pub fn get_chunk_location(&self, chunk_id: &Uuid) -> Result<ChunkLocation, StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut stmt = conn.prepare("SELECT page_number, timestamp_start, timestamp_end FROM chunks WHERE id = ?1")
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let mut rows = stmt.query_map(params![chunk_id.to_string()], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        }).map_err(|e| StorageError::Database(e.to_string()))?;
+        match rows.next() {
+            Some(Ok(tuple)) => Ok(tuple),
+            _ => Ok((None, None, None)),
         }
     }
 

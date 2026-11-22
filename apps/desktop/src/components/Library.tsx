@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { listen } from '@tauri-apps/api/event';
-import { AssetItem, IndexingProgress } from '../types';
+import { AssetItem } from '../types';
 import { ExternalLink } from './Icons';
-import { fetchAssets, openSourceFile, indexDirectory } from '../services/api';
+import { fetchAssets, openSourceFile, indexDirectory, listenToIndexingProgress } from '../services/api';
 
 export const Library: React.FC = () => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
@@ -14,12 +13,12 @@ export const Library: React.FC = () => {
   useEffect(() => {
     fetchAssets().then(setAssets);
     let unlisten: (() => void) | undefined;
-    listen<IndexingProgress>('indexing-progress', (e) => {
-      if (e.payload.state === 'completed') {
-        setStatusMessage(`Successfully indexed ${e.payload.filesDone} files.`);
+    listenToIndexingProgress((prog) => {
+      if (prog.state === 'completed') {
+        setStatusMessage(`Successfully indexed ${prog.filesDone} files.`);
         setIndexing(false);
         fetchAssets().then(setAssets);
-      } else if (e.payload.state === 'cancelled') {
+      } else if (prog.state === 'cancelled') {
         setStatusMessage('Indexing cancelled.');
         setIndexing(false);
       }

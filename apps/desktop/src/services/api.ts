@@ -55,7 +55,7 @@ export async function fetchModelStatus(): Promise<ModelConfigState> {
     ollamaConnected: false,
     embeddingModel: 'embeddinggemma-2:740m',
     dimension: 768,
-    chatModel: 'smollm2:1.7b',
+    chatModel: 'llama-3.2-3b-instruct',
     isChatMultimodal: false,
     storageBudgetGb: 10.0,
     storageUsedGb: 0.0,
@@ -163,6 +163,20 @@ export async function listenToDownloadProgress(
   try {
     const { listen } = await import('@tauri-apps/api/event');
     return await listen<DownloadProgress>('model-download-progress', (event) => {
+      callback(event.payload);
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function listenToIndexingProgress(
+  callback: (progress: import('../types').IndexingProgress) => void
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    return await listen<import('../types').IndexingProgress>('indexing-progress', (event) => {
       callback(event.payload);
     });
   } catch {

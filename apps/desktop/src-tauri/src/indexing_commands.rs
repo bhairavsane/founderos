@@ -23,6 +23,8 @@ pub async fn index_directory(
     let queue = Arc::new(IndexingQueue::new(pipeline.inner().clone()));
     if let Ok(mut map) = runs.0.lock() {
         map.insert(run_id.clone(), queue.clone());
+    } else {
+        return Err("Internal state corrupted — please restart".to_string());
     }
 
     let win = window.clone();
@@ -57,10 +59,9 @@ pub async fn pause_indexing(
     runs: tauri::State<'_, ActiveIndexingRuns>,
     run_id: String,
 ) -> Result<(), String> {
-    if let Ok(map) = runs.0.lock() {
-        if let Some(queue) = map.get(&run_id) {
-            queue.set_paused(true);
-        }
+    let map = runs.0.lock().map_err(|e| e.to_string())?;
+    if let Some(queue) = map.get(&run_id) {
+        queue.set_paused(true);
     }
     Ok(())
 }
@@ -70,10 +71,9 @@ pub async fn resume_indexing(
     runs: tauri::State<'_, ActiveIndexingRuns>,
     run_id: String,
 ) -> Result<(), String> {
-    if let Ok(map) = runs.0.lock() {
-        if let Some(queue) = map.get(&run_id) {
-            queue.set_paused(false);
-        }
+    let map = runs.0.lock().map_err(|e| e.to_string())?;
+    if let Some(queue) = map.get(&run_id) {
+        queue.set_paused(false);
     }
     Ok(())
 }
@@ -83,10 +83,9 @@ pub async fn cancel_indexing(
     runs: tauri::State<'_, ActiveIndexingRuns>,
     run_id: String,
 ) -> Result<(), String> {
-    if let Ok(map) = runs.0.lock() {
-        if let Some(queue) = map.get(&run_id) {
-            queue.cancel();
-        }
+    let map = runs.0.lock().map_err(|e| e.to_string())?;
+    if let Some(queue) = map.get(&run_id) {
+        queue.cancel();
     }
     Ok(())
 }

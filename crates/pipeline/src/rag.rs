@@ -75,17 +75,24 @@ impl RAGService {
         let chunks: Vec<SourceChunk> = results
             .iter()
             .take(5)
-            .map(|r| SourceChunk {
-                chunk_id: r.chunk_id.to_string(),
-                asset_id: r.asset_id.to_string(),
-                file_path: r.file_path.clone(),
-                display_name: r.file_name.clone(),
-                modality: r.modality,
-                page_number: None,
-                timestamp_start: None,
-                timestamp_end: None,
-                excerpt: sanitize_snippet(&r.snippet),
-                score: r.score,
+            .map(|r| {
+                let loc = self
+                    .retriever
+                    .storage()
+                    .get_chunk_location(&r.chunk_id)
+                    .unwrap_or((None, None, None));
+                SourceChunk {
+                    chunk_id: r.chunk_id.to_string(),
+                    asset_id: r.asset_id.to_string(),
+                    file_path: r.file_path.clone(),
+                    display_name: r.file_name.clone(),
+                    modality: r.modality,
+                    page_number: loc.0,
+                    timestamp_start: loc.1,
+                    timestamp_end: loc.2,
+                    excerpt: sanitize_snippet(&r.snippet),
+                    score: r.score,
+                }
             })
             .collect();
 
@@ -115,7 +122,7 @@ impl RAGService {
                 .collect();
             adapter
                 .generate_answer(
-                    "smollm2:1.7b",
+                    "auto",
                     trimmed,
                     &context_chunks,
                     &[],
@@ -134,7 +141,7 @@ impl RAGService {
                 return Ok(());
             }
             on_event(AskStreamEvent::Token { text: token })?;
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
 
         on_event(AskStreamEvent::Done { cancelled: false })?;
@@ -223,5 +230,10 @@ mod tests {
         let sanitized = sanitize_snippet(&long_str);
         assert_eq!(sanitized.len(), 400);
         assert!(sanitized.ends_with("..."));
+
+        let multi = "🦀".repeat(500);
+        let sanitized_multi = sanitize_snippet(&multi);
+        assert!(sanitized_multi.ends_with("..."));
+        assert_eq!(sanitized_multi.chars().count(), 400);
     }
 }

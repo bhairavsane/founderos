@@ -12,20 +12,27 @@ import {
 
 export const ModelsIndexing: React.FC = () => {
   const [config, setConfig] = useState<ModelConfigState>({
-    ollamaConnected: true,
-    embeddingModel: 'embeddinggemma-2:740m (Q8_0)',
+    ollamaConnected: false,
+    embeddingModel: 'Checking...',
     dimension: 768,
-    chatModel: 'llama-3.2-3b-instruct (Q4_K_M)',
-    isChatMultimodal: true,
+    chatModel: 'Checking...',
+    isChatMultimodal: false,
     storageBudgetGb: 10.0,
-    storageUsedGb: 1.45,
+    storageUsedGb: 0.0,
   });
 
   const [models, setModels] = useState<InstalledModelInfo[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [progressText, setProgressText] = useState<string>('');
-  const [profile, setProfile] = useState<'lite' | 'standard' | 'performance'>('standard');
+  const [profile, setProfileState] = useState<'lite' | 'standard' | 'performance'>(() => {
+    return (localStorage.getItem('founderos_profile') as 'lite' | 'standard' | 'performance') || 'standard';
+  });
+
+  const setProfile = (p: 'lite' | 'standard' | 'performance') => {
+    setProfileState(p);
+    localStorage.setItem('founderos_profile', p);
+  };
 
   useEffect(() => {
     fetchModelStatus().then(setConfig);
@@ -122,14 +129,14 @@ export const ModelsIndexing: React.FC = () => {
           <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text)', marginTop: '8px' }}>
             {config.embeddingModel}
           </div>
-          <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#34d399' }}></span>
-            Pinned llama-server sidecar (no Ollama required)
+          <div style={{ fontSize: '12px', color: config.ollamaConnected ? '#34d399' : '#f59e0b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: config.ollamaConnected ? '#34d399' : '#f59e0b' }}></span>
+            {config.ollamaConnected ? 'Local inference server connected' : 'Local server offline (on-demand fallback)'}
           </div>
           <div style={{ marginTop: '14px', fontSize: '13px', color: 'var(--muted)', lineHeight: 1.6 }}>
             <div>Dimension: <strong style={{ color: 'var(--text)' }}>768-d</strong> (L2-norm 1.0)</div>
             <div>Modalities: <strong style={{ color: 'var(--text)' }}>Text, Vision, Audio</strong></div>
-            <div>Active Memory: <strong style={{ color: 'var(--text)' }}>567 MB RAM</strong></div>
+            <div>Memory Budget: <strong style={{ color: 'var(--text)' }}>~600 MB RAM</strong></div>
           </div>
         </div>
 

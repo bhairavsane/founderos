@@ -21,26 +21,30 @@ export const SummonHUD: React.FC = () => {
       return;
     }
 
-    searchFounderOS(q, 'all').then((res) => {
-      const primary: SearchResultItem[] = [];
-      const related: SearchResultItem[] = [];
+    searchFounderOS(q, 'all')
+      .then((res) => {
+        const primary: SearchResultItem[] = [];
+        const related: SearchResultItem[] = [];
 
-      res.forEach((r) => {
-        if (r.matchType === 'vector_semantic') {
-          related.push(r);
-        } else {
-          primary.push(r);
-        }
+        res.forEach((r) => {
+          if (r.matchType === 'vector_semantic') {
+            related.push(r);
+          } else {
+            primary.push(r);
+          }
+        });
+
+        setPrimaryResults(primary);
+        setRelatedResults(related);
+
+        setSelectedId((prev) => {
+          if (prev && res.some((r) => r.id === prev)) return prev;
+          return res[0]?.id ?? null;
+        });
+      })
+      .catch((err) => {
+        console.error('HUD Search error:', err);
       });
-
-      setPrimaryResults(primary);
-      setRelatedResults(related);
-
-      setSelectedId((prev) => {
-        if (prev && res.some((r) => r.id === prev)) return prev;
-        return res[0]?.id ?? null;
-      });
-    });
   }, []);
 
   useEffect(() => {

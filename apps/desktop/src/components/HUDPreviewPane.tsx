@@ -37,20 +37,10 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({ item }) => {
       {item.modality === 'audio' && (
         <div style={{ background: '#111827', borderRadius: '6px', padding: '16px', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: '12px', color: '#38bdf8', fontWeight: 600, marginBottom: '8px' }}>
-            🎙️ Audio Playhead: {item.timestampOrPage ?? '00:00'}
+            🎙️ Audio Segment: {item.timestampOrPage ?? '00:00'}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', height: '36px', background: '#030712', padding: '0 8px', borderRadius: '4px' }}>
-            {[40, 60, 25, 80, 95, 45, 70, 30, 85, 60, 50, 75, 90, 40, 65, 30].map((h, i) => (
-              <div
-                key={i}
-                style={{
-                  flex: 1,
-                  height: `${h}%`,
-                  background: i === 6 ? '#38bdf8' : 'rgba(255,255,255,0.2)',
-                  borderRadius: '1px',
-                }}
-              />
-            ))}
+          <div style={{ fontSize: '11px', color: 'var(--muted)', background: '#030712', padding: '8px 12px', borderRadius: '4px' }}>
+            Audio segment indexed in local database
           </div>
         </div>
       )}
@@ -58,17 +48,24 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({ item }) => {
       {item.modality === 'video' && (
         <div style={{ background: '#111827', borderRadius: '6px', padding: '16px', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: '12px', color: '#a78bfa', fontWeight: 600, marginBottom: '6px' }}>
-            🎬 Sampled Video Frame: {item.timestampOrPage ?? '0s'}
+            🎬 Video Timestamp: {item.timestampOrPage ?? '0s'}
           </div>
-          <div style={{ height: '72px', background: '#030712', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: '11px', border: '1px dashed var(--border)' }}>
-            Video keyframe at {item.timestampOrPage ?? '0s'}
+          <div style={{ fontSize: '11px', color: 'var(--muted)', background: '#030712', padding: '8px 12px', borderRadius: '4px' }}>
+            Video frame referenced at {item.timestampOrPage ?? '0s'}
           </div>
         </div>
       )}
 
       {item.modality === 'image' && (
-        <div style={{ height: '90px', background: '#111827', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: '12px', border: '1px solid var(--border)' }}>
-          🖼️ Image Preview
+        <div style={{ maxHeight: '160px', overflow: 'hidden', background: '#111827', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)', padding: '8px' }}>
+          <img
+            src={`file://${item.filePath.replace(/\\/g, '/')}`}
+            alt={item.fileName}
+            onError={(e) => {
+              (e.target as HTMLElement).style.display = 'none';
+            }}
+            style={{ maxWidth: '100%', maxHeight: '144px', objectFit: 'contain', borderRadius: '4px' }}
+          />
         </div>
       )}
 

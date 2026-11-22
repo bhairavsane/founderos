@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { listen } from '@tauri-apps/api/event';
 import { IndexingProgress } from '../types';
-import { pauseIndexing, resumeIndexing, cancelIndexing } from '../services/api';
+import { pauseIndexing, resumeIndexing, cancelIndexing, listenToIndexingProgress } from '../services/api';
 
 export const IndexingBanner: React.FC = () => {
   const [progress, setProgress] = useState<IndexingProgress | null>(null);
@@ -9,8 +8,8 @@ export const IndexingBanner: React.FC = () => {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    listen<IndexingProgress>('indexing-progress', (e) => {
-      setProgress(e.payload);
+    listenToIndexingProgress((prog) => {
+      setProgress(prog);
     }).then((fn) => {
       unlisten = fn;
     });

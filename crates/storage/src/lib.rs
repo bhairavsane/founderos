@@ -8,6 +8,6 @@ pub mod vector_store;
 
 pub use error::StorageError;
 pub use repository::{VectorRepository, VectorSearchResult};
-pub use sqlite::SqliteStorage;
+pub use sqlite::{ChunkLocation, SqliteStorage};
 pub use storage_budget::{StorageBudgetManager, StorageUsage, DEFAULT_STORAGE_BUDGET_BYTES};
 pub use vector_store::InMemoryVectorStore;

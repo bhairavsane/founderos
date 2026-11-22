@@ -29,30 +29,36 @@ export const UniversalSearch: React.FC = () => {
 
     const skeletonTimer = setTimeout(() => setShowSkeleton(true), 180);
 
-    searchFounderOS(q, mod).then((res) => {
-      clearTimeout(skeletonTimer);
-      setShowSkeleton(false);
+    searchFounderOS(q, mod)
+      .then((res) => {
+        clearTimeout(skeletonTimer);
+        setShowSkeleton(false);
 
-      const filtered = res.filter((r) => mod === 'all' || r.modality === mod);
-      const primary: SearchResultItem[] = [];
-      const related: SearchResultItem[] = [];
+        const filtered = res.filter((r) => mod === 'all' || r.modality === mod);
+        const primary: SearchResultItem[] = [];
+        const related: SearchResultItem[] = [];
 
-      filtered.forEach((r) => {
-        if (r.matchType === 'vector_semantic') {
-          related.push(r);
-        } else {
-          primary.push(r);
-        }
+        filtered.forEach((r) => {
+          if (r.matchType === 'vector_semantic') {
+            related.push(r);
+          } else {
+            primary.push(r);
+          }
+        });
+
+        setPrimaryResults(primary);
+        setRelatedResults(related);
+
+        setSelectedId((prev) => {
+          if (prev && filtered.some((r) => r.id === prev)) return prev;
+          return filtered[0]?.id ?? null;
+        });
+      })
+      .catch((err) => {
+        clearTimeout(skeletonTimer);
+        setShowSkeleton(false);
+        console.error('Search failed:', err);
       });
-
-      setPrimaryResults(primary);
-      setRelatedResults(related);
-
-      setSelectedId((prev) => {
-        if (prev && filtered.some((r) => r.id === prev)) return prev;
-        return filtered[0]?.id ?? null;
-      });
-    });
   }, []);
 
   useEffect(() => {
@@ -76,7 +82,7 @@ export const UniversalSearch: React.FC = () => {
       if (previewItem) setPreviewItem(null);
       else setQuery('');
     } else if (e.code === 'Space') {
-      if (!isInput || e.shiftKey || e.ctrlKey || e.metaKey || (e.ctrlKey && e.key === 'y')) {
+      if (!isInput) {
         e.preventDefault();
         const item = allResults.find((r) => r.id === selectedId);
         if (item) setPreviewItem(item);

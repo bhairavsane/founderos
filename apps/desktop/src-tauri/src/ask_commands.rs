@@ -20,7 +20,7 @@ pub async fn ask_stream(
     }
 
     let adapter = Arc::new(founderos_runtime::OllamaChatAdapter::new(
-        "http://127.0.0.1:11434".to_string(),
+        crate::OLLAMA_BASE_URL.to_string(),
     ));
     let rag = RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
     let req_id = request_id.clone();

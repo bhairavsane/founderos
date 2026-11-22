@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { listenToIndexingProgress } from '../services/api';
 
 export interface IndexActivityItem {
   timestamp: string;
@@ -14,9 +15,35 @@ interface WatcherStatusBarProps {
 
 export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
   activeWatchCount = 0,
-  activityLog = [],
+  activityLog: initialLog = [],
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [log, setLog] = useState<IndexActivityItem[]>(initialLog);
+  const [isIndexing, setIsIndexing] = useState(false);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    listenToIndexingProgress((prog) => {
+      setIsIndexing(prog.state === 'running');
+      if (prog.currentFile) {
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setLog((prev) => [
+          {
+            timestamp: timeStr,
+            filePath: prog.currentFile?.path || prog.currentFile?.name || '',
+            action: prog.stage,
+            reason: `${prog.modality || 'file'} indexed`,
+          },
+          ...prev.slice(0, 49),
+        ]);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   return (
     <div style={{ position: 'relative' }}>
@@ -48,13 +75,13 @@ export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
               ✕
             </button>
           </div>
-          {activityLog.length === 0 ? (
+          {log.length === 0 ? (
             <div style={{ fontSize: '11px', color: 'var(--muted)', textAlign: 'center', padding: '16px 0' }}>
               No recent background watcher events.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {activityLog.map((item, idx) => (
+              {log.map((item, idx) => (
                 <div
                   key={idx}
                   style={{
@@ -104,13 +131,15 @@ export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: activeWatchCount > 0 ? '#10b981' : '#6b7280',
+              background: isIndexing ? '#3b82f6' : activeWatchCount > 0 ? '#10b981' : '#6b7280',
             }}
           />
           <span>
-            {activeWatchCount > 0
+            {isIndexing
+              ? 'Pipeline: Ingestion in progress...'
+              : activeWatchCount > 0
               ? `Background Watcher: ${activeWatchCount} folder(s) active`
-              : 'Background Watcher: Opt-in (0 active folders)'}
+              : 'Background Watcher: Standby'}
           </span>
         </div>
         <button

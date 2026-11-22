@@ -21,6 +21,7 @@ pub fn synthesize_answer(question: &str, results: &[SearchResult], citations: &[
 
     let sources: Vec<&str> = citations.iter().map(|c| c.file_name.as_str()).collect();
     let mut unique_sources = sources;
+    unique_sources.sort();
     unique_sources.dedup();
     let source_list = unique_sources.join(", ");
     let snippet_text = sanitize_snippet(&top.snippet);
@@ -82,8 +83,9 @@ pub fn escape_injection(input: &str) -> String {
 
 pub fn sanitize_snippet(snippet: &str) -> String {
     let clean: String = snippet.chars().filter(|c| !c.is_control()).collect();
-    if clean.len() > 400 {
-        format!("{}...", &clean[..397])
+    if clean.chars().count() > 400 {
+        let truncated: String = clean.chars().take(397).collect();
+        format!("{truncated}...")
     } else {
         clean
     }

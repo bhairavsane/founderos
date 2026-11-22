@@ -43,7 +43,7 @@ pub fn get_hud_shortcut_config() -> ShortcutConfig {
     };
     ShortcutConfig {
         hotkey: default_hotkey.to_string(),
-        is_registered: true,
-        error: None,
+        is_registered: false,
+        error: Some("Global shortcut registration not yet implemented".to_string()),
     }
 }

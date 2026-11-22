@@ -52,7 +52,10 @@ pub async fn ask(
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
     question: String,
 ) -> Result<AskResponsePayload, String> {
-    let rag = founderos_pipeline::RAGService::new(retriever.inner().clone());
+    let adapter = std::sync::Arc::new(founderos_runtime::OllamaChatAdapter::new(
+        crate::OLLAMA_BASE_URL.to_string(),
+    ));
+    let rag = founderos_pipeline::RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
     let grounded = rag.ask(&question).await.map_err(|e| e.to_string())?;
     let citations = grounded
         .citations
@@ -121,7 +124,12 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
     let status = Command::new("xdg-open").arg(&file_path).status();
 
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd").args(["/C", "start", "", &file_path]).status();
+    let status = {
+        let sanitized: String = file_path.chars()
+            .filter(|c| !matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '`'))
+            .collect();
+        Command::new("cmd").args(["/C", "start", "", &sanitized]).status()
+    };
 
     match status {
         Ok(s) if s.success() => Ok(()),
