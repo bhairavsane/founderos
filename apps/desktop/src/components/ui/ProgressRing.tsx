@@ -6,6 +6,7 @@ export interface ProgressRingProps {
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
+  isPaused?: boolean;
 }
 
 export const ProgressRing: React.FC<ProgressRingProps> = ({
@@ -14,11 +15,13 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   strokeWidth = 2.5,
   color = 'var(--color-accent)',
   trackColor = 'var(--color-hairline-highlight)',
+  isPaused = false,
 }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clampedValue = Math.min(100, Math.max(0, value));
   const strokeDashoffset = circumference - (clampedValue / 100) * circumference;
+  const ringColor = isPaused ? 'var(--color-secondary)' : color;
 
   return (
     <svg
@@ -44,13 +47,13 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke={color}
+        stroke={ringColor}
         strokeWidth={strokeWidth}
         strokeDasharray={circumference}
         strokeDashoffset={strokeDashoffset}
         strokeLinecap="round"
         style={{
-          transition: 'stroke-dashoffset var(--duration-ui) var(--ease-out)',
+          transition: isPaused ? 'none' : 'stroke-dashoffset var(--duration-ui) var(--ease-out)',
         }}
       />
     </svg>

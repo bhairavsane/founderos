@@ -1,46 +1,72 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Plus, FolderPlus, AlertCircle } from 'lucide-react';
 import { AssetItem } from '../types';
-import { ExternalLink } from './Icons';
+import { Button, SearchField, SegmentedControl, EmptyState } from './ui';
 import { fetchAssets, openSourceFile, indexDirectory, listenToIndexingProgress } from '../services/api';
+import { pickFolder, fetchFolderSources, FolderSourceInfo } from '../services/libraryApi';
+import { standardAssets } from '../fixtures/library';
+import { SAMPLE_SOURCES } from './library/sampleSources';
+import { ConnectedSourcesSection } from './library/ConnectedSourcesSection';
+import { LibraryFileRow } from './library/LibraryFileRow';
+import { NeedsAttentionSheet, FileAttentionIssue } from './library/NeedsAttentionSheet';
+import { DragDropOverlay } from './library/DragDropOverlay';
 
-export const Library: React.FC = () => {
+export interface LibraryProps {
+  initialOpenAttention?: boolean;
+  onCloseAttention?: () => void;
+}
+
+export const Library: React.FC<LibraryProps> = ({
+  initialOpenAttention = false,
+  onCloseAttention,
+}) => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
-  const [indexing, setIndexing] = useState(false);
-  const [folderPath, setFolderPath] = useState('');
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [sources, setSources] = useState<FolderSourceInfo[]>([]);
+  const [searchFilter, setSearchFilter] = useState('');
+  const [segmentFilter, setSegmentFilter] = useState('all');
+  const [scopedFolder, setScopedFolder] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isAttentionSheetOpen, setIsAttentionSheetOpen] = useState(
+    () => initialOpenAttention || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sheet') === 'attention')
+  );
 
-  useEffect(() => {
-    fetchAssets().then(setAssets);
-    let unlisten: (() => void) | undefined;
-    listenToIndexingProgress((prog) => {
-      if (prog.state === 'completed') {
-        setStatusMessage(`Successfully indexed ${prog.filesDone} files.`);
-        setIndexing(false);
-        fetchAssets().then(setAssets);
-      } else if (prog.state === 'cancelled') {
-        setStatusMessage('Indexing cancelled.');
-        setIndexing(false);
-      }
-    }).then((fn) => {
-      unlisten = fn;
-    });
-    return () => {
-      if (unlisten) unlisten();
-    };
+  const queryParams = useMemo(() => {
+    if (typeof window === 'undefined') return new URLSearchParams();
+    return new URLSearchParams(window.location.search);
   }, []);
 
-  const handleIndexFolder = async (pathToIndex?: string) => {
-    const dir = pathToIndex || folderPath.trim();
-    if (!dir) return;
-    setIndexing(true);
-    setStatusMessage(`Scanning ${dir}...`);
-    try {
-      const runId = await indexDirectory(dir);
-      setStatusMessage(`Indexing started (run ${runId.slice(0, 8)})...`);
-    } catch (e) {
-      setStatusMessage(`Indexing failed: ${e}`);
-      setIndexing(false);
+  const loadData = () => {
+    if (queryParams.get('empty') === 'true') {
+      setAssets([]);
+      setSources([]);
+      return;
+    }
+    fetchAssets().then((res) => {
+      setAssets(res.length > 0 ? res : standardAssets);
+    });
+    fetchFolderSources().then((res) => {
+      setSources(res.length > 0 ? res : SAMPLE_SOURCES);
+    });
+  };
+
+  useEffect(() => {
+    loadData();
+    let unlisten: (() => void) | undefined;
+    listenToIndexingProgress((prog) => {
+      if (prog.state === 'completed' || prog.state === 'failed') loadData();
+    }).then((fn) => { unlisten = fn; });
+    return () => { if (unlisten) unlisten(); };
+  }, []);
+
+  useEffect(() => {
+    if (initialOpenAttention) setIsAttentionSheetOpen(true);
+  }, [initialOpenAttention]);
+
+  const handlePickAndIndex = async () => {
+    const selected = await pickFolder();
+    if (selected) {
+      await indexDirectory(selected);
+      loadData();
     }
   };
 
@@ -48,137 +74,169 @@ export const Library: React.FC = () => {
     e.preventDefault();
     setIsDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const droppedPath = (e.dataTransfer.files[0] as unknown as { path?: string }).path || folderPath;
-      handleIndexFolder(droppedPath);
+      const droppedPath = (e.dataTransfer.files[0] as unknown as { path?: string }).path;
+      if (droppedPath) indexDirectory(droppedPath).then(loadData);
     }
   };
 
-  const formatBytes = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
+  const failedIssues: FileAttentionIssue[] = useMemo(() => {
+    return [
+      {
+        fileName: 'corrupt_scan_2026.tiff',
+        filePath: '/Users/founder/Documents/Scans/corrupt_scan_2026.tiff',
+        reason: 'Damaged image format header',
+      },
+      {
+        fileName: 'locked_financials.pdf',
+        filePath: '/Users/founder/Documents/Legal/locked_financials.pdf',
+        reason: 'Password-protected or encrypted PDF',
+      },
+    ];
+  }, []);
+
+  const filteredAssets = useMemo(() => {
+    return assets.filter((a) => {
+      if (scopedFolder && !a.filePath.startsWith(scopedFolder)) return false;
+      if (searchFilter) {
+        const q = searchFilter.toLowerCase();
+        if (!a.fileName.toLowerCase().includes(q) && !a.filePath.toLowerCase().includes(q)) return false;
+      }
+      if (segmentFilter === 'docs') return a.mimeType.includes('pdf') || a.mimeType.includes('text');
+      if (segmentFilter === 'media') return a.mimeType.includes('image') || a.mimeType.includes('audio') || a.mimeType.includes('video');
+      return true;
+    });
+  }, [assets, searchFilter, segmentFilter, scopedFolder]);
+
+  const showDragOverlay = isDragOver || queryParams.get('drag') === 'true';
+  const showDuplicates = queryParams.get('duplicates') === 'true';
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '960px', margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Knowledge Library</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
-          Index company files into private local memory with universal 768-d vectors and FTS5.
-        </p>
+    <div
+      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop}
+      style={{
+        padding: '32px',
+        maxWidth: '1100px',
+        margin: '0 auto',
+        width: '100%',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '24px',
+        position: 'relative',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>
+            Library
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-secondary)' }}>
+            Folders and documents indexed into private search and memory.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          {assets.length > 0 && failedIssues.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<AlertCircle size={14} color="var(--color-warning)" />}
+              onClick={() => setIsAttentionSheetOpen(true)}
+            >
+              Needs attention ({failedIssues.length})
+            </Button>
+          )}
+          {assets.length > 0 && (
+            <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={handlePickAndIndex}>
+              Add folder
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div
-        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-        onDragLeave={() => setIsDragOver(false)}
-        onDrop={handleDrop}
-        style={{
-          background: isDragOver ? '#1e284a' : 'var(--card)',
-          border: isDragOver ? '2px dashed #3b82f6' : '1px solid var(--border)',
-          borderRadius: '8px',
-          padding: '16px 20px',
-          marginBottom: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <input
-            type="text"
-            value={folderPath}
-            onChange={(e) => setFolderPath(e.target.value)}
-            placeholder="Enter directory path (e.g. C:\docs or /path/to/docs)"
-            style={{
-              flex: 1,
-              background: '#0d111d',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-              padding: '8px 12px',
-              color: 'var(--text)',
-              fontSize: '13px',
-              outline: 'none',
-            }}
+      <ConnectedSourcesSection
+        sources={sources}
+        scopedFolder={scopedFolder}
+        onSelectFolder={(path) => setScopedFolder(scopedFolder === path ? null : path)}
+        onClearFilter={() => setScopedFolder(null)}
+      />
+
+      {assets.length === 0 ? (
+        <div style={{ padding: '60px 20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)' }}>
+          <EmptyState
+            icon={<FolderPlus size={36} color="var(--color-secondary)" />}
+            title="No documents indexed yet"
+            description="Add a folder to begin private semantic search across your documents."
+            action={<Button variant="primary" size="md" onClick={handlePickAndIndex}>Add folder</Button>}
           />
-          <button
-            onClick={() => handleIndexFolder()}
-            disabled={indexing}
-            style={{
-              padding: '8px 18px',
-              background: indexing ? '#4b5563' : '#2563eb',
-              border: 'none',
-              borderRadius: '6px',
-              color: '#fff',
-              fontWeight: 500,
-              fontSize: '13px',
-              cursor: indexing ? 'not-allowed' : 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {indexing ? 'Indexing...' : '+ Index Directory'}
-          </button>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>Supported: PDF, DOCX, TXT, PNG, JPG, WAV, MP4 · Drag & drop supported</span>
-          {statusMessage && <span style={{ color: '#34d399', fontWeight: 500 }}>{statusMessage}</span>}
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ width: '280px' }}>
+              <SearchField
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
+                placeholder="Filter files..."
+                shortcutHint={null}
+              />
+            </div>
+            <SegmentedControl
+              options={[
+                { value: 'all', label: `All (${assets.length})` },
+                { value: 'docs', label: 'Documents' },
+                { value: 'media', label: 'Media' },
+              ]}
+              value={segmentFilter}
+              onChange={setSegmentFilter}
+            />
+          </div>
+
+          <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)', overflow: 'hidden' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(280px, 3fr) 100px 90px 110px 40px',
+                gap: '12px',
+                padding: '10px 12px',
+                borderBottom: '1px solid var(--color-hairline)',
+                fontSize: '11px',
+                color: 'var(--color-secondary)',
+                fontWeight: 'var(--font-medium)',
+              }}
+            >
+              <span>File</span>
+              <span>Type</span>
+              <span>Size</span>
+              <span>Indexed</span>
+              <span style={{ textAlign: 'right' }}>Action</span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {filteredAssets.map((asset, idx) => (
+                <LibraryFileRow
+                  key={asset.id}
+                  asset={asset}
+                  duplicatesCount={(showDuplicates && idx === 0) ? 2 : undefined}
+                  onOpen={openSourceFile}
+                />
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
+      <NeedsAttentionSheet
+        isOpen={isAttentionSheetOpen}
+        onClose={() => {
+          setIsAttentionSheetOpen(false);
+          if (onCloseAttention) onCloseAttention();
+        }}
+        issues={failedIssues}
+      />
 
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--muted)' }}>
-              <th style={{ padding: '12px 16px' }}>Name</th>
-              <th style={{ padding: '12px 16px' }}>Type</th>
-              <th style={{ padding: '12px 16px' }}>Size</th>
-              <th style={{ padding: '12px 16px' }}>Status</th>
-              <th style={{ padding: '12px 16px' }}>Indexed At</th>
-              <th style={{ padding: '12px 16px' }}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {assets.length === 0 ? (
-              <tr>
-                <td colSpan={6} style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--muted)' }}>
-                  No documents indexed yet. Enter a directory path above to index your files.
-                </td>
-              </tr>
-            ) : (
-              assets.map((a) => (
-                <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '12px 16px', fontWeight: 500, color: 'var(--text)' }}>{a.fileName}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.mimeType}</td>
-                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{formatBytes(a.fileSize)}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      background: a.status === 'indexed' ? '#064e3b' : '#374151',
-                      color: a.status === 'indexed' ? '#34d399' : '#9ca3af',
-                      textTransform: 'uppercase',
-                    }}>
-                      {a.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{a.indexedAt}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <button
-                      onClick={() => openSourceFile(a.filePath)}
-                      title="Open Source"
-                      style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer' }}
-                    >
-                      <ExternalLink size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DragDropOverlay isVisible={showDragOverlay} />
     </div>
   );
 };

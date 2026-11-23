@@ -89,7 +89,10 @@ pub fn run() {
             index_directory,
             pause_indexing,
             resume_indexing,
-            cancel_indexing
+            cancel_indexing,
+            pick_folder,
+            get_projector_status,
+            get_folder_sources
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

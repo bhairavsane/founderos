@@ -9,6 +9,12 @@ import {
   listenToDownloadProgress,
   InstalledModelInfo,
 } from '../services/api';
+import { fetchProjectorStatus, ProjectorInfo } from '../services/libraryApi';
+import { EngineStatusCard } from './models/EngineStatusCard';
+import { ModelWeightsCard } from './models/ModelWeightsCard';
+import { HardwareProfileSelector, HardwareProfile } from './models/HardwareProfileSelector';
+import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure';
+import { Button } from './ui/Button';
 
 export const ModelsIndexing: React.FC = () => {
   const [config, setConfig] = useState<ModelConfigState>({
@@ -25,11 +31,16 @@ export const ModelsIndexing: React.FC = () => {
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [progressText, setProgressText] = useState<string>('');
-  const [profile, setProfileState] = useState<'lite' | 'standard' | 'performance'>(() => {
-    return (localStorage.getItem('founderos_profile') as 'lite' | 'standard' | 'performance') || 'standard';
+  const [projector, setProjector] = useState<ProjectorInfo>({
+    file_name: 'mmproj-embeddinggemma-2-q8_0.gguf',
+    is_installed: false,
+    expected_path: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
+  });
+  const [profile, setProfileState] = useState<HardwareProfile>(() => {
+    return (localStorage.getItem('founderos_profile') as HardwareProfile) || 'standard';
   });
 
-  const setProfile = (p: 'lite' | 'standard' | 'performance') => {
+  const setProfile = (p: HardwareProfile) => {
     setProfileState(p);
     localStorage.setItem('founderos_profile', p);
   };
@@ -37,6 +48,7 @@ export const ModelsIndexing: React.FC = () => {
   useEffect(() => {
     fetchModelStatus().then(setConfig);
     listInstalledModels().then(setModels);
+    fetchProjectorStatus().then(setProjector);
 
     let unlistenFn: (() => void) | null = null;
     listenToDownloadProgress((p) => {
@@ -44,8 +56,8 @@ export const ModelsIndexing: React.FC = () => {
       setProgress(pct);
       const dl = typeof p.downloadedBytes === 'number' && !isNaN(p.downloadedBytes) ? p.downloadedBytes : 0;
       const tot = typeof p.totalBytes === 'number' && !isNaN(p.totalBytes) ? p.totalBytes : 0;
-      const dlMb = (dl / (1024 * 1024)).toFixed(1);
-      const totalMb = (tot / (1024 * 1024)).toFixed(1);
+      const dlMb = (dl / (1024 * 1024)).toFixed(0);
+      const totalMb = (tot / (1024 * 1024)).toFixed(0);
       const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0
         ? ` · ${p.speedMbps.toFixed(1)} MB/s`
         : '';
@@ -104,141 +116,92 @@ export const ModelsIndexing: React.FC = () => {
     if (!p) return;
     try {
       await importOfflineModel(p, modelName);
-      alert('Offline weights verified (SHA-256) and imported.');
+      alert('Offline weights verified and imported.');
       listInstalledModels().then(setModels);
     } catch (e) {
       alert(`Import failed: ${e}`);
     }
   };
 
+  const embeddingModalities = projector.is_installed
+    ? 'Text, vision, and audio supported'
+    : 'Text only (vision & audio projector not installed)';
+
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Models & Indexing</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
-          Self-contained local AI inference runtimes, pinned model weights, and zero-dependency offline setup.
+    <div style={{ padding: 'var(--space-8)', maxWidth: '1100px', margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <h1
+          style={{
+            fontSize: '28px',
+            fontWeight: 600,
+            color: 'var(--color-text)',
+            letterSpacing: '-0.02em',
+            margin: 0,
+          }}
+        >
+          Models and settings
+        </h1>
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
+          Local AI runtimes, weights, and inference configuration.
         </p>
       </div>
 
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
-            Embedding Engine (Universal)
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text)', marginTop: '8px' }}>
-            {config.embeddingModel}
-          </div>
-          <div style={{ fontSize: '12px', color: config.ollamaConnected ? '#34d399' : '#f59e0b', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: config.ollamaConnected ? '#34d399' : '#f59e0b' }}></span>
-            {config.ollamaConnected ? 'Local inference server connected' : 'Local server offline (on-demand fallback)'}
-          </div>
-          <div style={{ marginTop: '14px', fontSize: '13px', color: 'var(--muted)', lineHeight: 1.6 }}>
-            <div>Dimension: <strong style={{ color: 'var(--text)' }}>768-d</strong> (L2-norm 1.0)</div>
-            <div>Modalities: <strong style={{ color: 'var(--text)' }}>Text, Vision, Audio</strong></div>
-            <div>Memory Budget: <strong style={{ color: 'var(--text)' }}>~600 MB RAM</strong></div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
-            Local Chat Engine (Ask FounderOS)
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text)', marginTop: '8px' }}>
-            {config.chatModel}
-          </div>
-          <div style={{ fontSize: '12px', color: '#60a5fa', marginTop: '4px' }}>
-            Grounding: Native vectors + FTS5 citations
-          </div>
-          <div style={{ marginTop: '14px', fontSize: '13px', color: 'var(--muted)', lineHeight: 1.6 }}>
-            <div>Privacy: <strong style={{ color: '#34d399' }}>100% Air-Gapped Local</strong></div>
-            <div>Lifecycle: <strong style={{ color: 'var(--text)' }}>On-demand Load/Unload</strong></div>
-            <div>Port Security: <strong style={{ color: 'var(--text)' }}>Localhost + Ephemeral Key</strong></div>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px', marginBottom: '24px' }}>
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '14px' }}>
-          In-App Direct Model Downloads
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {models.map((m) => (
-            <div key={m.filename} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#131826', borderRadius: '6px', border: '1px solid var(--border)' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>{m.name}</div>
-                <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                  {(m.sizeBytes / (1024 * 1024)).toFixed(0)} MB · SHA-256 verified · {m.engineVersion}
-                </div>
-              </div>
-              <div>
-                {m.installed ? (
-                  <span style={{ fontSize: '12px', color: '#34d399', fontWeight: 600 }}>✓ Installed</span>
-                ) : downloading === m.name ? (
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <span style={{ fontSize: '12px', color: '#60a5fa', fontWeight: 500 }}>
-                      ⚡ {progressText || `Downloading ${progress.toFixed(0)}%`}
-                    </span>
-                    <button
-                      onClick={() => handleCancel(m.name)}
-                      style={{ padding: '5px 12px', borderRadius: '4px', background: '#dc2626', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
-                    >
-                      Stop
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      onClick={() => handleDownload(m.name)}
-                      disabled={downloading !== null}
-                      style={{ padding: '6px 14px', borderRadius: '4px', background: '#2563eb', color: '#fff', border: 'none', cursor: downloading !== null ? 'not-allowed' : 'pointer', fontSize: '12px', fontWeight: 500 }}
-                    >
-                      Download
-                    </button>
-                    <button
-                      onClick={() => handleImport(m.name)}
-                      style={{ padding: '6px 10px', borderRadius: '4px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: '11px' }}
-                    >
-                      Import
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '4px' }}>
-          Hardware Profile
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--muted)', marginBottom: '12px' }}>
-          Profiles adjust chat concurrency and batching; universal 768-d embedding never changes or forces re-indexing.
-        </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {(['lite', 'standard', 'performance'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setProfile(p)}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: profile === p ? '#1e263d' : 'transparent',
-                color: profile === p ? 'var(--text)' : 'var(--muted)',
-                cursor: 'pointer',
-                textAlign: 'center',
-                textTransform: 'capitalize',
-                fontWeight: profile === p ? 600 : 400,
-              }}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
+        <EngineStatusCard
+          category="Embedding engine"
+          modelName="EmbeddingGemma 2"
+          status={projector.is_installed ? 'Ready' : 'Text search only'}
+          description="Generates private vectors for semantic document search."
+          action={
+            !projector.is_installed ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}
+              >
+                Add image and audio search (529 MB)
+              </Button>
+            ) : undefined
+          }
+        />
+        <EngineStatusCard
+          category="Chat engine"
+          modelName="Llama 3.2 3B"
+          status={models.some((m) => m.name.includes('llama') && m.installed) ? 'Ready' : 'Setup needed'}
+          description="Conversational answers grounded in indexed files with citations."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => alert('Chat engine is managed automatically on-demand.')}
             >
-              {p}
-            </button>
-          ))}
-        </div>
+              Configure
+            </Button>
+          }
+        />
       </div>
+
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <ModelWeightsCard
+          models={models}
+          downloading={downloading}
+          progress={progress}
+          progressText={progressText}
+          onDownload={handleDownload}
+          onCancel={handleCancel}
+          onImport={handleImport}
+        />
+      </div>
+
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <HardwareProfileSelector profile={profile} onChange={setProfile} />
+      </div>
+
+      <TechnicalDetailsDisclosure
+        projectorInstalled={projector.is_installed}
+        projectorPath={projector.expected_path}
+        initialOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('details') === 'open'}
+      />
     </div>
   );
 };

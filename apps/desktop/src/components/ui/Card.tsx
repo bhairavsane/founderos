@@ -28,12 +28,12 @@ export const Card: React.FC<CardProps> = ({
       tabIndex={interactive ? 0 : undefined}
       style={{
         background: getBackground(),
-        border: '1px solid var(--color-hairline)',
-        boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.05)',
+        border: 'none',
+        boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)',
         borderRadius: 'var(--radius-md)',
         padding: 'var(--space-5)',
         cursor: interactive ? 'pointer' : 'default',
-        transition: 'border-color var(--duration-micro), background var(--duration-micro), transform var(--duration-micro)',
+        transition: 'background var(--duration-micro), transform var(--duration-micro)',
         outline: 'none',
         ...style,
       }}
@@ -41,7 +41,7 @@ export const Card: React.FC<CardProps> = ({
         if (interactive) e.currentTarget.style.boxShadow = 'var(--color-focus-ring)';
       }}
       onBlur={(e) => {
-        if (interactive) e.currentTarget.style.boxShadow = 'inset 0 1px 0 0 rgba(255, 255, 255, 0.05)';
+        if (interactive) e.currentTarget.style.boxShadow = 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)';
       }}
     >
       {children}

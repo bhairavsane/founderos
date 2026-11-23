@@ -23,6 +23,12 @@ detected=0
 gate file-size  bash "$HERE/check_file_size.sh"
 gate no-bypass  bash "$HERE/check_bypass.sh"
 gate secrets    bash "$HERE/secrets_scan.sh"
+if [ -f scripts/check_gallery_excluded.sh ]; then
+  gate gallery-excluded bash scripts/check_gallery_excluded.sh
+fi
+if [ -f scripts/check_banned_copy.sh ]; then
+  gate banned-copy bash scripts/check_banned_copy.sh
+fi
 
 if [ -n "$PM" ]; then detected=1
   [ -d node_modules ] || { echo "▶ install"; "$PM" install --frozen-lockfile 2>/dev/null || "$PM" install; }

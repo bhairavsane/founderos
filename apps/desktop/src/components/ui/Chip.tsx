@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ChipVariant = 'default' | 'accent' | 'success' | 'warning' | 'danger';
+export type ChipVariant = 'default' | 'selected' | 'accent' | 'success' | 'warning' | 'danger';
 
 export interface ChipProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: ChipVariant;
@@ -12,27 +12,33 @@ export interface ChipProps extends React.HTMLAttributes<HTMLDivElement> {
 const variantStyles: Record<ChipVariant, React.CSSProperties> = {
   default: {
     background: 'var(--color-surface)',
-    border: '1px solid var(--color-hairline)',
+    border: 'none',
     color: 'var(--color-secondary)',
+  },
+  selected: {
+    background: 'var(--color-panel)',
+    border: 'none',
+    color: 'var(--color-text)',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)',
   },
   accent: {
     background: 'var(--color-accent-subtle)',
-    border: '1px solid rgba(245, 158, 11, 0.25)',
+    border: 'none',
     color: 'var(--color-accent)',
   },
   success: {
     background: 'var(--color-success-subtle)',
-    border: '1px solid rgba(16, 185, 129, 0.25)',
+    border: 'none',
     color: 'var(--color-success)',
   },
   warning: {
     background: 'var(--color-warning-subtle)',
-    border: '1px solid rgba(245, 158, 11, 0.25)',
+    border: 'none',
     color: 'var(--color-warning)',
   },
   danger: {
     background: 'var(--color-danger-subtle)',
-    border: '1px solid rgba(229, 72, 77, 0.25)',
+    border: 'none',
     color: 'var(--color-danger)',
   },
 };
@@ -55,7 +61,7 @@ export const Chip: React.FC<ChipProps> = ({
       display: 'inline-flex',
       alignItems: 'center',
       gap: '6px',
-      padding: '3px 9px',
+      padding: '4px 10px',
       borderRadius: 'var(--radius-full)',
       fontSize: 'var(--text-xs)',
       fontFamily: 'var(--font-sans)',
@@ -63,7 +69,7 @@ export const Chip: React.FC<ChipProps> = ({
       cursor: interactive ? 'pointer' : 'default',
       userSelect: 'none',
       outline: 'none',
-      transition: 'background var(--duration-micro), border-color var(--duration-micro)',
+      transition: 'background var(--duration-micro), color var(--duration-micro)',
       ...variantStyles[variant],
       ...style,
     }}
@@ -71,7 +77,7 @@ export const Chip: React.FC<ChipProps> = ({
       if (interactive) e.currentTarget.style.boxShadow = 'var(--color-focus-ring)';
     }}
     onBlur={(e) => {
-      if (interactive) e.currentTarget.style.boxShadow = 'none';
+      if (interactive) e.currentTarget.style.boxShadow = variant === 'selected' ? '0 1px 3px rgba(0, 0, 0, 0.25)' : 'none';
     }}
   >
     {icon}

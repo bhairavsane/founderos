@@ -4,7 +4,7 @@ import { Kbd } from './Kbd';
 
 export interface SearchFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   onClear?: () => void;
-  shortcutHint?: string;
+  shortcutHint?: string | null;
   sizeVariant?: 'default' | 'large';
 }
 
@@ -12,7 +12,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
   value,
   onChange,
   onClear,
-  shortcutHint = '⌘K',
+  shortcutHint = null,
   sizeVariant = 'default',
   placeholder = 'Search...',
   style,

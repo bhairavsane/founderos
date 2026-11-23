@@ -1,5 +1,5 @@
 import React from 'react';
-import { SourceChunk } from '../types.ts';
+import { SourceChunk } from '../types';
 import { ExternalLink } from './Icons';
 
 interface SourceCardProps {
@@ -54,31 +54,31 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
   return (
     <div
       style={{
-        background: '#0d111c',
-        border: '1px solid var(--border)',
-        borderRadius: '6px',
+        background: 'var(--color-surface)',
+        border: 'none',
+        borderRadius: 'var(--radius-sm)',
         padding: '10px 14px',
         display: 'flex',
         flexDirection: 'column',
         gap: '6px',
+        boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#60a5fa', fontWeight: 700, fontSize: '11px' }}>[{index}]</span>
-          <span style={{ color: 'var(--text)', fontWeight: 600, fontSize: '12px' }}>{chunk.displayName}</span>
+          <span style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '11px' }}>[{index}]</span>
+          <span style={{ color: 'var(--color-text)', fontWeight: 500, fontSize: '12px' }}>{chunk.displayName}</span>
           {location && (
-            <span style={{ color: 'var(--muted)', fontSize: '11px' }}>({location})</span>
+            <span style={{ color: 'var(--color-secondary)', fontSize: '11px' }}>({location})</span>
           )}
           <span
             style={{
               fontSize: '10px',
               padding: '1px 6px',
               borderRadius: '3px',
-              background: '#1a2238',
-              color: isDerived ? '#f59e0b' : '#38bdf8',
-              border: `1px solid ${isDerived ? 'rgba(245, 158, 11, 0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
-              fontWeight: 600,
+              background: 'var(--color-hairline)',
+              color: isDerived ? 'var(--color-warning)' : 'var(--color-secondary)',
+              fontWeight: 500,
             }}
           >
             {typeLabel}{isDerived ? ' · Derived' : ''}
@@ -89,7 +89,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
           style={{
             background: 'transparent',
             border: 'none',
-            color: '#60a5fa',
+            color: 'var(--color-secondary)',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
@@ -107,17 +107,16 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
       <div
         style={{
           fontSize: '12px',
-          color: '#cbd5e1',
-          lineHeight: 1.4,
-          fontFamily: isCode ? 'monospace' : 'inherit',
-          background: isCode ? '#080b12' : 'transparent',
-          padding: isCode ? '6px 8px' : '0',
-          borderRadius: isCode ? '4px' : '0',
-          border: isCode ? '1px solid rgba(255,255,255,0.06)' : 'none',
+          color: 'var(--color-secondary)',
+          lineHeight: 1.5,
+          fontFamily: isCode ? 'var(--font-mono)' : 'var(--font-sans)',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
-          maxHeight: '60px',
-          overflowY: 'hidden',
+          maxHeight: '120px',
+          overflowY: 'auto',
+          background: isCode ? 'var(--color-canvas)' : 'transparent',
+          padding: isCode ? '6px 8px' : 0,
+          borderRadius: '4px',
         }}
       >
         {chunk.excerpt}

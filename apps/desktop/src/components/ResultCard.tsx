@@ -14,47 +14,47 @@ export const ResultCard: React.FC<ResultCardProps> = ({ item, selected, onSelect
   <div
     onClick={onSelect}
     style={{
-      background: selected ? '#131b2e' : 'var(--card)',
-      border: selected ? '1px solid #3b82f6' : '1px solid var(--border)',
-      borderRadius: '8px',
+      background: selected ? 'var(--color-panel)' : 'var(--color-surface)',
+      border: 'none',
+      borderRadius: 'var(--radius-md)',
       padding: '16px 20px',
       display: 'flex',
       flexDirection: 'column',
       gap: '8px',
       cursor: 'pointer',
-      boxShadow: selected ? '0 0 0 1px #3b82f6' : 'none',
-      transition: 'border-color 0.1s ease',
+      boxShadow: selected ? 'inset 0 0 0 1px var(--color-hairline-highlight), 0 2px 8px rgba(0,0,0,0.3)' : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)',
+      transition: 'background var(--duration-micro), box-shadow var(--duration-micro)',
     }}
   >
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text)' }}>{item.fileName}</span>
-        <span style={{ fontSize: '11px', background: '#1a2238', color: '#60a5fa', padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase', fontWeight: 600 }}>
+        <span style={{ fontWeight: 'var(--font-semibold)', fontSize: 'var(--text-sm)', color: 'var(--color-text)' }}>{item.fileName}</span>
+        <span style={{ fontSize: '11px', background: 'var(--color-hairline)', color: 'var(--color-secondary)', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'capitalize', fontWeight: 'var(--font-medium)' }}>
           {item.modality}
         </span>
         {item.timestampOrPage && (
-          <span style={{ fontSize: '11px', color: 'var(--muted)' }}>({item.timestampOrPage})</span>
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>({item.timestampOrPage})</span>
         )}
       </div>
       <div style={{ display: 'flex', gap: '8px' }}>
         <button
           onClick={(e) => { e.stopPropagation(); onPreview(); }}
-          style={{ background: '#1d4ed8', border: 'none', color: '#fff', fontSize: '12px', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+          style={{ background: 'var(--color-surface-hover)', border: 'none', color: 'var(--color-text)', fontSize: 'var(--text-xs)', padding: '4px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
         >
           Preview
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); openSourceFile(item.filePath); }}
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#1a2238', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '12px', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'transparent', border: '1px solid var(--color-hairline)', color: 'var(--color-secondary)', fontSize: 'var(--text-xs)', padding: '4px 10px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
         >
           <ExternalLink size={12} />
           Open
         </button>
       </div>
     </div>
-    <p style={{ fontSize: '13px', color: '#c4cad4', lineHeight: 1.5 }}>{item.snippet}</p>
-    <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'var(--muted)' }}>
-      <span>Score: {(item.score * 100).toFixed(1)}%</span>
+    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-secondary)', lineHeight: 1.5 }}>{item.snippet}</p>
+    <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: 'var(--color-secondary)' }}>
+      <span className="tabular">Score: {(item.score * 100).toFixed(1)}%</span>
       <span>Match: {item.matchType.replace('_', ' ')}</span>
     </div>
   </div>

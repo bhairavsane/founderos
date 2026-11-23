@@ -5,6 +5,7 @@ export interface TooltipProps {
   children: React.ReactElement;
   position?: 'top' | 'bottom' | 'left' | 'right';
   delayMs?: number;
+  forceVisible?: boolean;
 }
 
 export const Tooltip: React.FC<TooltipProps> = ({
@@ -12,6 +13,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   children,
   position = 'top',
   delayMs = 250,
+  forceVisible = false,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [timer, setTimer] = useState<number | null>(null);
@@ -25,6 +27,8 @@ export const Tooltip: React.FC<TooltipProps> = ({
     if (timer) window.clearTimeout(timer);
     setIsVisible(false);
   };
+
+  const active = isVisible || forceVisible;
 
   const getPositionStyles = (): React.CSSProperties => {
     switch (position) {
@@ -49,7 +53,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
       onBlur={hide}
     >
       {children}
-      {isVisible && (
+      {active && (
         <div
           role="tooltip"
           style={{

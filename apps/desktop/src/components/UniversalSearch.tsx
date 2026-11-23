@@ -108,7 +108,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   return (
     <div onKeyDown={handleKeyDown} style={{ padding: '32px 40px', maxWidth: '960px', margin: '0 auto', width: '100%' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Universal Search</h1>
+        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Universal search</h1>
         <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
           Search cross-modal company memory: text, screenshots, slide decks, and audio meetings.
         </p>
@@ -121,7 +121,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by keywords, natural language, quote, or acoustic topic..."
+          placeholder="Search your files"
           style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '15px' }}
         />
       </div>
@@ -134,12 +134,14 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
             style={{
               padding: '6px 14px',
               borderRadius: '20px',
-              border: '1px solid var(--border)',
-              background: activeModality === m ? '#1e263d' : 'transparent',
-              color: activeModality === m ? '#60a5fa' : 'var(--muted)',
+              border: 'none',
+              background: activeModality === m ? 'var(--color-panel)' : 'transparent',
+              color: activeModality === m ? 'var(--color-text)' : 'var(--color-secondary)',
               fontSize: '12px',
+              fontWeight: activeModality === m ? 500 : 400,
               cursor: 'pointer',
               textTransform: 'capitalize',
+              boxShadow: activeModality === m ? '0 1px 3px rgba(0,0,0,0.3)' : 'none',
             }}
           >
             {m}

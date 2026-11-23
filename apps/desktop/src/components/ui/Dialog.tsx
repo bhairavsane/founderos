@@ -46,7 +46,6 @@ export const Dialog: React.FC<DialogProps> = ({
         inset: 0,
         zIndex: 9999,
         background: 'rgba(0, 0, 0, 0.65)',
-        backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
