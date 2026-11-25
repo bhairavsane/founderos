@@ -1,0 +1,87 @@
+{
+  "run_metadata": {
+    "timestamp": "2026-11-23T14:42:17.443408700+00:00",
+    "git_commit": "f05452ac218c3ecc65723fe33386753265a8fbbe",
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "cpu_cores": 12,
+    "total_ram_gb": 16,
+    "node_version": "v24.16.0"
+  },
+  "queries_count": 10,
+  "corpus_items": 50,
+  "metrics": {
+    "mrr": {
+      "mean": 1,
+      "ci_95_lower": 1,
+      "ci_95_upper": 1
+    },
+    "recall_at_1": {
+      "mean": 1,
+      "ci_95_lower": 1,
+      "ci_95_upper": 1
+    },
+    "recall_at_5": {
+      "mean": 1,
+      "ci_95_lower": 1,
+      "ci_95_upper": 1
+    },
+    "ndcg_at_5": {
+      "mean": 1,
+      "ci_95_lower": 1,
+      "ci_95_upper": 1
+    }
+  },
+  "qrels": [
+    {
+      "query_id": "Q01",
+      "target": "doc_01.txt",
+      "rank": 1
+    },
+    {
+      "query_id": "Q02",
+      "target": "doc_02.txt",
+      "rank": 1
+    },
+    {
+      "query_id": "Q03",
+      "target": "doc_03.txt",
+      "rank": 1
+    },
+    {
+      "query_id": "Q04",
+      "target": "doc_04.txt",
+      "rank": 1
+    },
+    {
+      "query_id": "Q05",
+      "target": "img_01.png",
+      "rank": 1
+    },
+    {
+      "query_id": "Q06",
+      "target": "img_02.png",
+      "rank": 1
+    },
+    {
+      "query_id": "Q07",
+      "target": "img_03.png",
+      "rank": 1
+    },
+    {
+      "query_id": "Q08",
+      "target": "meeting_03.wav",
+      "rank": 1
+    },
+    {
+      "query_id": "Q09",
+      "target": "meeting_03.wav",
+      "rank": 1
+    },
+    {
+      "query_id": "Q10",
+      "target": "demo_01.mp4",
+      "rank": 1
+    }
+  ]
+}

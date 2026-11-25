@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SourceChunk } from '../types.ts';
 import { parseGroundedText } from '../services/citationParser.ts';
 import { SourceCard } from './SourceCard';
+import { Button } from './ui/Button';
 
 export interface RoutingPrompt {
   query: string;
@@ -28,7 +29,7 @@ function renderFormattedContent(text: string): React.ReactNode {
   return parts.map((part, pIdx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={pIdx} style={{ fontWeight: 600, color: '#f8fafc' }}>
+        <strong key={pIdx} style={{ fontWeight: 'var(--font-semibold)', color: 'var(--color-text)' }}>
           {part.slice(2, -2)}
         </strong>
       );
@@ -42,25 +43,36 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   onOpenSource,
 }) => {
   const [hoveredChunk, setHoveredChunk] = useState<SourceChunk | null>(null);
+  const [copied, setCopied] = useState(false);
   const segments = parseGroundedText(message.text, message.sources ?? []);
+  const isUser = message.sender === 'user';
+
+  const handleCopy = () => {
+    if (!message.text) return;
+    navigator.clipboard?.writeText(message.text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div
       style={{
-        alignSelf: message.sender === 'user' ? 'flex-end' : 'flex-start',
-        maxWidth: '85%',
-        background: message.sender === 'user' ? '#1e293b' : 'var(--card)',
-        border: '1px solid var(--border)',
-        borderRadius: '8px',
-        padding: '16px 20px',
+        alignSelf: isUser ? 'flex-end' : 'flex-start',
+        maxWidth: isUser ? '75%' : '100%',
+        width: isUser ? 'auto' : '100%',
+        background: isUser ? 'var(--color-surface)' : 'transparent',
+        border: isUser ? '1px solid var(--color-hairline)' : 'none',
+        borderRadius: isUser ? 'var(--radius-lg)' : '0',
+        padding: isUser ? '12px 18px' : '8px 0',
         position: 'relative',
+        boxSizing: 'border-box',
       }}
     >
-      <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>
+      <div style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)', whiteSpace: 'pre-wrap' }}>
         {message.isStreaming && !message.text && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd', fontSize: '13px', padding: '4px 0' }}>
-            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
-            <span>Searching grounded records & citations...</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', padding: '6px 0' }}>
+            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', animation: 'pulse 1.2s infinite' }} />
+            <span>Searching grounded records and citations...</span>
           </div>
         )}
         {segments.map((seg, idx) => {
@@ -78,13 +90,14 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
                 alignItems: 'center',
                 margin: '0 3px',
                 padding: '1px 6px',
-                borderRadius: '4px',
-                background: '#1e3a8a',
-                color: '#93c5fd',
-                border: '1px solid #3b82f6',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--color-surface)',
+                color: 'var(--color-text)',
+                border: '1px solid var(--color-hairline)',
                 fontSize: '11px',
                 fontWeight: 600,
                 cursor: 'pointer',
+                fontFamily: 'var(--font-mono)',
               }}
               title={`${seg.chunk.displayName}: ${seg.chunk.excerpt}`}
             >
@@ -92,42 +105,38 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
             </button>
           );
         })}
-        {message.isStreaming && (
-          <span style={{ display: 'inline-block', width: '8px', height: '14px', background: '#3b82f6', marginLeft: '4px', animation: 'pulse 1s infinite' }} />
+        {message.isStreaming && message.text && (
+          <span style={{ display: 'inline-block', width: '7px', height: '14px', background: 'var(--color-accent)', marginLeft: '4px', verticalAlign: 'baseline', borderRadius: '1px', animation: 'pulse 1s infinite' }} />
         )}
       </div>
 
+      {!isUser && message.text && !message.isStreaming && (
+        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            onClick={handleCopy}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--color-muted)',
+              fontSize: 'var(--text-xs)',
+              cursor: 'pointer',
+              padding: '4px 8px',
+              borderRadius: 'var(--radius-sm)',
+            }}
+          >
+            {copied ? 'Copied' : 'Copy answer'}
+          </button>
+        </div>
+      )}
+
       {message.routingPrompt && (
         <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            onClick={message.routingPrompt.onSearch}
-            style={{
-              background: '#2563eb',
-              border: 'none',
-              color: '#fff',
-              fontSize: '12px',
-              fontWeight: 600,
-              padding: '6px 12px',
-              borderRadius: '6px',
-              cursor: 'pointer',
-            }}
-          >
+          <Button variant="secondary" onClick={message.routingPrompt.onSearch}>
             View Search Results
-          </button>
-          <button
-            onClick={message.routingPrompt.onAskAnyway}
-            style={{
-              background: '#1e293b',
-              border: '1px solid var(--border)',
-              color: 'var(--text)',
-              fontSize: '12px',
-              padding: '6px 12px',
-              borderRadius: '6px',
-              cursor: 'pointer',
-            }}
-          >
+          </Button>
+          <Button variant="secondary" onClick={message.routingPrompt.onAskAnyway}>
             Ask anyway
-          </button>
+          </Button>
         </div>
       )}
 
@@ -136,30 +145,30 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           style={{
             position: 'absolute',
             bottom: '100%',
-            left: '20px',
+            left: '0',
             marginBottom: '8px',
-            background: '#0f172a',
-            border: '1px solid #3b82f6',
-            borderRadius: '6px',
-            padding: '10px 14px',
-            maxWidth: '360px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+            background: 'var(--color-panel)',
+            border: '1px solid var(--color-hairline-highlight)',
+            borderRadius: 'var(--radius-md)',
+            padding: '12px 16px',
+            maxWidth: '380px',
+            boxShadow: 'var(--shadow-popover)',
             zIndex: 10,
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#93c5fd', marginBottom: '4px' }}>
+          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text)', marginBottom: '4px' }}>
             {hoveredChunk.displayName}
           </div>
-          <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.4 }}>
+          <div style={{ fontSize: '11px', color: 'var(--color-secondary)', lineHeight: 1.4 }}>
             "{hoveredChunk.excerpt}"
           </div>
         </div>
       )}
 
       {message.sources && message.sources.length > 0 && (
-        <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '8px' }}>
-            Sources & Evidence:
+        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--color-hairline)' }}>
+          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Sources and grounded evidence
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {message.sources.map((c, idx) => (

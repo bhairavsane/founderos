@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ModelConfigState } from '../types';
 import {
-  fetchModelStatus,
   listInstalledModels,
   downloadModel,
   cancelDownload,
@@ -17,16 +15,6 @@ import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure'
 import { Button } from './ui/Button';
 
 export const ModelsIndexing: React.FC = () => {
-  const [config, setConfig] = useState<ModelConfigState>({
-    ollamaConnected: false,
-    embeddingModel: 'Checking...',
-    dimension: 768,
-    chatModel: 'Checking...',
-    isChatMultimodal: false,
-    storageBudgetGb: 10.0,
-    storageUsedGb: 0.0,
-  });
-
   const [models, setModels] = useState<InstalledModelInfo[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
@@ -46,7 +34,6 @@ export const ModelsIndexing: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchModelStatus().then(setConfig);
     listInstalledModels().then(setModels);
     fetchProjectorStatus().then(setProjector);
 
@@ -122,10 +109,6 @@ export const ModelsIndexing: React.FC = () => {
       alert(`Import failed: ${e}`);
     }
   };
-
-  const embeddingModalities = projector.is_installed
-    ? 'Text, vision, and audio supported'
-    : 'Text only (vision & audio projector not installed)';
 
   return (
     <div style={{ padding: 'var(--space-8)', maxWidth: '1100px', margin: '0 auto', width: '100%' }}>

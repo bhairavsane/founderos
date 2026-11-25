@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CompetitorBenchmarkSubmission",
+  "description": "Standardized data entry template for human-evaluated competitor benchmarks",
+  "metadata": {
+    "operator_name": "Operator Name",
+    "evaluation_date": "2026-11-23",
+    "hardware": {
+      "platform": "macOS / Windows",
+      "cpu": "e.g. Apple M3 Max or Intel Core i7-13700H",
+      "ram_gb": 32,
+      "os_version": "e.g. macOS 15.1 / Windows 11 23H2"
+    }
+  },
+  "results": {
+    "spotlight": {
+      "version": "macOS 15.1 Built-in",
+      "offline_functional": true,
+      "multimodal_capability": {
+        "text": true,
+        "image_ocr": true,
+        "audio_timestamp_search": false,
+        "video_scene_search": false
+      },
+      "query_evaluations": [
+        {
+          "query_id": "Q01",
+          "query_text": "Founding Cap Table Convertible",
+          "target_file": "doc_01.txt",
+          "returned_top_file": "doc_01.txt",
+          "target_rank": 1,
+          "latency_ms": 42.0
+        }
+      ],
+      "mean_latency_ms": 38.5,
+      "recall_at_5": 0.60,
+      "mrr": 0.55
+    },
+    "raycast": {
+      "version": "1.84.0",
+      "offline_functional": true,
+      "multimodal_capability": {
+        "text": true,
+        "image_ocr": false,
+        "audio_timestamp_search": false,
+        "video_scene_search": false
+      },
+      "query_evaluations": [],
+      "mean_latency_ms": null,
+      "recall_at_5": null,
+      "mrr": null
+    },
+    "windows_semantic_search": {
+      "version": "Windows 11 23H2 Enhanced Search",
+      "offline_functional": true,
+      "multimodal_capability": {
+        "text": true,
+        "image_ocr": false,
+        "audio_timestamp_search": false,
+        "video_scene_search": false
+      },
+      "query_evaluations": [],
+      "mean_latency_ms": null,
+      "recall_at_5": null,
+      "mrr": null
+    },
+    "copilot": {
+      "version": "Microsoft Copilot Desktop v1.2",
+      "offline_functional": false,
+      "multimodal_capability": {
+        "text": true,
+        "image_ocr": true,
+        "audio_timestamp_search": false,
+        "video_scene_search": false
+      },
+      "query_evaluations": [],
+      "mean_latency_ms": null,
+      "recall_at_5": null,
+      "mrr": null
+    }
+  }
+}

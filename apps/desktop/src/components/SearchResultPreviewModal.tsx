@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { SearchResultItem } from '../types';
+import { Button } from './ui/Button';
+import { ExternalLink } from './Icons';
 
 interface SearchResultPreviewModalProps {
   item: SearchResultItem | null;
@@ -12,88 +14,147 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
   onClose,
   onOpenSource,
 }) => {
+  useEffect(() => {
+    if (!item) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [item, onClose]);
+
   if (!item) return null;
 
   return (
     <div
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(0,0,0,0.75)',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.65)',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
         zIndex: 1000,
+        padding: '24px',
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="preview-title"
         style={{
-          background: 'var(--card)',
-          border: '1px solid var(--border)',
-          borderRadius: '12px',
-          padding: '24px',
-          width: '480px',
+          background: 'var(--color-panel)',
+          border: '1px solid var(--color-hairline)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-sheet)',
+          padding: 'var(--space-6)',
+          width: '100%',
+          maxWidth: '520px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '16px',
+          gap: 'var(--space-4)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: '15px', color: 'var(--text)' }}>
-            Preview: {item.fileName}
-          </strong>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <span
+              id="preview-title"
+              style={{
+                fontSize: 'var(--text-base)',
+                fontWeight: 'var(--font-semibold)',
+                color: 'var(--color-text)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.fileName}
+            </span>
+            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
+              {item.filePath}
+            </span>
+          </div>
           <button
             onClick={onClose}
+            aria-label="Close preview"
             style={{
               background: 'transparent',
               border: 'none',
-              color: 'var(--muted)',
+              color: 'var(--color-secondary)',
               fontSize: '18px',
               cursor: 'pointer',
+              padding: '4px',
+              borderRadius: 'var(--radius-sm)',
             }}
           >
             ✕
           </button>
         </div>
+
         <div
           style={{
-            background: '#090a0f',
-            borderRadius: '8px',
-            padding: '32px 16px',
-            textAlign: 'center',
-            border: '1px dashed var(--border)',
+            background: 'var(--color-surface)',
+            borderRadius: 'var(--radius-md)',
+            padding: '24px 20px',
+            border: '1px solid var(--color-hairline)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
           }}
         >
-          <div style={{ fontSize: '32px', marginBottom: '8px' }}>
-            {item.modality === 'video' ? '🎬' : item.modality === 'audio' ? '🎙️' : '📄'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                padding: '2px 8px',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--color-hairline)',
+                color: 'var(--color-secondary)',
+                fontWeight: 'var(--font-medium)',
+                textTransform: 'capitalize',
+              }}
+            >
+              {item.modality}
+            </span>
+            {item.timestampOrPage && (
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
+                {item.timestampOrPage}
+              </span>
+            )}
           </div>
-          <div style={{ fontSize: '14px', color: 'var(--text)', fontWeight: 600 }}>
-            {item.timestampOrPage
-              ? `Segment: ${item.timestampOrPage}`
-              : `Type: ${item.modality.toUpperCase()}`}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
-            "{item.snippet}"
-          </div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button
-            onClick={() => onOpenSource(item.filePath)}
+          <p
             style={{
-              padding: '8px 16px',
-              background: '#2563eb',
-              border: 'none',
-              borderRadius: '6px',
-              color: '#fff',
-              fontSize: '13px',
-              cursor: 'pointer',
+              fontSize: 'var(--text-sm)',
+              color: 'var(--color-text)',
+              lineHeight: 1.6,
+              margin: 0,
+              whiteSpace: 'pre-wrap',
             }}
           >
-            Open in Native App
-          </button>
+            {item.snippet}
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              onOpenSource(item.filePath);
+              onClose();
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <ExternalLink size={14} />
+              Open file
+            </span>
+          </Button>
         </div>
       </div>
     </div>

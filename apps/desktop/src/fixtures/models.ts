@@ -9,19 +9,19 @@ export interface ProjectorStatus {
 
 export const connectedModelConfig: ModelConfigState = {
   ollamaConnected: true,
-  embeddingModel: 'embeddinggemma:latest',
+  embeddingModel: 'embeddinggemma-2-740m-q8_0',
   dimension: 768,
-  chatModel: 'gemma2:9b',
+  chatModel: 'llama-3.2-3b-instruct-q4_k_m',
   isChatMultimodal: false,
   storageBudgetGb: 10,
-  storageUsedGb: 1.42,
+  storageUsedGb: 2.32,
 };
 
 export const disconnectedModelConfig: ModelConfigState = {
   ollamaConnected: false,
-  embeddingModel: 'embeddinggemma:latest',
+  embeddingModel: 'embeddinggemma-2-740m-q8_0',
   dimension: 768,
-  chatModel: 'gemma2:9b',
+  chatModel: 'llama-3.2-3b-instruct-q4_k_m',
   isChatMultimodal: false,
   storageBudgetGb: 10,
   storageUsedGb: 0,
@@ -30,12 +30,13 @@ export const disconnectedModelConfig: ModelConfigState = {
 export const missingProjectorStatus: ProjectorStatus = {
   fileName: 'mmproj-embeddinggemma-2-q8_0.gguf',
   isInstalled: false,
-  expectedPath: 'models/projectors/mmproj-embeddinggemma-2-q8_0.gguf',
+  fileSizeBytes: 554821056,
+  expectedPath: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
 };
 
 export const installedProjectorStatus: ProjectorStatus = {
   fileName: 'mmproj-embeddinggemma-2-q8_0.gguf',
   isInstalled: true,
-  fileSizeBytes: 589200000,
-  expectedPath: 'models/projectors/mmproj-embeddinggemma-2-q8_0.gguf',
+  fileSizeBytes: 554821056,
+  expectedPath: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
 };

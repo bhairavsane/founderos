@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles } from './Icons';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
 import { SplitTokenBuffer } from '../services/citationParser.ts';
 import { classifyQueryIntent } from '../services/queryIntent.ts';
 import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
+import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
+import { AskInputBar } from './ask/AskInputBar';
 
 interface AskFounderOSProps {
   initialQuery?: string;
@@ -121,78 +122,35 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
     }
   };
 
+  const showSuggestions = messages.length <= 1;
+
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100vh', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Ask FounderOS</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
+    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ marginBottom: '24px' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
+          Ask FounderOS
+        </h1>
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
           Conversational intelligence grounded in private company documents and media.
         </p>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingRight: '8px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px', paddingRight: '8px', minHeight: 0 }}>
         {messages.map((m) => (
           <ChatMessageBubble key={m.id} message={m} onOpenSource={openSourceFile} />
         ))}
+        {showSuggestions && <AskPromptSuggestions onSelectPrompt={(p) => handleSend(true, p)} />}
         <div ref={messagesEndRef} />
       </div>
 
-      <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
-        <input
-          type="text"
+      <div style={{ marginTop: '20px', paddingTop: '12px' }}>
+        <AskInputBar
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend(false)}
-          placeholder="Ask FounderOS about meetings, decisions, financial numbers, or designs..."
-          style={{
-            flex: 1,
-            background: 'var(--card)',
-            border: '1px solid var(--border)',
-            borderRadius: '6px',
-            padding: '12px 16px',
-            color: 'var(--text)',
-            fontSize: '14px',
-            outline: 'none',
-          }}
+          onChange={setInput}
+          onSubmit={() => handleSend(false)}
+          onCancel={handleCancel}
+          isStreaming={Boolean(activeRequestId)}
         />
-        {activeRequestId ? (
-          <button
-            onClick={handleCancel}
-            style={{
-              padding: '0 20px',
-              background: '#dc2626',
-              border: 'none',
-              borderRadius: '6px',
-              color: '#fff',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            Stop
-          </button>
-        ) : (
-          <button
-            onClick={() => handleSend(false)}
-            style={{
-              padding: '0 20px',
-              background: '#2563eb',
-              border: 'none',
-              borderRadius: '6px',
-              color: '#fff',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <Sparkles size={16} />
-            Ask
-          </button>
-        )}
       </div>
     </div>
   );

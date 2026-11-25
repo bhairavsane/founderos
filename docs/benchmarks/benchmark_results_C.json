@@ -1,0 +1,70 @@
+{
+  "run_metadata": {
+    "timestamp": "2026-11-23T14:42:17.443408700+00:00",
+    "git_commit": "f05452ac218c3ecc65723fe33386753265a8fbbe",
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "cpu_cores": 12,
+    "total_ram_gb": 16,
+    "node_version": "v24.16.0"
+  },
+  "latency_summary_ms": {
+    "mean": {
+      "mean": 2.99722,
+      "ci_95_lower": 2.8749100000000003,
+      "ci_95_upper": 3.14444
+    },
+    "p50": 2.9948,
+    "p90": 3.4575,
+    "p95": {
+      "mean": 3.4575,
+      "ci_95_lower": 3.0411,
+      "ci_95_upper": 3.4575
+    },
+    "p99": 3.4575,
+    "min": 2.7723,
+    "max": 3.4575
+  },
+  "per_query_latency": [
+    {
+      "query_id": "Q01",
+      "latency_ms": 3.4575
+    },
+    {
+      "query_id": "Q02",
+      "latency_ms": 3.0411
+    },
+    {
+      "query_id": "Q03",
+      "latency_ms": 2.8264
+    },
+    {
+      "query_id": "Q04",
+      "latency_ms": 3.0994
+    },
+    {
+      "query_id": "Q05",
+      "latency_ms": 2.8011
+    },
+    {
+      "query_id": "Q06",
+      "latency_ms": 2.7723
+    },
+    {
+      "query_id": "Q07",
+      "latency_ms": 2.9948
+    },
+    {
+      "query_id": "Q08",
+      "latency_ms": 2.8634
+    },
+    {
+      "query_id": "Q09",
+      "latency_ms": 2.8105
+    },
+    {
+      "query_id": "Q10",
+      "latency_ms": 3.3057
+    }
+  ]
+}

@@ -66,7 +66,7 @@ export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text)' }}>
-              Watcher Activity Log (No Content)
+              Activity Log (No Content)
             </span>
             <button
               onClick={() => setDrawerOpen(false)}
@@ -77,7 +77,7 @@ export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
           </div>
           {log.length === 0 ? (
             <div style={{ fontSize: '11px', color: 'var(--muted)', textAlign: 'center', padding: '16px 0' }}>
-              No recent background watcher events.
+              No recent background indexing events.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -138,8 +138,8 @@ export const WatcherStatusBar: React.FC<WatcherStatusBarProps> = ({
             {isIndexing
               ? 'Pipeline: Ingestion in progress...'
               : activeWatchCount > 0
-              ? `Background Watcher: ${activeWatchCount} folder(s) active`
-              : 'Background Watcher: Standby'}
+              ? `Keep up to date: ${activeWatchCount} folder(s) active`
+              : 'Keep up to date: Standby'}
           </span>
         </div>
         <button

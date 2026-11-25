@@ -39,7 +39,9 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
 }) => {
   const [progress, setProgress] = useState<IndexingProgress | null>(fixtureProgress);
   const [isPopoverOpen, setIsPopoverOpen] = useState(initialOpen);
-  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cancelConfirm') === 'true'
+  );
 
   useEffect(() => {
     if (fixtureProgress !== undefined) {

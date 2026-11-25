@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { IndexingStatusPill } from './components/IndexingStatusPill';
+import { Home } from './components/Home';
 import { UniversalSearch } from './components/UniversalSearch';
 import { AskFounderOS } from './components/AskFounderOS';
 import { Library } from './components/Library';
@@ -12,23 +13,17 @@ const DevGallery = import.meta.env.DEV
   ? React.lazy(() => import('./components/dev/DevGallery'))
   : null;
 
+const isDevModeUrl = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hash.startsWith('#/dev/gallery') ||
+    new URLSearchParams(window.location.search).get('view') === 'gallery' ||
+    new URLSearchParams(window.location.search).get('fixtures') === 'true');
+
 export const App: React.FC = () => {
-  const [isDevRoute, setIsDevRoute] = useState(
-    () => typeof window !== 'undefined' && (
-      window.location.hash.startsWith('#/dev/gallery') ||
-      new URLSearchParams(window.location.search).get('view') === 'gallery' ||
-      new URLSearchParams(window.location.search).get('fixtures') === 'true'
-    )
-  );
+  const [isDevRoute, setIsDevRoute] = useState(isDevModeUrl);
 
   useEffect(() => {
-    const handleHash = () => {
-      setIsDevRoute(
-        window.location.hash.startsWith('#/dev/gallery') ||
-        new URLSearchParams(window.location.search).get('view') === 'gallery' ||
-        new URLSearchParams(window.location.search).get('fixtures') === 'true'
-      );
-    };
+    const handleHash = () => setIsDevRoute(isDevModeUrl());
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
@@ -173,6 +168,7 @@ export const App: React.FC = () => {
             position: 'relative',
           }}
         >
+          {currentTab === 'home' && <Home />}
           {currentTab === 'search' && (
             <UniversalSearch
               initialQuery={searchInitialQuery}
