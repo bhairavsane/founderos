@@ -29,6 +29,7 @@ impl SqliteStorage {
 
     fn initialize_schema(&self) -> Result<(), StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        Self::configure_connection(&conn)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS assets (
                 id TEXT PRIMARY KEY, file_path TEXT NOT NULL, file_name TEXT NOT NULL,
@@ -56,6 +57,10 @@ impl SqliteStorage {
 
     pub fn insert_asset(&self, asset: &Asset) -> Result<(), StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        Self::insert_asset_with(&conn, asset)
+    }
+
+    pub(crate) fn insert_asset_with(conn: &Connection, asset: &Asset) -> Result<(), StorageError> {
         let status_str = match asset.status {
             AssetStatus::Pending => "pending",
             AssetStatus::Processing => "processing",
@@ -216,5 +221,15 @@ impl SqliteStorage {
             assets.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
         }
         Ok(assets)
+    }
+
+    pub fn delete_asset(&self, id: &Uuid) -> Result<(), StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        let s = id.to_string();
+        let _ = conn.execute("DELETE FROM chunks_fts WHERE asset_id = ?1", params![s]);
+        let _ = conn.execute("DELETE FROM vectors WHERE asset_id = ?1", params![s]);
+        let _ = conn.execute("DELETE FROM chunks WHERE asset_id = ?1", params![s]);
+        let _ = conn.execute("DELETE FROM assets WHERE id = ?1", params![s]);
+        Ok(())
     }
 }

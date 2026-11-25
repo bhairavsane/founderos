@@ -30,11 +30,6 @@ pub async fn index_directory(
     dir_path: String,
 ) -> Result<String, String> {
     use tauri::Emitter;
-    let scanner = FileScanner::default();
-    let files = scanner
-        .scan_directory(Path::new(&dir_path))
-        .map_err(|e| e.to_string())?;
-
     let run_id = uuid::Uuid::new_v4().to_string();
     let initial = IndexingProgress::new_initial(run_id.clone());
     let (publisher, mut rx) = ProgressPublisher::new(initial, 100);
@@ -48,6 +43,7 @@ pub async fn index_directory(
 
     let win = window.clone();
     tokio::spawn(async move {
+        let _ = win.emit("indexing-progress", &rx.borrow().clone());
         while rx.changed().await.is_ok() {
             let prog = rx.borrow().clone();
             let _ = win.emit("indexing-progress", &prog);
@@ -64,6 +60,12 @@ pub async fn index_directory(
     let r_id = run_id.clone();
     let runs_handle = runs.0.clone();
     tokio::spawn(async move {
+        let p_buf = Path::new(&dir_path).to_path_buf();
+        let files = tokio::task::spawn_blocking(move || FileScanner::default().scan_directory(&p_buf))
+            .await
+            .ok()
+            .and_then(|r| r.ok())
+            .unwrap_or_default();
         let _ = q.process_batch(files, Some(publisher), r_id.clone()).await;
         if let Ok(mut map) = runs_handle.lock() {
             map.remove(&r_id);

@@ -32,29 +32,59 @@ impl IngestionPipeline {
         }
     }
 
-    async fn store_chunk_and_vec(&self, chunk: &Chunk, vec: Vec<f32>, m: Modality) -> Result<(), PipelineError> {
+    pub(crate) fn storage(&self) -> &SqliteStorage {
+        &self.storage
+    }
+
+    pub(crate) fn vector_repo(&self) -> &Arc<dyn VectorRepository> {
+        &self.vector_repo
+    }
+
+    pub(crate) fn provider(&self) -> &Arc<dyn InferenceProvider> {
+        &self.provider
+    }
+
+    pub(crate) async fn commit_asset_bundles(
+        &self,
+        bundles: Vec<(Asset, Vec<Chunk>, Vec<VectorRecord>)>,
+    ) -> Result<(), PipelineError> {
+        if bundles.is_empty() {
+            return Ok(());
+        }
+        let all_vecs: Vec<VectorRecord> = bundles
+            .iter()
+            .flat_map(|(_, _, vecs)| vecs.iter().cloned())
+            .collect();
+        let refs: Vec<(&Asset, &[Chunk], &[VectorRecord])> = bundles
+            .iter()
+            .map(|(a, c, v)| (a, c.as_slice(), v.as_slice()))
+            .collect();
         self.storage
-            .insert_chunk(chunk)
-            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-        let sig = self.vector_repo.active_signature();
-        let rec = VectorRecord::new(chunk.id, chunk.asset_id, m, sig, vec)
-            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-        self.storage
-            .save_vectors(std::slice::from_ref(&rec))
+            .save_asset_bundles(&refs)
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         self.vector_repo
-            .insert_vectors(&[rec])
+            .insert_vectors(&all_vecs)
             .await
             .map_err(|e| PipelineError::Extraction(e.to_string()))
     }
 
-    fn persist_asset(&self, asset: &mut Asset, done: bool) -> Result<(), PipelineError> {
-        if done {
-            asset.mark_indexed();
-        }
-        self.storage
-            .insert_asset(asset)
-            .map_err(|e| PipelineError::Extraction(e.to_string()))
+    fn persist_bundle_sync_prep(
+        &self,
+        asset: &mut Asset,
+        chunks: &[Chunk],
+        vecs: Vec<Vec<f32>>,
+        modality: Modality,
+    ) -> Result<Vec<VectorRecord>, PipelineError> {
+        asset.mark_indexed();
+        let sig = self.vector_repo.active_signature();
+        chunks
+            .iter()
+            .zip(vecs)
+            .map(|(c, v)| {
+                VectorRecord::new(c.id, c.asset_id, modality, sig, v)
+                    .map_err(|e| PipelineError::Extraction(e.to_string()))
+            })
+            .collect()
     }
 
     pub async fn ingest_text_document(
@@ -81,14 +111,11 @@ impl IngestionPipeline {
     ) -> Result<Asset, PipelineError> {
         let total: usize = doc.pages.iter().map(|p| p.text.len()).sum();
         let mut asset = Asset::new(path, doc.file_name.clone(), mime, total as u64, format!("{total:x}"));
-        self.persist_asset(&mut asset, false)?;
-
         let mut all_chunks = Vec::new();
         for page in &doc.pages {
-            let chunks = self.text_chunker.chunk_text(asset.id, &page.text, Some(page.page_number as u32));
-            all_chunks.extend(chunks);
+            all_chunks.extend(self.text_chunker.chunk_text(asset.id, &page.text, Some(page.page_number as u32)));
         }
-
+        let mut all_vecs = Vec::with_capacity(all_chunks.len());
         for batch in all_chunks.chunks(32) {
             let texts: Vec<String> = batch
                 .iter()
@@ -99,12 +126,10 @@ impl IngestionPipeline {
                 .embed_text_batch(&texts, TaskType::DocumentChunk)
                 .await
                 .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-
-            for (chunk, vec) in batch.iter().zip(vectors) {
-                self.store_chunk_and_vec(chunk, vec, Modality::Text).await?;
-            }
+            all_vecs.extend(vectors);
         }
-        self.persist_asset(&mut asset, true)?;
+        let recs = self.persist_bundle_sync_prep(&mut asset, &all_chunks, all_vecs, Modality::Text)?;
+        self.commit_asset_bundles(vec![(asset.clone(), all_chunks, recs)]).await?;
         Ok(asset)
     }
 
@@ -116,8 +141,6 @@ impl IngestionPipeline {
         desc: Option<String>,
     ) -> Result<Asset, PipelineError> {
         let mut asset = Asset::new(path, name, "image/png".into(), bytes.len() as u64, format!("{:x}", bytes.len()));
-        self.persist_asset(&mut asset, false)?;
-
         let chunk = Chunk {
             id: Uuid::new_v4(),
             asset_id: asset.id,
@@ -131,9 +154,9 @@ impl IngestionPipeline {
         };
         let vec = self.provider.embed_media(bytes, Modality::Image, TaskType::DocumentChunk).await
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-        self.store_chunk_and_vec(&chunk, vec, Modality::Image).await?;
-
-        self.persist_asset(&mut asset, true)?;
+        let chunks = vec![chunk];
+        let recs = self.persist_bundle_sync_prep(&mut asset, &chunks, vec![vec], Modality::Image)?;
+        self.commit_asset_bundles(vec![(asset.clone(), chunks, recs)]).await?;
         Ok(asset)
     }
 
@@ -146,15 +169,14 @@ impl IngestionPipeline {
         transcripts: &[(f64, f64, String)],
     ) -> Result<Asset, PipelineError> {
         let mut asset = Asset::new(path, name, "audio/wav".into(), bytes.len() as u64, format!("{:x}", bytes.len()));
-        self.persist_asset(&mut asset, false)?;
-
         let chunks = self.audio_chunker.chunk_audio(asset.id, dur, transcripts);
-        for chunk in &chunks {
-            let vec = self.provider.embed_media(bytes, Modality::Audio, TaskType::DocumentChunk).await
-                .map_err(|e| PipelineError::Media(e.to_string()))?;
-            self.store_chunk_and_vec(chunk, vec, Modality::Audio).await?;
+        let mut vecs = Vec::with_capacity(chunks.len());
+        for _ in &chunks {
+            vecs.push(self.provider.embed_media(bytes, Modality::Audio, TaskType::DocumentChunk).await
+                .map_err(|e| PipelineError::Media(e.to_string()))?);
         }
-        self.persist_asset(&mut asset, true)?;
+        let recs = self.persist_bundle_sync_prep(&mut asset, &chunks, vecs, Modality::Audio)?;
+        self.commit_asset_bundles(vec![(asset.clone(), chunks, recs)]).await?;
         Ok(asset)
     }
 
@@ -166,8 +188,9 @@ impl IngestionPipeline {
         audio_track: Option<VideoAudioTrack<'_>>,
     ) -> Result<Asset, PipelineError> {
         let mut asset = Asset::new(path, name, "video/mp4".into(), keyframes.len() as u64 * 1024, format!("{:x}", keyframes.len()));
-        self.persist_asset(&mut asset, false)?;
-
+        let mut chunks = Vec::new();
+        let mut recs = Vec::new();
+        let sig = self.vector_repo.active_signature();
         for (idx, (ts, img)) in keyframes.iter().enumerate() {
             let chunk = Chunk {
                 id: Uuid::new_v4(),
@@ -182,18 +205,33 @@ impl IngestionPipeline {
             };
             let vec = self.provider.embed_media(img, Modality::Video, TaskType::DocumentChunk).await
                 .map_err(|e| PipelineError::Media(e.to_string()))?;
-            self.store_chunk_and_vec(&chunk, vec, Modality::Video).await?;
+            recs.push(VectorRecord::new(chunk.id, asset.id, Modality::Video, sig, vec)
+                .map_err(|e| PipelineError::Extraction(e.to_string()))?);
+            chunks.push(chunk);
         }
-
         if let Some((audio_bytes, transcripts, dur)) = audio_track {
-            let chunks = self.audio_chunker.chunk_audio(asset.id, dur, transcripts);
-            for chunk in &chunks {
+            let a_chunks = self.audio_chunker.chunk_audio(asset.id, dur, transcripts);
+            for chunk in a_chunks {
                 let vec = self.provider.embed_media(audio_bytes, Modality::Audio, TaskType::DocumentChunk).await
                     .map_err(|e| PipelineError::Media(e.to_string()))?;
-                self.store_chunk_and_vec(chunk, vec, Modality::Audio).await?;
+                recs.push(VectorRecord::new(chunk.id, asset.id, Modality::Audio, sig, vec)
+                    .map_err(|e| PipelineError::Extraction(e.to_string()))?);
+                chunks.push(chunk);
             }
         }
-        self.persist_asset(&mut asset, true)?;
+        asset.mark_indexed();
+        self.commit_asset_bundles(vec![(asset.clone(), chunks, recs)]).await?;
         Ok(asset)
+    }
+
+    pub async fn delete_asset(&self, asset_id: &Uuid) -> Result<(), PipelineError> {
+        self.vector_repo
+            .delete_by_asset(asset_id)
+            .await
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        self.storage
+            .delete_asset(asset_id)
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        Ok(())
     }
 }

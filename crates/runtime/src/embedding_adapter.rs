@@ -2,6 +2,7 @@ use crate::error::RuntimeError;
 use crate::types::{OllamaEmbedRequest, OllamaEmbedResponse};
 use async_trait::async_trait;
 use founderos_domain::VectorRecord;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::RwLock;
 
 pub fn to_base64(data: &[u8]) -> String {
@@ -51,6 +52,7 @@ pub struct OllamaEmbeddingAdapter {
     base_url: String,
     initial_tag: String,
     active_tag: RwLock<String>,
+    media_unsupported: AtomicBool,
     dimension: usize,
     client: reqwest::Client,
 }
@@ -61,9 +63,14 @@ impl OllamaEmbeddingAdapter {
             base_url,
             initial_tag: model_tag.clone(),
             active_tag: RwLock::new(model_tag),
+            media_unsupported: AtomicBool::new(false),
             dimension: VectorRecord::CANONICAL_DIM,
             client: reqwest::Client::new(),
         }
+    }
+
+    pub fn is_media_unsupported(&self) -> bool {
+        self.media_unsupported.load(Ordering::Relaxed)
     }
 
     fn format_prefix(content: &str, is_query: bool) -> String {
@@ -84,16 +91,13 @@ impl OllamaEmbeddingAdapter {
                     "embeddinggemma",
                     "nomic-embed",
                     "bge",
+                    "mxbai-embed",
                     "all-minilm",
-                    "qwen2.5-coder:3b",
-                    "qwen",
+                    "snowflake-arctic-embed",
                 ] {
                     if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
                         return m.clone();
                     }
-                }
-                if let Some(first) = names.first() {
-                    return first.clone();
                 }
             }
         }
@@ -126,6 +130,8 @@ impl OllamaEmbeddingAdapter {
         let req = OllamaEmbedRequest {
             model: active.clone(),
             input: input_val.clone(),
+            truncate: Some(true),
+            keep_alive: Some("10m".to_string()),
         };
         let res = self
             .client
@@ -135,7 +141,8 @@ impl OllamaEmbeddingAdapter {
             .await
             .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
 
-        let res = if !res.status().is_success() {
+        // Only look up fallback model on 404 (model missing); 501/400 indicate unsupported modality or bad input.
+        let res = if res.status() == reqwest::StatusCode::NOT_FOUND {
             let fallback_model = self.select_best_embed_model().await;
             if fallback_model != active {
                 if let Ok(mut lock) = self.active_tag.write() {
@@ -144,6 +151,8 @@ impl OllamaEmbeddingAdapter {
                 let req_fallback = OllamaEmbedRequest {
                     model: fallback_model,
                     input: input_val,
+                    truncate: Some(true),
+                    keep_alive: Some("10m".to_string()),
                 };
                 self.client
                     .post(&url)
@@ -195,9 +204,13 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
         image_bytes: &[u8],
         _is_query: bool,
     ) -> Result<Vec<f32>, RuntimeError> {
-        let b64 = to_base64(image_bytes);
-        let payload = serde_json::json!([{ "image": b64 }]);
-        self.call_embed(payload).await
+        if self.is_media_unsupported() {
+            return Err(RuntimeError::Inference("Media embedding unsupported".into()));
+        }
+        let payload = serde_json::json!([{ "image": to_base64(image_bytes) }]);
+        self.call_embed(payload).await.inspect_err(|_| {
+            self.media_unsupported.store(true, Ordering::Relaxed);
+        })
     }
 
     async fn embed_audio(
@@ -205,9 +218,13 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
         audio_bytes: &[u8],
         _is_query: bool,
     ) -> Result<Vec<f32>, RuntimeError> {
-        let b64 = to_base64(audio_bytes);
-        let payload = serde_json::json!([{ "audio": b64 }]);
-        self.call_embed(payload).await
+        if self.is_media_unsupported() {
+            return Err(RuntimeError::Inference("Media embedding unsupported".into()));
+        }
+        let payload = serde_json::json!([{ "audio": to_base64(audio_bytes) }]);
+        self.call_embed(payload).await.inspect_err(|_| {
+            self.media_unsupported.store(true, Ordering::Relaxed);
+        })
     }
 
     fn dimension(&self) -> usize {

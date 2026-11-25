@@ -18,42 +18,51 @@ impl Default for TextChunker {
 impl TextChunker {
     pub fn chunk_text(&self, asset_id: Uuid, text: &str, page_number: Option<u32>) -> Vec<Chunk> {
         let mut chunks = Vec::new();
-        let chars: Vec<char> = text.chars().collect();
-        let len = chars.len();
-        if len == 0 {
+        if text.is_empty() {
             return chunks;
         }
-
         let mut start = 0;
         let mut chunk_idx = 0;
-
-        while start < len {
-            let mut end = (start + self.max_chars_per_chunk).min(len);
-            if end < len {
-                if let Some(pos) = chars[start..end]
-                    .iter()
-                    .rposition(|&c| c == '\n' || c == '.')
-                {
-                    if pos > self.max_chars_per_chunk / 2 {
+        while start < text.len() {
+            let mut end = advance_char_bytes(text, start, self.max_chars_per_chunk);
+            if end < text.len() {
+                if let Some(pos) = text[start..end].rfind(['\n', '.']) {
+                    if text[start..start + pos].chars().count() > self.max_chars_per_chunk / 2 {
                         end = start + pos + 1;
                     }
                 }
             }
-            let chunk_str: String = chars[start..end].iter().collect();
-            chunks.push(Chunk::new_text(
-                asset_id,
-                chunk_idx,
-                chunk_str.trim().to_string(),
-                page_number,
-            ));
-            chunk_idx += 1;
-            if end >= len {
+            let slice = text[start..end].trim();
+            if !slice.is_empty() {
+                chunks.push(Chunk::new_text(asset_id, chunk_idx, slice.to_string(), page_number));
+                chunk_idx += 1;
+            }
+            if end >= text.len() {
                 break;
             }
-            start = end.saturating_sub(self.overlap_chars);
+            start = retreat_char_bytes(text, end, self.overlap_chars, start);
         }
         chunks
     }
+}
+
+fn advance_char_bytes(s: &str, start: usize, max_chars: usize) -> usize {
+    if s[start..].is_ascii() {
+        return (start + max_chars).min(s.len());
+    }
+    s[start..].char_indices().nth(max_chars).map(|(i, _)| start + i).unwrap_or(s.len())
+}
+
+fn retreat_char_bytes(s: &str, end: usize, overlap: usize, min_start: usize) -> usize {
+    if overlap == 0 {
+        return end;
+    }
+    let next = if s[..end].is_ascii() {
+        end.saturating_sub(overlap)
+    } else {
+        s[..end].char_indices().rev().nth(overlap - 1).map(|(i, _)| i).unwrap_or(0)
+    };
+    if next <= min_start { end } else { next }
 }
 
 pub struct AudioChunker {

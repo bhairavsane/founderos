@@ -65,12 +65,23 @@ impl SqliteStorage {
             .map_err(|e| StorageError::Database(e.to_string()))?;
 
         let mut results = Vec::new();
+        let mut cached_sig: Option<(String, VectorSignature, bool)> = None;
         for r in rows {
             let (id_str, chunk_str, asset_str, mod_str, sig_str, blob) =
                 r.map_err(|e| StorageError::Database(e.to_string()))?;
-            let sig: VectorSignature =
-                serde_json::from_str(&sig_str).unwrap_or_else(|_| target_sig.clone());
-            if sig != *target_sig {
+            let (sig, matches) = match cached_sig {
+                Some((ref prev_str, ref prev_sig, prev_match)) if *prev_str == sig_str => {
+                    (prev_sig.clone(), prev_match)
+                }
+                _ => {
+                    let parsed: VectorSignature =
+                        serde_json::from_str(&sig_str).unwrap_or_else(|_| target_sig.clone());
+                    let is_match = parsed == *target_sig;
+                    cached_sig = Some((sig_str, parsed.clone(), is_match));
+                    (parsed, is_match)
+                }
+            };
+            if !matches {
                 continue;
             }
             let embedding: Vec<f32> = blob

@@ -137,23 +137,31 @@ impl InferenceProvider for HybridInferenceProvider {
             Modality::Text => {
                 if let Ok(text) = std::str::from_utf8(input) {
                     if let Ok(vec) = self.adapter.embed_text(text, is_query).await {
-                        return Ok(vec);
+                        if vec.len() == self.signature.dimension {
+                            return Ok(vec);
+                        }
                     }
                 }
             }
             Modality::Image => {
                 if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
-                    return Ok(vec);
+                    if vec.len() == self.signature.dimension {
+                        return Ok(vec);
+                    }
                 }
             }
             Modality::Audio => {
                 if let Ok(vec) = self.adapter.embed_audio(input, is_query).await {
-                    return Ok(vec);
+                    if vec.len() == self.signature.dimension {
+                        return Ok(vec);
+                    }
                 }
             }
             Modality::Video => {
                 if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
-                    return Ok(vec);
+                    if vec.len() == self.signature.dimension {
+                        return Ok(vec);
+                    }
                 }
             }
         }
@@ -163,13 +171,13 @@ impl InferenceProvider for HybridInferenceProvider {
     async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
         let is_query = task == TaskType::SearchQuery;
         if let Ok(vecs) = self.adapter.embed_text_batch(texts, is_query).await {
-            if vecs.len() == texts.len() {
+            if vecs.len() == texts.len() && vecs.iter().all(|v| v.len() == self.signature.dimension) {
                 return Ok(vecs);
             }
         }
         let mut results = Vec::with_capacity(texts.len());
         for t in texts {
-            results.push(self.embed_text(t, task).await?);
+            results.push(self.fallback.embed(t.as_bytes(), Modality::Text, task).await?);
         }
         Ok(results)
     }

@@ -163,42 +163,37 @@ impl InferenceEngineManager {
         }
     }
 
-    pub async fn register_downloaded_ggufs(port: u16) {
-        let home = std::env::var("USERPROFILE")
-            .or_else(|_| std::env::var("HOME"))
-            .unwrap_or_default();
-        let models_dir = PathBuf::from(home).join(".founderos").join("models");
-        let bin = Self::discover_engine_binary();
+    async fn list_registered_models(port: u16) -> Vec<String> {
+        let url = format!("http://127.0.0.1:{port}/api/tags");
+        let Ok(res) = reqwest::Client::new().get(url).timeout(Duration::from_millis(500)).send().await else {
+            return Vec::new();
+        };
+        res.json::<crate::types::OllamaTagsResponse>()
+            .await
+            .map(|t| t.models.into_iter().map(|m| m.name).collect())
+            .unwrap_or_default()
+    }
 
+    pub async fn register_downloaded_ggufs(port: u16) {
+        let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+        let models_dir = PathBuf::from(home).join(".founderos").join("models");
+        let existing = Self::list_registered_models(port).await;
+        let bin = Self::discover_engine_binary();
         let pairs = [
-            (
-                "founderos-chat",
-                models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf"),
-            ),
-            (
-                "founderos-embed",
-                models_dir.join("embeddinggemma-2-q8_0.gguf"),
-            ),
+            ("founderos-chat", models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf")),
+            ("founderos-embed", models_dir.join("embeddinggemma-2-q8_0.gguf")),
         ];
 
         for (name, gguf_path) in pairs {
-            if gguf_path.exists() {
-                if let Some(ref binary) = bin {
-                    Self::register_via_cli(binary, name, &gguf_path);
-                } else {
-                    let p_str = gguf_path.to_string_lossy().replace('\\', "/");
-                    let payload = serde_json::json!({
-                        "name": name,
-                        "modelfile": format!("FROM \"{p_str}\""),
-                        "stream": false
-                    });
-                    let client = reqwest::Client::new();
-                    let _ = client
-                        .post(format!("http://127.0.0.1:{port}/api/create"))
-                        .json(&payload)
-                        .send()
-                        .await;
-                }
+            if existing.iter().any(|m| m == name || m.starts_with(&format!("{name}:"))) || !gguf_path.exists() {
+                continue;
+            }
+            if let Some(ref binary) = bin {
+                Self::register_via_cli(binary, name, &gguf_path);
+            } else {
+                let p_str = gguf_path.to_string_lossy().replace('\\', "/");
+                let payload = serde_json::json!({"name": name, "modelfile": format!("FROM \"{p_str}\""), "stream": false});
+                let _ = reqwest::Client::new().post(format!("http://127.0.0.1:{port}/api/create")).json(&payload).send().await;
             }
         }
     }

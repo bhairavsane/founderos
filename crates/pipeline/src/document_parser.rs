@@ -36,19 +36,16 @@ impl DocumentParser {
             "pptx" => self.parse_pptx(path)?,
             "pdf" => self.parse_pdf(path)?,
             _ => {
+                if has_binary_header(path)? {
+                    return Ok(ParsedDocument { file_name: name, pages: vec![] });
+                }
                 let bytes = std::fs::read(path)
                     .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-                if bytes.iter().take(1024).any(|&b| b == 0) {
-                    return Ok(ParsedDocument {
-                        file_name: name,
-                        pages: vec![],
-                    });
+                if is_minified_blob(&bytes) {
+                    return Ok(ParsedDocument { file_name: name, pages: vec![] });
                 }
                 let content = String::from_utf8_lossy(&bytes).into_owned();
-                vec![ParsedPage {
-                    page_number: 1,
-                    text: content,
-                }]
+                vec![ParsedPage { page_number: 1, text: content }]
             }
         };
 
@@ -129,10 +126,7 @@ impl DocumentParser {
         }
 
         if pages.is_empty() {
-            pages.push(ParsedPage {
-                page_number: 1,
-                text: String::new(),
-            });
+            pages.push(ParsedPage { page_number: 1, text: String::new() });
         }
 
         Ok(pages)
@@ -141,29 +135,29 @@ impl DocumentParser {
     pub fn parse_pdf(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
         let bytes = std::fs::read(path)
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pdf: {e}")))?;
-
         let content = String::from_utf8_lossy(&bytes);
-        let mut pages = Vec::new();
-        let page_splits: Vec<&str> = content.split("/Type /Page\n").collect();
-
-        if page_splits.len() > 1 {
-            for (idx, slice) in page_splits.iter().skip(1).enumerate() {
-                let text = extract_pdf_stream_text(slice);
-                pages.push(ParsedPage {
-                    page_number: idx + 1,
-                    text,
-                });
-            }
+        let page_splits: Vec<&str> = content.split("/Type /Page").collect();
+        let pages = if page_splits.len() > 1 {
+            page_splits.iter().skip(1).enumerate()
+                .map(|(idx, s)| ParsedPage { page_number: idx + 1, text: extract_pdf_stream_text(s) })
+                .collect()
         } else {
-            let text = extract_pdf_stream_text(&content);
-            pages.push(ParsedPage {
-                page_number: 1,
-                text,
-            });
-        }
-
+            vec![ParsedPage { page_number: 1, text: extract_pdf_stream_text(&content) }]
+        };
         Ok(pages)
     }
+}
+
+fn has_binary_header(path: &Path) -> Result<bool, PipelineError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| PipelineError::Extraction(e.to_string()))?;
+    let mut buf = [0u8; 1024];
+    let n = file.read(&mut buf).map_err(|e| PipelineError::Extraction(e.to_string()))?;
+    Ok(buf[..n].contains(&0))
+}
+
+fn is_minified_blob(bytes: &[u8]) -> bool {
+    bytes.len() > 32 * 1024 && !bytes[..4096.min(bytes.len())].contains(&b'\n')
 }
 
 fn extract_text_from_xml(xml: &str) -> String {
@@ -193,10 +187,10 @@ fn extract_pdf_stream_text(stream: &str) -> String {
             current.clear();
         } else if ch == ')' && inside_paren {
             inside_paren = false;
-            if current.len() > 1 {
+            if current.len() > 1 && is_clean_pdf_text(&current) {
                 extracted.push(current.clone());
             }
-        } else if inside_paren {
+        } else if inside_paren && current.len() < 4096 {
             current.push(ch);
         }
     }
@@ -204,13 +198,18 @@ fn extract_pdf_stream_text(stream: &str) -> String {
     if extracted.is_empty() {
         stream
             .lines()
-            .filter(|l| !l.starts_with('/') && !l.starts_with('%') && l.len() > 3)
+            .filter(|l| !l.starts_with('/') && !l.starts_with('%') && l.len() > 3 && is_clean_pdf_text(l))
             .take(20)
             .collect::<Vec<&str>>()
             .join(" ")
     } else {
         extracted.join(" ")
     }
+}
+
+fn is_clean_pdf_text(s: &str) -> bool {
+    !s.contains('\u{FFFD}')
+        && s.bytes().filter(|b| (0x20..0x7F).contains(b)).count() * 4 >= s.len() * 3
 }
 
 #[cfg(test)]

@@ -99,12 +99,16 @@ impl ProgressPublisher {
         )
     }
 
-    pub fn publish(&mut self, progress: IndexingProgress) {
+    pub fn should_emit(&self, state: RunState) -> bool {
         let is_terminal = matches!(
-            progress.state,
+            state,
             RunState::Completed | RunState::Cancelled | RunState::Failed
         );
-        if is_terminal || self.last_emit.elapsed() >= self.throttle_interval {
+        is_terminal || self.last_emit.elapsed() >= self.throttle_interval
+    }
+
+    pub fn publish(&mut self, progress: IndexingProgress) {
+        if self.should_emit(progress.state) {
             let _ = self.tx.send(progress);
             self.last_emit = Instant::now();
         }

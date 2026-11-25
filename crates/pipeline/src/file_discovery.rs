@@ -34,7 +34,8 @@ impl FileScanner {
             if entry.file_type().is_file() {
                 let path = entry.path().to_path_buf();
                 if let Ok(meta) = entry.metadata() {
-                    if meta.len() <= self.max_file_size_bytes {
+                    let len = meta.len();
+                    if len <= self.max_file_size_bytes && !is_oversized_data_bloat(&path, len) {
                         let name = entry.file_name().to_string_lossy().to_string();
                         let mime_type = detect_mime_type(&path);
                         let modality = Modality::from_mime_type(&mime_type);
@@ -43,7 +44,7 @@ impl FileScanner {
                             name,
                             mime_type,
                             modality,
-                            size_bytes: meta.len(),
+                            size_bytes: len,
                         });
                     }
                 }
@@ -54,76 +55,61 @@ impl FileScanner {
 }
 
 fn is_ignored(path: &Path) -> bool {
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or_default();
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
     if name.starts_with('.') && name != "." {
         return true;
     }
     if matches!(
         name,
-        "node_modules"
-            | "target"
-            | "dist"
-            | "build"
-            | "vendor"
-            | ".git"
-            | "venv"
-            | ".venv"
-            | "__pycache__"
-            | "site-packages"
-            | "env"
-            | ".turbo"
-            | "coverage"
+        "node_modules" | "target" | "dist" | "build" | "vendor" | ".git" | "venv" | ".venv"
+            | "__pycache__" | "site-packages" | "env" | ".turbo" | "coverage" | "graphify-out"
+            | ".next" | ".nuxt" | ".svelte-kit" | ".cache" | "out" | "bower_components"
+            | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".tox" | "htmlcov"
+            | "storybook-static"
     ) {
         return true;
     }
 
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let lower_name = name.to_ascii_lowercase();
+    if matches!(
+        lower_name.as_str(),
+        "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "cargo.lock" | "poetry.lock"
+            | "composer.lock" | "gemfile.lock" | "uv.lock" | "pipfile.lock" | "podfile.lock"
+            | "flake.lock" | "bun.lock" | "thumbs.db" | "desktop.ini"
+    ) || lower_name.ends_with(".min.js")
+        || lower_name.ends_with(".min.css")
+        || lower_name.ends_with(".bundle.js")
+        || lower_name.ends_with(".chunk.js")
+        || lower_name.ends_with("-wal")
+        || lower_name.ends_with("-shm")
+        || lower_name.ends_with("-journal")
+    {
+        return true;
+    }
 
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     matches!(
         ext.as_str(),
-        "woff"
-            | "woff2"
-            | "ttf"
-            | "otf"
-            | "eot"
-            | "ico"
-            | "icns"
-            | "cur"
-            | "db"
-            | "sqlite"
-            | "sqlite3"
-            | "db3"
-            | "lockb"
-            | "bin"
-            | "dat"
-            | "pak"
-            | "exe"
-            | "dll"
-            | "so"
-            | "dylib"
-            | "class"
-            | "wasm"
-            | "o"
-            | "obj"
-            | "lib"
-            | "a"
-            | "zip"
-            | "tar"
-            | "gz"
-            | "7z"
-            | "rar"
-            | "tgz"
-            | "pyc"
-            | "pyo"
-            | "pyd"
+        "woff" | "woff2" | "ttf" | "otf" | "eot" | "ico" | "icns" | "cur" | "db" | "sqlite"
+            | "sqlite3" | "db3" | "db-wal" | "db-shm" | "db-journal" | "lockb" | "bin" | "dat"
+            | "pak" | "exe" | "dll" | "so" | "dylib" | "class" | "wasm" | "o" | "obj" | "lib"
+            | "a" | "zip" | "tar" | "gz" | "7z" | "rar" | "tgz" | "pyc" | "pyo" | "pyd"
+            | "svg" | "map" | "log" | "tsbuildinfo" | "snap" | "pb" | "onnx" | "gguf"
+            | "safetensors" | "pt" | "pth" | "ckpt" | "parquet" | "arrow" | "tmp" | "bak"
     )
+}
+
+fn is_oversized_data_bloat(path: &Path, size_bytes: u64) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    let cap = match ext.as_str() {
+        "json" | "jsonl" | "ndjson" | "sql" | "csv" | "xml" | "html" | "htm" | "yaml" | "yml" => {
+            512 * 1024
+        }
+        "rs" | "ts" | "tsx" | "js" | "cjs" | "mjs" | "py" | "pyi" | "go" | "css" | "sh" | "bat"
+        | "ps1" | "toml" | "tf" => 2 * 1024 * 1024,
+        _ => return false,
+    };
+    size_bytes > cap
 }
 
 pub fn detect_mime_type(path: &Path) -> String {

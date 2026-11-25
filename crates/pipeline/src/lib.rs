@@ -1,3 +1,5 @@
+pub mod batch_ingest;
+pub mod batch_prep;
 pub mod chunking;
 pub mod document_parser;
 pub mod error;
