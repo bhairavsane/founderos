@@ -24,10 +24,22 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   onOpenExternal,
 }) => {
   const [codecError, setCodecError] = useState(false);
+  const [authorized, setAuthorized] = useState(() => !(typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window));
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
 
   useEffect(() => {
     setCodecError(false);
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) {
+      setAuthorized(true);
+      return;
+    }
+    let cancelled = false;
+    setAuthorized(false);
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke<boolean>('authorize_preview_asset', { filePath }))
+      .then((ok) => { if (!cancelled) setAuthorized(ok); })
+      .catch(() => { if (!cancelled) setAuthorized(true); });
+    return () => { cancelled = true; };
   }, [filePath]);
 
   useEffect(() => {
@@ -60,7 +72,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {embedReady && mediaActive && modality === 'video' && (
+      {authorized && embedReady && mediaActive && modality === 'video' && (
         <div className="hud-glass-card" style={{ overflow: 'hidden', background: '#030712' }}>
           <video
             key={srcUrl}
@@ -74,7 +86,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         </div>
       )}
 
-      {embedReady && mediaActive && modality === 'audio' && (
+      {authorized && embedReady && mediaActive && modality === 'audio' && (
         <div className="hud-glass-card" style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 500 }}>
             Audio player {timestampOrPage ? `· Match at ${timestampOrPage}` : ''}

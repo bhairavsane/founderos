@@ -204,7 +204,7 @@ pub fn run() {
             download_model,
             cancel_download,
             import_model,
-            open_source_file, reveal_in_folder, read_bounded_preview,
+            open_source_file, reveal_in_folder, read_bounded_preview, read_binary_preview_file, authorize_preview_asset,
             get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
             list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,
             index_directory, pause_indexing, resume_indexing, cancel_indexing,

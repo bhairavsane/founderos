@@ -8,6 +8,7 @@ pub mod file_watcher;
 pub mod indexing_queue;
 pub mod ingestion;
 pub mod media_processor;
+pub mod pdf_parser;
 pub mod pending_backfill;
 pub mod progress;
 pub mod rag;
@@ -32,6 +33,7 @@ pub use file_watcher::{FsChangeEvent, WatchedFolderInfo, WatcherManager};
 pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
 pub use media_processor::MediaProcessor;
+pub use pdf_parser::{count_pdf_pages_from_bytes, count_pdf_pages_from_file};
 pub use pending_backfill::backfill_with_backoff;
 pub use progress::{
     FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState,

@@ -135,16 +135,7 @@ impl DocumentParser {
     pub fn parse_pdf(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
         let bytes = std::fs::read(path)
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pdf: {e}")))?;
-        let content = String::from_utf8_lossy(&bytes);
-        let page_splits: Vec<&str> = content.split("/Type /Page").collect();
-        let pages = if page_splits.len() > 1 {
-            page_splits.iter().skip(1).enumerate()
-                .map(|(idx, s)| ParsedPage { page_number: Some((idx + 1) as u32), text: extract_pdf_stream_text(s) })
-                .collect()
-        } else {
-            vec![ParsedPage { page_number: Some(1), text: extract_pdf_stream_text(&content) }]
-        };
-        Ok(pages)
+        crate::pdf_parser::parse_pdf_bytes(&bytes)
     }
 }
 
@@ -176,42 +167,6 @@ fn extract_text_from_xml(xml: &str) -> String {
     text.split_whitespace().collect::<Vec<&str>>().join(" ")
 }
 
-fn extract_pdf_stream_text(stream: &str) -> String {
-    let mut extracted = Vec::new();
-    let mut inside_paren = false;
-    let mut current = String::new();
-
-    for ch in stream.chars() {
-        if ch == '(' && !inside_paren {
-            inside_paren = true;
-            current.clear();
-        } else if ch == ')' && inside_paren {
-            inside_paren = false;
-            if current.len() > 1 && is_clean_pdf_text(&current) {
-                extracted.push(current.clone());
-            }
-        } else if inside_paren && current.len() < 4096 {
-            current.push(ch);
-        }
-    }
-
-    if extracted.is_empty() {
-        stream
-            .lines()
-            .filter(|l| !l.starts_with('/') && !l.starts_with('%') && l.len() > 3 && is_clean_pdf_text(l))
-            .take(20)
-            .collect::<Vec<&str>>()
-            .join(" ")
-    } else {
-        extracted.join(" ")
-    }
-}
-
-fn is_clean_pdf_text(s: &str) -> bool {
-    !s.contains('\u{FFFD}')
-        && s.bytes().filter(|b| (0x20..0x7F).contains(b)).count() * 4 >= s.len() * 3
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,7 +181,7 @@ mod tests {
     #[test]
     fn test_extract_pdf_stream_text() {
         let stream = "BT /F1 12 Tf (Confidential Cap Table) Tj (Total Valuation: $20M) Tj ET";
-        let text = extract_pdf_stream_text(stream);
+        let text = crate::pdf_parser::extract_pdf_stream_text(stream);
         assert!(text.contains("Confidential Cap Table"));
         assert!(text.contains("Total Valuation: $20M"));
     }

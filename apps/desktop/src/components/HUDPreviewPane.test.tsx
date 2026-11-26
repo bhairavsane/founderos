@@ -76,6 +76,7 @@ describe('HUDPreviewPane rendering and stale async cancellation', () => {
     };
     const html = renderToStaticMarkup(<HUDPreviewPane item={PDF_HIT} previewOverride={preview} />);
     assert.match(html, /Page 4 \/ 12/);
+    assert.match(html, /Matched Excerpt/);
     assert.match(html, /Open at Page 4/);
     assert.match(html, />Prev</);
     assert.match(html, />Next</);

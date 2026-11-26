@@ -53,8 +53,48 @@ pub async fn reveal_in_folder(file_path: String) -> Result<(), String> {
         .map_err(|e| format!("Failed to reveal file in folder: {e}"))
 }
 
+const MAX_BINARY_PREVIEW_BYTES: u64 = 25 * 1024 * 1024;
+
+#[tauri::command]
+pub async fn authorize_preview_asset(
+    app: tauri::AppHandle,
+    file_path: String,
+    storage: tauri::State<'_, SqliteStorage>,
+) -> Result<bool, String> {
+    let allowed_in_db = storage.has_indexed_asset_path(&file_path).map_err(|e| e.to_string())?;
+    if !allowed_in_db {
+        return Ok(false);
+    }
+    crate::asset_scope::allow_indexed_file(&app, Path::new(&file_path))
+}
+
+#[tauri::command]
+pub async fn read_binary_preview_file(
+    file_path: String,
+    storage: tauri::State<'_, SqliteStorage>,
+) -> Result<tauri::ipc::Response, String> {
+    let allowed_in_db = storage.has_indexed_asset_path(&file_path).map_err(|e| e.to_string())?;
+    if !allowed_in_db {
+        return Err("File is not an indexed asset".to_string());
+    }
+    let path = Path::new(&file_path).to_path_buf();
+    if !path.is_file() || crate::asset_scope::is_forbidden_scope_root(&path) {
+        return Err("Preview file unavailable".to_string());
+    }
+    let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    if len == 0 || len > MAX_BINARY_PREVIEW_BYTES {
+        return Err("PDF exceeds inline preview size limit".to_string());
+    }
+    let bytes = tokio::task::spawn_blocking(move || std::fs::read(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 pub async fn read_bounded_preview(
+    app: tauri::AppHandle,
     file_path: String,
     asset_id: Option<String>,
     snippet: Option<String>,
@@ -62,21 +102,33 @@ pub async fn read_bounded_preview(
     query: Option<String>,
     storage: tauri::State<'_, SqliteStorage>,
 ) -> Result<BoundedPreviewResult, String> {
+    if storage.has_indexed_asset_path(&file_path).unwrap_or(false) {
+        let _ = crate::asset_scope::allow_indexed_file(&app, Path::new(&file_path));
+    }
     let storage = storage.inner().clone();
     tokio::task::spawn_blocking(move || {
         let path = Path::new(&file_path);
         if is_pdf_path(path) {
             let exists = path.exists();
-            let target_page = page.unwrap_or(1).max(1);
+            let disk_pages = exists
+                .then(|| founderos_pipeline::count_pdf_pages_from_file(path))
+                .flatten();
+            let mut target_page = page.unwrap_or(1).max(1);
+            if let Some(real_max) = disk_pages {
+                target_page = target_page.min(real_max).max(1);
+            }
             let page_data = asset_id
                 .as_deref()
                 .filter(|id| !id.trim().is_empty())
                 .and_then(|id| storage.get_asset_page_preview(id, target_page).ok().flatten());
-            let (excerpt_text, total_pages) = match page_data {
+            let (excerpt_text, mut total_pages) = match page_data {
                 Some((text, max_p)) if !text.trim().is_empty() => (Some(text), Some(max_p)),
                 Some((_, max_p)) => (snippet.clone(), Some(max_p)),
                 None => (snippet.clone(), None),
             };
+            if let Some(real_max) = disk_pages {
+                total_pages = Some(real_max);
+            }
             return BoundedPreviewResult {
                 exists,
                 is_pdf: true,

@@ -57,10 +57,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   const activeKey = item ? `${item.id}:${isPdfHit(item) ? effectivePage : 'file'}` : null;
 
   useEffect(() => {
-    if (!activeKey) {
-      setSettledKey(null);
-      return;
-    }
+    if (!activeKey) { setSettledKey(null); return; }
     const timer = setTimeout(() => setSettledKey(activeKey), PREVIEW_SETTLE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [activeKey]);
@@ -71,12 +68,10 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
     const onHidden = () => setHudActive(false);
     const onVisChange = () => setHudActive(!document.hidden);
     const onFocus = () => setHudActive(true);
-
     window.addEventListener('blur', onHidden);
     window.addEventListener('pagehide', onHidden);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisChange);
-
     if ('__TAURI_INTERNALS__' in window) {
       void import('@tauri-apps/api/event').then(({ listen }) =>
         listen<boolean>('hud-visibility-changed', (ev) => setHudActive(Boolean(ev.payload)))
@@ -100,22 +95,10 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
     activeKeyRef.current = key;
     let cancelled = false;
     void previewLoader({
-      filePath: item.filePath,
-      assetId: item.assetId,
-      query,
-      snippet: item.snippet,
-      page: isPdfHit(item) ? effectivePage : undefined,
+      filePath: item.filePath, assetId: item.assetId, query, snippet: item.snippet, page: isPdfHit(item) ? effectivePage : undefined,
     })
-      .then((res) => {
-        if (!cancelled && shouldCommitPreviewLoad(key, activeKeyRef.current)) {
-          setLoadedState({ key, data: res });
-        }
-      })
-      .catch(() => {
-        if (!cancelled && shouldCommitPreviewLoad(key, activeKeyRef.current)) {
-          setLoadedState(null);
-        }
-      });
+      .then((res) => { if (!cancelled && shouldCommitPreviewLoad(key, activeKeyRef.current)) setLoadedState({ key, data: res }); })
+      .catch(() => { if (!cancelled && shouldCommitPreviewLoad(key, activeKeyRef.current)) setLoadedState(null); });
     return () => { cancelled = true; };
   }, [activeKey, item?.id, item?.filePath, query, previewOverride, previewLoader]);
 
@@ -130,7 +113,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   const loadedPreview = previewOverride ?? (loadedState?.key === activeKey ? loadedState.data : null);
   const descriptor = describeFileType(item.fileName);
   const isPdf = isPdfHit(item) || Boolean(loadedPreview?.isPdf);
-  const pageNum = loadedPreview?.page ?? parsePageBadge(item.timestampOrPage) ?? effectivePage;
+  const pageNum = loadedPreview?.page ?? effectivePage;
   const totalPages = loadedPreview?.totalPages ?? null;
   const embedReady = isHeavyEmbedSettled(activeKey, settledKey);
   const openTarget = (page?: number) => {
@@ -139,10 +122,10 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   };
 
   return (
-    <div style={{ flex: 1, borderLeft: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.025)', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto' }}>
+    <div style={{ flex: 1, minHeight: 0, borderLeft: '1px solid rgba(255, 255, 255, 0.09)', background: 'rgba(6, 8, 13, 0.42)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={20} />
+          <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={18} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {item.fileName}
@@ -152,8 +135,8 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
             </div>
           </div>
         </div>
-        <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 7px', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.08)', color: '#cbd5e1', flexShrink: 0 }}>
-          {isPdf ? `Page ${pageNum}${totalPages ? ` / ${totalPages}` : ''}` : descriptor.label}
+        <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 7px', borderRadius: '5px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#cbd5e1', flexShrink: 0 }}>
+          {descriptor.label}
         </span>
       </div>
 

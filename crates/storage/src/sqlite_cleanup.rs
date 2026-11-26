@@ -143,6 +143,20 @@ impl SqliteStorage {
         }
         Ok(chunk_ids)
     }
+
+    pub fn has_indexed_asset_path(&self, file_path: &str) -> Result<bool, StorageError> {
+        let normalized = file_path.replace('\\', "/").to_ascii_lowercase();
+        self.with_reader(|conn| {
+            let found: i64 = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM assets WHERE LOWER(REPLACE(file_path, '\\', '/')) = ?1)",
+                    [&normalized],
+                    |r| r.get(0),
+                )
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            Ok(found != 0)
+        })
+    }
 }
 
 fn remove_corrupt_chunks_tx(tx: &rusqlite::Transaction<'_>) -> Result<usize, StorageError> {

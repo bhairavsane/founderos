@@ -49,6 +49,22 @@ pub fn allow_indexed_root(app: &tauri::AppHandle, path: &Path) -> Result<bool, S
     Ok(true)
 }
 
+pub fn allow_indexed_file(app: &tauri::AppHandle, path: &Path) -> Result<bool, String> {
+    if !path.is_file() || is_forbidden_scope_root(path) {
+        return Ok(false);
+    }
+    let resolved = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let s = resolved.to_string_lossy();
+    let cleaned = s.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or(resolved);
+    if is_forbidden_scope_root(&cleaned) {
+        return Ok(false);
+    }
+    app.asset_protocol_scope()
+        .allow_file(&cleaned)
+        .map_err(|e| format!("Failed to allow asset file: {e}"))?;
+    Ok(true)
+}
+
 pub fn forbid_removed_root(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
     let resolved = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let s = resolved.to_string_lossy();
