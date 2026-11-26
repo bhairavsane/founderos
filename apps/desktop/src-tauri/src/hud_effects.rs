@@ -49,6 +49,7 @@ fn detect_win11() -> bool {
 }
 
 pub fn apply_hud_backdrop(window: &tauri::WebviewWindow, reduce_transparency: bool) -> HudPlatformCapabilities {
+    let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
     #[cfg(target_os = "macos")]
     {
         let active = crate::hud_macos::apply_hud_vibrancy(window, reduce_transparency).unwrap_or(false);
@@ -63,12 +64,7 @@ pub fn apply_hud_backdrop(window: &tauri::WebviewWindow, reduce_transparency: bo
     #[cfg(target_os = "windows")]
     {
         let win11 = detect_win11();
-        let active = if win11 && !reduce_transparency {
-            windows::apply_win11_backdrop(window, false)
-        } else {
-            let _ = windows::apply_win11_backdrop(window, true);
-            false
-        };
+        let active = windows::apply_win_backdrop(window, reduce_transparency, win11);
         HudPlatformCapabilities {
             platform: if win11 { "win11" } else { "win10" }.to_string(),
             vibrancy_active: active,
@@ -126,20 +122,26 @@ mod windows {
         )
     }
 
-    pub fn apply_win11_backdrop(window: &tauri::WebviewWindow, disable: bool) -> bool {
-        let Ok(hwnd) = window.hwnd() else { return false };
-        let dark_mode: i32 = 1;
-        let corner: u32 = DWMWCP_ROUND;
-        let border_color: u32 = DWMWA_COLOR_NONE;
-        let backdrop: i32 = if disable { DWMSBT_NONE } else { DWMSBT_TRANSIENTWINDOW };
-        let margins = Margins { cx_left_width: -1, cx_right_width: -1, cy_top_height: -1, cy_bottom_height: -1 };
-        unsafe {
-            let _ = DwmExtendFrameIntoClientArea(hwnd.0, &margins);
-            let _ = dwm_set_attr(hwnd.0, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode);
-            let _ = dwm_set_attr(hwnd.0, DWMWA_WINDOW_CORNER_PREFERENCE, &corner);
-            let _ = dwm_set_attr(hwnd.0, DWMWA_BORDER_COLOR, &border_color);
-            let hr = dwm_set_attr(hwnd.0, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop);
-            !disable && hr == 0
+    pub fn apply_win_backdrop(window: &tauri::WebviewWindow, disable: bool, win11: bool) -> bool {
+        if win11 {
+            if let Ok(hwnd) = window.hwnd() {
+                let (dark_mode, corner, border_color) = (1i32, DWMWCP_ROUND, DWMWA_COLOR_NONE);
+                let backdrop = if disable { DWMSBT_NONE } else { DWMSBT_TRANSIENTWINDOW };
+                let margins = Margins { cx_left_width: -1, cx_right_width: -1, cy_top_height: -1, cy_bottom_height: -1 };
+                unsafe {
+                    let _ = DwmExtendFrameIntoClientArea(hwnd.0, &margins);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_WINDOW_CORNER_PREFERENCE, &corner);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_BORDER_COLOR, &border_color);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop);
+                }
+            }
+        }
+        if disable {
+            let _ = window_vibrancy::clear_acrylic(window);
+            false
+        } else {
+            window_vibrancy::apply_acrylic(window, Some((14, 16, 24, 115))).is_ok()
         }
     }
 }

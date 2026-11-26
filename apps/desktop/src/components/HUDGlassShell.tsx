@@ -76,7 +76,6 @@ export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, childre
       data-reduced-transparency={caps.reduceTransparency ? 'true' : 'false'}
       onKeyDown={onKeyDown}
     >
-      <div className="hud-shell-sheen" aria-hidden="true" />
       {children}
     </div>
   );
