@@ -14,6 +14,7 @@ serde_json.workspace = true
 uuid.workspace = true
 tokio.workspace = true
 tauri = { version = "2.0", default-features = false, features = ["wry", "tray-icon", "protocol-asset"] }
+window-vibrancy = "0.8"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-dialog = "2.8"
@@ -23,7 +24,6 @@ tauri-plugin-single-instance = "2.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = "1.10"
 tauri-nspanel = "2.1"
-window-vibrancy = "0.8"
 objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSWindow", "NSPanel", "NSPasteboard"] }
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSString"] }
 

@@ -92,33 +92,54 @@ pub fn apply_hud_backdrop(window: &tauri::WebviewWindow, reduce_transparency: bo
 #[cfg(target_os = "windows")]
 mod windows {
     use std::ffi::c_void;
+    use windows_sys::Win32::Foundation::HWND;
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWA_BORDER_COLOR: u32 = 34;
     const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
     const DWMWCP_ROUND: u32 = 2;
-    const DWMSBT_NONE: u32 = 1;
-    const DWMSBT_TRANSIENTWINDOW: u32 = 3;
+    const DWMWA_COLOR_NONE: u32 = 0xFFFFFFFE;
+    const DWMSBT_NONE: i32 = 1;
+    const DWMSBT_TRANSIENTWINDOW: i32 = 3;
+
+    #[repr(C)]
+    struct Margins {
+        cx_left_width: i32,
+        cx_right_width: i32,
+        cy_top_height: i32,
+        cy_bottom_height: i32,
+    }
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmExtendFrameIntoClientArea(hwnd: HWND, p_mar_inset: *const Margins) -> i32;
+    }
+
+    unsafe fn dwm_set_attr<T>(hwnd: HWND, attr: u32, val: &T) -> i32 {
+        DwmSetWindowAttribute(
+            hwnd,
+            attr,
+            (val as *const T).cast::<c_void>(),
+            std::mem::size_of::<T>() as u32,
+        )
+    }
 
     pub fn apply_win11_backdrop(window: &tauri::WebviewWindow, disable: bool) -> bool {
         let Ok(hwnd) = window.hwnd() else { return false };
-        let raw_hwnd = hwnd.0;
+        let dark_mode: i32 = 1;
         let corner: u32 = DWMWCP_ROUND;
-        let backdrop: u32 = if disable { DWMSBT_NONE } else { DWMSBT_TRANSIENTWINDOW };
+        let border_color: u32 = DWMWA_COLOR_NONE;
+        let backdrop: i32 = if disable { DWMSBT_NONE } else { DWMSBT_TRANSIENTWINDOW };
+        let margins = Margins { cx_left_width: -1, cx_right_width: -1, cy_top_height: -1, cy_bottom_height: -1 };
         unsafe {
-            let _ = DwmSetWindowAttribute(
-                raw_hwnd,
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                (&corner as *const u32).cast::<c_void>(),
-                std::mem::size_of::<u32>() as u32,
-            );
-            let hr = DwmSetWindowAttribute(
-                raw_hwnd,
-                DWMWA_SYSTEMBACKDROP_TYPE,
-                (&backdrop as *const u32).cast::<c_void>(),
-                std::mem::size_of::<u32>() as u32,
-            );
-            hr == 0 && !disable
+            let _ = DwmExtendFrameIntoClientArea(hwnd.0, &margins);
+            let _ = dwm_set_attr(hwnd.0, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode);
+            let _ = dwm_set_attr(hwnd.0, DWMWA_WINDOW_CORNER_PREFERENCE, &corner);
+            let _ = dwm_set_attr(hwnd.0, DWMWA_BORDER_COLOR, &border_color);
+            let hr = dwm_set_attr(hwnd.0, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop);
+            !disable && hr == 0
         }
     }
 }

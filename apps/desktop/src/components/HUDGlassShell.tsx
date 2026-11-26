@@ -72,6 +72,7 @@ export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, childre
     <div
       className="hud-shell"
       data-platform={caps.platform}
+      data-vibrancy={caps.vibrancyActive && !caps.reduceTransparency ? 'true' : 'false'}
       data-reduced-transparency={caps.reduceTransparency ? 'true' : 'false'}
       onKeyDown={onKeyDown}
     >
