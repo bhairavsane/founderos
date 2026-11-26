@@ -155,7 +155,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         </div>
       </div>
 
-      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--color-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {compactDirectory(item.filePath)}
       </div>
 

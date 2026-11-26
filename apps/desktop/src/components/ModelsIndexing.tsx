@@ -134,11 +134,11 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
           category="Embedding engine"
           modelName={modelStatus?.embeddingModel || 'EmbeddingGemma 2'}
           status={projector.is_installed ? 'Ready' : (modelStatus?.ollamaConnected ? 'Ready' : 'Text search only')}
-          description="Generates private vectors for semantic document search."
+          description="Generates private vectors for semantic document, image, audio, and video search."
           action={
             !projector.is_installed ? (
               <Button variant="primary" size="sm" onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}>
-                Add image and audio search (529 MB)
+                Add image, audio & video search (529 MB)
               </Button>
             ) : undefined
           }

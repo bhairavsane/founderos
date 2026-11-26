@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { IndexingStatusPill } from './components/IndexingStatusPill';
 import { Home } from './components/Home';
@@ -156,7 +155,6 @@ export const App: React.FC = () => {
     const galleryTab = queryParams.get('fixtures') === 'true' ? 'fixtures' : 'primitives';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--color-canvas)' }}>
-        <TitleBar />
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <React.Suspense fallback={null}>
             <DevGallery
@@ -171,8 +169,7 @@ export const App: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--color-canvas)' }}>
-      <TitleBar />
-      <div style={{ display: 'flex', flex: 1, height: 'calc(100vh - 36px)', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flex: 1, height: '100vh', minHeight: 0, overflow: 'hidden' }}>
         <Sidebar
           currentTab={currentTab}
           onSelectTab={setCurrentTab}

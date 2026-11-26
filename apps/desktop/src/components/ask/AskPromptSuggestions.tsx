@@ -26,7 +26,7 @@ const STARTER_PROMPTS = [
 export const AskPromptSuggestions: React.FC<AskPromptSuggestionsProps> = ({ onSelectPrompt }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-muted)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8' }}>
         <Sparkles size={16} />
         <span
           style={{

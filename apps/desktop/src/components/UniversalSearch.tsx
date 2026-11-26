@@ -108,7 +108,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       <SearchModalityTabs activeModality={activeModality} onChange={setActiveModality} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '28px', marginBottom: '12px' }}>
-        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
+        <div style={{ fontSize: 'var(--text-xs)', color: '#94a3b8' }}>
           {query.trim() && isSemanticPending && <span>Refining semantic matches…</span>}
           {query.trim() && !isSemanticPending && semanticOffline && (
             <span style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '2px 8px' }}>

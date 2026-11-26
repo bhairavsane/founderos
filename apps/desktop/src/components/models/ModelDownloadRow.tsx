@@ -15,17 +15,18 @@ export interface ModelDownloadRowProps {
   onImport: (modelName: string) => void;
 }
 
-function getFriendlyModelName(name: string): string {
-  if (name.includes('embeddinggemma-2-740m') || name.includes('embeddinggemma-2-q8_0')) {
+export function getFriendlyModelName(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes('mmproj') || lower.includes('projector')) {
+    return 'EmbeddingGemma 2 (Images, Audio & Video)';
+  }
+  if (lower.includes('embeddinggemma-2-740m') || lower.includes('embeddinggemma-2-q8_0')) {
     return 'EmbeddingGemma 2 (Text)';
   }
-  if (name.includes('mmproj') || name.includes('projector')) {
-    return 'EmbeddingGemma 2 (Vision & Audio)';
-  }
-  if (name.includes('llama-3.2')) {
+  if (lower.includes('llama-3.2')) {
     return 'Llama 3.2 3B (Chat)';
   }
-  if (name.includes('smollm2')) {
+  if (lower.includes('smollm2')) {
     return 'SmolLM2 1.7B (Lite Chat)';
   }
   return name;
