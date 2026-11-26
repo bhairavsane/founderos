@@ -5,7 +5,7 @@ pub fn is_corrupt_or_binary_text(text: &str) -> bool {
     if text.is_empty() {
         return false;
     }
-    if text.contains('\u{FFFD}') || text.contains('\0') {
+    if text.contains('\u{FFFD}') || text.contains('\0') || crate::pdf_parser::is_raw_pdf_syntax(text) {
         return true;
     }
     let mut total = 0usize;

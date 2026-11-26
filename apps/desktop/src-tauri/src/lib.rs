@@ -64,6 +64,11 @@ fn spawn_background_init(
                     let _ = vector_repo.rebuild_from_storage(&storage);
                 }
             }
+            if let Ok(cleaned_pdf) = storage.clean_corrupt_pdf_chunks() {
+                if cleaned_pdf > 0 {
+                    app_logger::log_event("INFO", "cleanup", &format!("Cleaned {cleaned_pdf} corrupt raw PDF syntax chunks"));
+                }
+            }
             let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &storage);
             vector_repo.init_from_storage(&storage).unwrap_or(0)
         }).await.unwrap_or(0);
@@ -168,42 +173,17 @@ pub fn run() {
     builder
         .setup(setup_app)
         .invoke_handler(tauri::generate_handler![
-            search,
-            search_stream,
-            ask,
-            ask_stream,
-            cancel_ask,
-            toggle_hud,
-            hide_hud,
-            get_hud_platform_capabilities,
-            set_hud_reduce_transparency,
-            remove_watched_folder_scope,
-            get_hud_shortcut_config,
-            register_hud_shortcut,
-            get_resident_mode,
-            set_resident_mode,
-            check_spotlight_conflict,
-            open_keyboard_shortcuts_settings,
-            begin_cmd_space_verification,
-            confirm_cmd_space_trigger,
-            get_cmd_space_verification_state,
-            list_assets,
-            list_assets_page,
-            get_library_summary,
-            get_attention_assets,
-            clean_index_bloat,
-            get_cleanup_status,
-            get_startup_status,
-            get_indexing_progress,
-            log_frontend_event,
-            get_recent_logs,
-            open_logs_folder,
-            get_model_status,
-            set_preferred_chat_model,
-            list_installed_models,
-            download_model,
-            cancel_download,
-            import_model,
+            search, search_stream, ask, ask_stream, cancel_ask,
+            toggle_hud, hide_hud, get_hud_platform_capabilities, set_hud_reduce_transparency,
+            remove_watched_folder_scope, get_hud_shortcut_config, register_hud_shortcut,
+            get_resident_mode, set_resident_mode, check_spotlight_conflict,
+            open_keyboard_shortcuts_settings, begin_cmd_space_verification,
+            confirm_cmd_space_trigger, get_cmd_space_verification_state,
+            list_assets, list_assets_page, get_library_summary, get_attention_assets,
+            clean_index_bloat, get_cleanup_status, get_startup_status, get_indexing_progress,
+            log_frontend_event, get_recent_logs, open_logs_folder,
+            get_model_status, set_preferred_chat_model, list_installed_models,
+            download_model, cancel_download, import_model,
             open_source_file, reveal_in_folder, read_bounded_preview, read_binary_preview_file, authorize_preview_asset,
             get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
             list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,

@@ -115,6 +115,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   const isPdf = isPdfHit(item) || Boolean(loadedPreview?.isPdf);
   const pageNum = loadedPreview?.page ?? effectivePage;
   const totalPages = loadedPreview?.totalPages ?? null;
+  const duplicateCount = item.duplicateCount ?? 1;
   const embedReady = isHeavyEmbedSettled(activeKey, settledKey);
   const openTarget = (page?: number) => {
     if (onOpenAtPage) onOpenAtPage(item.filePath, page);
@@ -122,7 +123,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   };
 
   return (
-    <div style={{ flex: 1, minHeight: 0, borderLeft: '1px solid rgba(255, 255, 255, 0.09)', background: 'rgba(6, 8, 13, 0.42)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
+    <div style={{ flex: 1, minHeight: 0, borderLeft: '1px solid rgba(255, 255, 255, 0.1)', background: 'rgba(0, 0, 0, 0.18)', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={18} />
@@ -135,9 +136,16 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
             </div>
           </div>
         </div>
-        <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 7px', borderRadius: '5px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#cbd5e1', flexShrink: 0 }}>
-          {descriptor.label}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {duplicateCount > 1 && (
+            <span style={{ fontSize: '10px', fontWeight: 500, padding: '2px 6px', borderRadius: '5px', background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.08)', color: '#94a3b8' }}>
+              +{duplicateCount - 1} {duplicateCount === 2 ? 'copy' : 'copies'}
+            </span>
+          )}
+          <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 7px', borderRadius: '5px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#cbd5e1' }}>
+            {descriptor.label}
+          </span>
+        </div>
       </div>
 
       {loadedPreview && !loadedPreview.exists && (

@@ -10,6 +10,7 @@ pub mod sqlite_batch;
 pub mod sqlite_cleanup;
 pub mod sqlite_folders;
 pub mod sqlite_library;
+pub mod sqlite_pdf_cleanup;
 pub mod sqlite_pending;
 pub mod sqlite_vectors;
 pub mod storage_budget;

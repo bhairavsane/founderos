@@ -81,6 +81,15 @@ describe('HUDPreviewPane rendering and stale async cancellation', () => {
     assert.match(html, />Prev</);
     assert.match(html, />Next</);
     assert.match(html, /cohort retention was 96%/);
+
+    const corruptPdfHtml = renderToStaticMarkup(
+      <HUDPreviewPane
+        item={{ ...PDF_HIT, duplicateCount: 2 }}
+        previewOverride={{ ...preview, excerptText: 'endobj 11 0 obj << /Filter /FlateDecode >>' }}
+      />
+    );
+    assert.ok(!corruptPdfHtml.includes('endobj'));
+    assert.match(corruptPdfHtml, /\+1 copy/);
   });
 
   test('renders missing-file and binary fallbacks cleanly without leaking raw bytes', () => {

@@ -121,10 +121,13 @@ pub async fn read_bounded_preview(
                 .as_deref()
                 .filter(|id| !id.trim().is_empty())
                 .and_then(|id| storage.get_asset_page_preview(id, target_page).ok().flatten());
+            let clean_snip = snippet.as_deref().and_then(founderos_pipeline::sanitize_pdf_excerpt);
             let (excerpt_text, mut total_pages) = match page_data {
-                Some((text, max_p)) if !text.trim().is_empty() => (Some(text), Some(max_p)),
-                Some((_, max_p)) => (snippet.clone(), Some(max_p)),
-                None => (snippet.clone(), None),
+                Some((text, max_p)) => (
+                    founderos_pipeline::sanitize_pdf_excerpt(&text).or(clean_snip),
+                    Some(max_p),
+                ),
+                None => (clean_snip, None),
             };
             if let Some(real_max) = disk_pages {
                 total_pages = Some(real_max);

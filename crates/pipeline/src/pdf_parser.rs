@@ -108,6 +108,38 @@ fn find_count_token(window: &[u8]) -> Option<u32> {
     None
 }
 
+pub fn is_raw_pdf_syntax(text: &str) -> bool {
+    let low = text.to_ascii_lowercase();
+    if low.contains("endobj")
+        || low.contains("endstream")
+        || low.contains("/flatedecode")
+        || low.contains("/objstm")
+        || low.contains("startxref")
+    {
+        return true;
+    }
+    has_numbered_pdf_obj_marker(&low)
+}
+
+fn has_numbered_pdf_obj_marker(low: &str) -> bool {
+    let tokens: Vec<&str> = low.split_whitespace().collect();
+    tokens.windows(3).any(|w| {
+        !w[0].is_empty()
+            && !w[1].is_empty()
+            && w[0].bytes().all(|b| b.is_ascii_digit())
+            && w[1].bytes().all(|b| b.is_ascii_digit())
+            && w[2].starts_with("obj")
+    })
+}
+
+pub fn sanitize_pdf_excerpt(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || is_raw_pdf_syntax(trimmed) {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
 pub(crate) fn extract_pdf_stream_text(stream: &str) -> String {
     let mut extracted = Vec::new();
     let mut inside_paren = false;
@@ -118,23 +150,14 @@ pub(crate) fn extract_pdf_stream_text(stream: &str) -> String {
             current.clear();
         } else if ch == ')' && inside_paren {
             inside_paren = false;
-            if current.len() > 1 && is_clean_pdf_text(&current) {
+            if current.len() > 1 && is_clean_pdf_text(&current) && !is_raw_pdf_syntax(&current) {
                 extracted.push(current.clone());
             }
         } else if inside_paren && current.len() < 4096 {
             current.push(ch);
         }
     }
-    if extracted.is_empty() {
-        stream
-            .lines()
-            .filter(|l| !l.starts_with('/') && !l.starts_with('%') && l.len() > 3 && is_clean_pdf_text(l))
-            .take(20)
-            .collect::<Vec<&str>>()
-            .join(" ")
-    } else {
-        extracted.join(" ")
-    }
+    extracted.join(" ")
 }
 
 fn is_clean_pdf_text(s: &str) -> bool {
@@ -155,5 +178,15 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].page_number, Some(1));
         assert!(parsed[0].text.contains("Resume Page One"));
+    }
+
+    #[test]
+    fn rejects_raw_pdf_syntax_and_flate_stream_fallback() {
+        let flate_pdf = b"%PDF-1.4\n11 0 obj\n<< /Length 20 /Filter /FlateDecode >>\nstream\nrawbytes\nendstream\nendobj\n";
+        let parsed = parse_pdf_bytes(flate_pdf).unwrap();
+        assert!(parsed[0].text.is_empty());
+        assert!(is_raw_pdf_syntax("endobj 11 0 obj << /Filter /FlateDecode >>"));
+        assert!(sanitize_pdf_excerpt("endobj 11 0 obj").is_none());
+        assert_eq!(sanitize_pdf_excerpt("Cloud DevOps Engineer").as_deref(), Some("Cloud DevOps Engineer"));
     }
 }

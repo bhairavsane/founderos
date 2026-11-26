@@ -133,6 +133,9 @@ pub fn extract_bounded_file_preview(path: &Path, query: Option<&str>, snippet: O
     if !path.exists() {
         return make_error_preview(false, is_pdf, false, Some("File not found on disk".to_string()));
     }
+    if is_pdf {
+        return make_error_preview(true, true, true, None);
+    }
     match read_text_lines_bounded(path) {
         Err(code) if code == "BINARY" => make_error_preview(true, is_pdf, true, None),
         Err(err) => make_error_preview(true, is_pdf, false, Some(err)),
