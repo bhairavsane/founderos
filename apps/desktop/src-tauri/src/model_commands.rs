@@ -1,31 +1,51 @@
 use crate::dto::*;
 use crate::paths::*;
 use std::path::Path;
+use std::sync::{OnceLock, RwLock};
+use std::time::{Duration, Instant};
+
+const DISK_USAGE_CACHE_TTL: Duration = Duration::from_secs(30);
+static ROOT_BYTES_CACHE: OnceLock<RwLock<Option<(Instant, u64)>>> = OnceLock::new();
+
+fn bytes_cache() -> &'static RwLock<Option<(Instant, u64)>> {
+    ROOT_BYTES_CACHE.get_or_init(|| RwLock::new(None))
+}
+
+async fn get_cached_root_bytes() -> u64 {
+    if let Ok(g) = bytes_cache().read() {
+        if let Some((ts, cached)) = *g {
+            if ts.elapsed() < DISK_USAGE_CACHE_TTL {
+                return cached;
+            }
+        }
+    }
+    let root = get_founderos_root();
+    let bytes = tokio::task::spawn_blocking(move || get_directory_size(&root))
+        .await
+        .unwrap_or(0);
+    if let Ok(mut g) = bytes_cache().write() {
+        *g = Some((Instant::now(), bytes));
+    }
+    bytes
+}
+
+fn invalidate_root_bytes_cache() {
+    if let Ok(mut g) = bytes_cache().write() {
+        *g = None;
+    }
+}
 
 #[tauri::command]
 pub async fn get_model_status(
     selected: tauri::State<'_, SelectedChatModel>,
 ) -> Result<ModelStatusPayload, String> {
-    let root = get_founderos_root();
-    let bytes = get_directory_size(&root);
+    let (bytes, is_ollama) = tokio::join!(get_cached_root_bytes(), check_ollama_online());
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
-    let is_ollama = check_ollama_online().await;
 
     let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
     let manifest = downloader.manifest();
-    let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
-        format!("{} (installed)", manifest.embedding_text.name)
-    } else if is_ollama {
-        let adapter = founderos_runtime::OllamaEmbeddingAdapter::new(
-            crate::OLLAMA_BASE_URL.to_string(),
-            "founderos-embed".to_string(),
-        );
-        let active = adapter.select_best_embed_model().await;
-        format!("{active} (Ollama)")
-    } else {
-        format!("{} (not installed)", manifest.embedding_text.name)
-    };
 
+    // Prime /api/tags cache once and share across embed + chat selectors.
     let available_chat_models = if is_ollama {
         founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
             .list_chat_models()
@@ -34,12 +54,25 @@ pub async fn get_model_status(
         Vec::new()
     };
 
+    let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
+        format!("{} (installed)", manifest.embedding_text.name)
+    } else if is_ollama {
+        let adapter = founderos_runtime::OllamaEmbeddingAdapter::new(
+            crate::OLLAMA_BASE_URL.to_string(),
+            "founderos-embed".to_string(),
+        );
+        format!("{} (Ollama)", adapter.select_best_embed_model().await)
+    } else {
+        format!("{} (not installed)", manifest.embedding_text.name)
+    };
+
     let preferred = selected.0.read().ok().and_then(|g| g.clone());
     let chat_name = if let Some(pref) = preferred.filter(|p| available_chat_models.iter().any(|m| m == p)) {
         pref
+    } else if let Some(best) = available_chat_models.first() {
+        best.clone()
     } else if is_ollama {
-        let adapter = founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string());
-        adapter.select_best_chat_model().await
+        "qwen2.5-coder:3b".to_string()
     } else if downloader.is_model_installed(&manifest.chat_standard.filename) {
         manifest.chat_standard.name.clone()
     } else if downloader.is_model_installed(&manifest.chat_lite.filename) {
@@ -131,6 +164,8 @@ pub async fn download_model(
     }
 
     let path = res.map_err(|e| e.to_string())?;
+    invalidate_root_bytes_cache();
+    founderos_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -156,5 +191,7 @@ pub async fn import_model(source_path: String, model_name: String) -> Result<Str
     let path = downloader
         .import_offline_model(Path::new(&source_path), artifact)
         .map_err(|e| e.to_string())?;
+    invalidate_root_bytes_cache();
+    founderos_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
     Ok(path.to_string_lossy().to_string())
 }

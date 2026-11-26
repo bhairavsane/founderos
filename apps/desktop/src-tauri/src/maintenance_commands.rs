@@ -7,8 +7,7 @@ use tauri::Emitter;
 pub async fn clean_index_bloat(
     window: tauri::Window,
     storage: tauri::State<'_, founderos_storage::SqliteStorage>,
-    vector_repo: tauri::State<'_, Arc<founderos_storage::InMemoryVectorStore>>,
-    sig: tauri::State<'_, founderos_domain::VectorSignature>,
+    vector_repo: tauri::State<'_, Arc<founderos_storage::MmapVectorStore>>,
     startup_status: tauri::State<'_, SharedStartupStatus>,
     cleanup_status: tauri::State<'_, SharedCleanupStatus>,
 ) -> Result<founderos_storage::CleanupReport, String> {
@@ -28,7 +27,6 @@ pub async fn clean_index_bloat(
 
     let s = storage.inner().clone();
     let vr = vector_repo.inner().clone();
-    let target_sig = sig.inner().clone();
     let ss = startup_status.inner().clone();
     let cs = cleanup_status.inner().clone();
     let win = window;
@@ -37,12 +35,10 @@ pub async fn clean_index_bloat(
 
     let res = tokio::task::spawn_blocking(move || {
         let report = s.clean_index_bloat().map_err(|e| e.to_string())?;
-        if let Ok(vecs) = s.load_vectors_by_signature(&target_sig) {
-            if let Ok(count) = vr.replace_records(vecs) {
-                if let Ok(mut guard) = ss.0.write() {
-                    guard.vector_count = count;
-                    guard.vectors_loaded = true;
-                }
+        if let Ok(count) = vr.rebuild_from_storage(&s) {
+            if let Ok(mut guard) = ss.0.write() {
+                guard.vector_count = count;
+                guard.vectors_loaded = true;
             }
         }
         Ok(report)

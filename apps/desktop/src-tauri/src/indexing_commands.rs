@@ -144,31 +144,35 @@ pub async fn cancel_indexing(
     Ok(())
 }
 
-fn extract_hwnd(_window: &tauri::Window) -> Option<isize> {
-    #[cfg(target_os = "windows")]
-    {
-        _window.hwnd().ok().map(|h| h.0 as isize)
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        None
-    }
-}
-
 #[tauri::command]
 pub async fn pick_folder(window: tauri::Window) -> Result<Option<String>, String> {
-    let hwnd = extract_hwnd(&window);
-    tokio::task::spawn_blocking(move || crate::win_dialog::pick_folder_blocking(hwnd))
-        .await
-        .map_err(|e| e.to_string())?
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_title("Select Folder to Index")
+        .set_parent(&window)
+        .pick_folder(move |path| {
+            let _ = tx.send(path.and_then(|p| p.into_path().ok()));
+        });
+    Ok(rx.await.ok().flatten().map(|p| p.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
 pub async fn pick_model_file(window: tauri::Window) -> Result<Option<String>, String> {
-    let hwnd = extract_hwnd(&window);
-    tokio::task::spawn_blocking(move || crate::win_dialog::pick_model_file_blocking(hwnd))
-        .await
-        .map_err(|e| e.to_string())?
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_title("Select Offline GGUF Model File")
+        .add_filter("GGUF Models", &["gguf", "bin"])
+        .set_parent(&window)
+        .pick_file(move |path| {
+            let _ = tx.send(path.and_then(|p| p.into_path().ok()));
+        });
+    Ok(rx.await.ok().flatten().map(|p| p.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
