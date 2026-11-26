@@ -62,18 +62,18 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         <button
           type="button"
           onClick={onOpenExternal}
-          style={{ alignSelf: 'flex-start', padding: '4px 10px', borderRadius: '6px', background: '#1e40af', color: '#fff', border: 'none', fontSize: '11px', cursor: 'pointer' }}
+          style={{ alignSelf: 'flex-start', height: '28px', padding: '0 12px', borderRadius: '7px', background: '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
         >
-          Open in default app
+          Open
         </button>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
       {authorized && embedReady && mediaActive && modality === 'video' && (
-        <div className="hud-glass-card" style={{ overflow: 'hidden', background: '#030712' }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <video
             key={srcUrl}
             ref={(el) => { mediaRef.current = el; }}
@@ -81,15 +81,15 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
             preload="metadata"
             src={srcUrl}
             onError={() => setCodecError(true)}
-            style={{ width: '100%', maxHeight: '260px', display: 'block' }}
+            style={{ width: '100%', maxHeight: '100%', display: 'block' }}
           />
         </div>
       )}
 
       {authorized && embedReady && mediaActive && modality === 'audio' && (
-        <div className="hud-glass-card" style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 500 }}>
-            Audio player {timestampOrPage ? `· Match at ${timestampOrPage}` : ''}
+            Audio player {timestampOrPage ? `· ${timestampOrPage}` : ''}
           </div>
           <audio
             key={srcUrl}
@@ -100,12 +100,6 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
             onError={() => setCodecError(true)}
             style={{ width: '100%' }}
           />
-        </div>
-      )}
-
-      {snippet && (
-        <div className="hud-glass-card" style={{ padding: '12px', fontSize: '12px', lineHeight: 1.55, color: '#cbd5e1', whiteSpace: 'pre-wrap' }}>
-          {snippet}
         </div>
       )}
     </div>

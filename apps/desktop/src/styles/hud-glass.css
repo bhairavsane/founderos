@@ -14,10 +14,12 @@ html.hud-root #root {
   position: relative;
   width: 100vw;
   height: 100vh;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  border-radius: 20px;
+  border-radius: 8px;
   overflow: hidden;
   background-color: rgba(11, 13, 20, 0.72);
   background-image: linear-gradient(
@@ -32,13 +34,27 @@ html.hud-root #root {
     inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
-.hud-shell[data-vibrancy='true'] {
-  background-color: rgba(11, 13, 20, 0.44);
-  backdrop-filter: blur(28px) saturate(160%);
+.hud-shell[data-platform='win11'],
+.hud-shell[data-platform='windows'] {
+  border-radius: 8px;
+}
+
+.hud-shell[data-platform='win10'] {
+  border-radius: 0;
+}
+
+.hud-shell[data-platform='macos'] {
+  border-radius: 20px;
 }
 
 .hud-shell[data-platform='linux'] {
+  border-radius: 14px;
   background-color: rgba(14, 16, 24, 0.9);
+}
+
+.hud-shell[data-vibrancy='true'] {
+  background-color: rgba(11, 13, 20, 0.44);
+  backdrop-filter: blur(28px) saturate(160%);
 }
 
 .hud-results-list {
@@ -74,6 +90,29 @@ html.hud-root #root {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hud-icon-tile:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  transform: scale(1.03);
+}
+
+.hud-preview-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.hud-preview-icon-btn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.12);
 }
 
 .hud-kbd {

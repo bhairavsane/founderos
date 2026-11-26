@@ -25,6 +25,11 @@ export function cleanRowSnippet(raw: string): string {
     .replace(/(\*\*|__|~~|`)/g, '')
     .replace(/(^|\s)#{1,6}\s+/g, '$1')
     .replace(/^\s*>\s*/gm, '')
+    .replace(/D:\d{8,}[+\-\dZ']*/g, ' ')
+    .replace(/\\?\((?:unspecified|opensource)\\?\)?/gi, ' ')
+    .replace(/ReportLab PDF Library(?:\s*-\s*)?/gi, ' ')
+    .replace(/\\[()]/g, ' ')
+    .replace(/\s+-\s+(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

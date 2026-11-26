@@ -27,11 +27,15 @@ describe('SummonHUD copy, glass shell, and ARIA combobox', () => {
     assert.ok(!html.includes('--color-muted'));
   });
 
-  test('renders clean 2-line row, strips UUIDs, dedupes repeated segments, strips markdown & raw PDF syntax, and removes badge spam', () => {
+  test('renders clean 2-line row, strips UUIDs, dedupes repeated segments, strips markdown, PDF metadata, & raw syntax', () => {
     const uuidPath = 'D:\\Devs\\kautilai-platform\\backups\\resumes\\resumes\\2840a395-d274-4bdd-9186-f3041871aed8_temp\\t2qrhsvlvhj_1792753972586.pdf';
     assert.equal(formatShortParent(uuidPath), 'backups/resumes');
     assert.equal(cleanRowSnippet('## **Unity**: deployed [k8s](https://x) `pod`'), 'Unity: deployed k8s pod');
     assert.equal(cleanRowSnippet('endobj 11 0 obj << /Filter /FlateDecode >>'), '');
+    assert.equal(
+      cleanRowSnippet("PALAKURU AKHILESH D:20261023163456+00'00' \\(unspecified\\ D:20261023163456+00'00' ReportLab PDF Library - \\(opensource\\ \\(unspecified\\ Kautilai DevOps Engineer Resume"),
+      'PALAKURU AKHILESH Kautilai DevOps Engineer Resume'
+    );
 
     const hit: SearchResultItem = {
       id: 'h-1',

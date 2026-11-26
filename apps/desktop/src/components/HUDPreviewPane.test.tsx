@@ -5,8 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   HUDPreviewPane,
   isHeavyEmbedSettled,
+  isPdfHit,
   parsePageBadge,
   PREVIEW_SETTLE_DEBOUNCE_MS,
+  resolvePreviewKind,
   shouldCommitPreviewLoad,
 } from './HUDPreviewPane.tsx';
 import { MediaPreview } from './preview/MediaPreview.tsx';
@@ -15,10 +17,11 @@ import type { BoundedPreviewResult, SearchResultItem } from '../types.ts';
 const CODE_HIT: SearchResultItem = {
   id: 'code-1',
   assetId: 'asset-code',
-  fileName: 'retriever.rs',
-  filePath: '/crates/pipeline/src/retriever.rs',
+  fileName: 'jobs.ts',
+  filePath: '/src/constants/jobs.ts',
   modality: 'text',
-  snippet: 'pub async fn search_lexical_fast() {}',
+  snippet: 'export const COMMON_JOB_ROLES = [];',
+  timestampOrPage: 'Page 1',
   score: 0.95,
   matchType: 'lexical_fts',
 };
@@ -35,34 +38,32 @@ const PDF_HIT: SearchResultItem = {
   matchType: 'hybrid_fused',
 };
 
-describe('HUDPreviewPane rendering and stale async cancellation', () => {
-  test('renders code snippet lines with match highlight and bounded window badge', () => {
-    const preview: BoundedPreviewResult = {
-      exists: true,
-      isBinary: false,
-      isPdf: false,
-      totalLines: 120,
-      startLine: 19,
-      matchLine: 20,
-      truncated: true,
-      lines: [
-        { lineNumber: 19, text: '// retrieval step', isMatch: false },
-        { lineNumber: 20, text: 'pub async fn search_lexical_fast() {}', isMatch: true },
-      ],
-    };
+describe('HUDPreviewPane strict routing, minimal icon stage, and stale cancellation', () => {
+  test('strictly routes only PDF and media extensions; code/markdown stay icon-only even with stale Page badge', () => {
+    assert.equal(resolvePreviewKind('jobs.ts'), 'icon');
+    assert.equal(resolvePreviewKind('README.md'), 'icon');
+    assert.equal(resolvePreviewKind('app.py'), 'icon');
+    assert.equal(resolvePreviewKind('cfg.json'), 'icon');
+    assert.equal(resolvePreviewKind('board_deck.pdf'), 'pdf');
+    assert.equal(resolvePreviewKind('chart.webp'), 'image');
+    assert.equal(resolvePreviewKind('demo.mkv'), 'video');
+    assert.equal(resolvePreviewKind('sync.flac'), 'audio');
+    assert.equal(isPdfHit(CODE_HIT), false);
 
-    const html = renderToStaticMarkup(
-      <HUDPreviewPane item={CODE_HIT} query="lexical" previewOverride={preview} />
-    );
-    assert.match(html, /data-match="true"/);
-    assert.match(html, /<mark[^>]*>lexical<\/mark>/);
-    assert.match(html, /Lines 19–20 of 120/);
-    assert.match(html, /Bounded ≤32 KB window/);
+    const html = renderToStaticMarkup(<HUDPreviewPane item={CODE_HIT} query="jobs" />);
+    assert.match(html, /aria-label="Open jobs\.ts"/);
+    assert.match(html, /title="Open jobs\.ts"/);
+    assert.ok(!html.includes('<iframe'));
+    assert.ok(!html.includes('<button'));
+    assert.ok(!html.includes('Prev'));
+    assert.ok(!html.includes('Next'));
+    assert.ok(!html.includes('Open at Page'));
+    assert.ok(!html.includes('COMMON_JOB_ROLES'));
   });
 
-  test('renders PDF page badge, Prev/Next navigation, and Open at Page trigger', () => {
+  test('renders unified low-profile PDF bar with stepper when totalPages > 1, Open CTA, and zero excerpt strips', () => {
     assert.equal(parsePageBadge('Page 4'), 4);
-    const preview: BoundedPreviewResult = {
+    const multiPage: BoundedPreviewResult = {
       exists: true,
       isBinary: false,
       isPdf: true,
@@ -74,57 +75,20 @@ describe('HUDPreviewPane rendering and stale async cancellation', () => {
       excerptText: 'Q4 enterprise cohort retention was 96%.',
       lines: [],
     };
-    const html = renderToStaticMarkup(<HUDPreviewPane item={PDF_HIT} previewOverride={preview} />);
-    assert.match(html, /Page 4 \/ 12/);
-    assert.match(html, /Matched Excerpt/);
-    assert.match(html, /Open at Page 4/);
-    assert.match(html, />Prev</);
-    assert.match(html, />Next</);
-    assert.match(html, /cohort retention was 96%/);
+    const html = renderToStaticMarkup(<HUDPreviewPane item={PDF_HIT} previewOverride={multiPage} />);
+    assert.match(html, /4 \/ 12/);
+    assert.match(html, />Open</);
+    assert.match(html, /title="Open file"/);
+    assert.ok(!html.includes('Open at Page'));
+    assert.ok(!html.includes('More'));
+    assert.ok(!html.includes('Collapse'));
+    assert.ok(!html.includes('/docs/board_deck.pdf'));
 
-    const corruptPdfHtml = renderToStaticMarkup(
-      <HUDPreviewPane
-        item={{ ...PDF_HIT, duplicateCount: 2 }}
-        previewOverride={{ ...preview, excerptText: 'endobj 11 0 obj << /Filter /FlateDecode >>' }}
-      />
+    const singlePage = renderToStaticMarkup(
+      <HUDPreviewPane item={{ ...PDF_HIT, timestampOrPage: 'Page 1' }} previewOverride={{ ...multiPage, page: 1, totalPages: 1 }} />
     );
-    assert.ok(!corruptPdfHtml.includes('endobj'));
-    assert.match(corruptPdfHtml, /\+1 copy/);
-  });
-
-  test('renders missing-file and binary fallbacks cleanly without leaking raw bytes', () => {
-    const missingHtml = renderToStaticMarkup(
-      <HUDPreviewPane
-        item={CODE_HIT}
-        previewOverride={{
-          exists: false,
-          isBinary: false,
-          isPdf: false,
-          totalLines: 0,
-          startLine: 1,
-          truncated: false,
-          lines: [],
-          error: 'File not found on disk',
-        }}
-      />
-    );
-    assert.match(missingHtml, /Missing file: no longer found on disk/);
-
-    const binaryHtml = renderToStaticMarkup(
-      <HUDPreviewPane
-        item={{ ...CODE_HIT, fileName: 'archive.bin', filePath: '/tmp/archive.bin', snippet: '' }}
-        previewOverride={{
-          exists: true,
-          isBinary: true,
-          isPdf: false,
-          totalLines: 0,
-          startLine: 1,
-          truncated: false,
-          lines: [],
-        }}
-      />
-    );
-    assert.match(binaryHtml, /Binary file detected/);
+    assert.ok(!singlePage.includes('Previous page'));
+    assert.ok(!singlePage.includes('Next page'));
   });
 
   test('ignores stale async preview responses when rapid selection changes occur', () => {

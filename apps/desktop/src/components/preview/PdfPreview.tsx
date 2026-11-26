@@ -1,29 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { isLiveTauriWebview } from '../../utils/assetUrl';
-
-const RAW_PDF_SYNTAX_RE = /(?:endobj|endstream|\/flatedecode|\/objstm|startxref|\b\d+\s+\d+\s+obj\b)/i;
+import { FileTypeBadge } from '../ui/FileTypeBadge';
 
 interface PdfPreviewProps {
   filePath: string;
   fileName: string;
   pageNum: number;
   totalPages: number | null;
-  excerptText?: string | null;
+  duplicateCount?: number;
   embedReady: boolean;
   onPrevPage: () => void;
   onNextPage: () => void;
-  onOpenAtPage: () => void;
+  onOpenExternal: () => void;
 }
 
-const navBtnStyle = (enabled: boolean): React.CSSProperties => ({
-  height: '28px',
-  padding: '0 9px',
-  borderRadius: '7px',
-  background: 'rgba(255, 255, 255, 0.06)',
-  border: '1px solid rgba(255, 255, 255, 0.12)',
-  color: enabled ? '#f8fafc' : '#94a3b8',
-  fontSize: '11.5px',
-  fontWeight: 500,
+const stepperBtnStyle = (enabled: boolean): React.CSSProperties => ({
+  width: '22px',
+  height: '22px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: '5px',
+  background: 'transparent',
+  border: 'none',
+  color: enabled ? '#f8fafc' : '#64748b',
+  fontSize: '14px',
+  lineHeight: 1,
   cursor: enabled ? 'pointer' : 'not-allowed',
   opacity: enabled ? 1 : 0.45,
 });
@@ -33,27 +35,19 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
   fileName,
   pageNum,
   totalPages,
-  excerptText,
+  duplicateCount = 1,
   embedReady,
   onPrevPage,
   onNextPage,
-  onOpenAtPage,
+  onOpenExternal,
 }) => {
   const bytesCacheRef = useRef<{ path: string; buf: ArrayBuffer } | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [embedFailed, setEmbedFailed] = useState(false);
-  const [excerptExpanded, setExcerptExpanded] = useState(false);
   const [ctaHover, setCtaHover] = useState(false);
 
   const safePage = totalPages ? Math.max(1, Math.min(pageNum, totalPages)) : Math.max(1, pageNum);
-  const cleanExcerpt =
-    excerptText && excerptText.trim() && !RAW_PDF_SYNTAX_RE.test(excerptText)
-      ? excerptText.trim()
-      : null;
-
-  useEffect(() => {
-    setExcerptExpanded(false);
-  }, [filePath, safePage]);
+  const showStepper = totalPages !== null && totalPages > 1;
 
   useEffect(() => {
     setBlobUrl(null);
@@ -89,42 +83,53 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
   }, [filePath, safePage, embedReady]);
 
   const canRenderIframe = Boolean(blobUrl) && embedReady && !embedFailed;
-  const canGoNext = totalPages === null || safePage < totalPages;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0 }}>
-      <div style={{ height: '36px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingBottom: '8px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <button type="button" disabled={safePage <= 1} onClick={onPrevPage} style={navBtnStyle(safePage > 1)}>Prev</button>
-          <span style={{ fontSize: '11.5px', color: '#cbd5e1', fontVariantNumeric: 'tabular-nums', padding: '0 4px' }}>
-            Page {safePage}{totalPages ? ` / ${totalPages}` : ''}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
+      <div style={{ height: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <button
+            type="button"
+            className="hud-preview-icon-btn"
+            onClick={onOpenExternal}
+            title="Open file"
+            aria-label={`Open ${fileName}`}
+          >
+            <FileTypeBadge fileName={fileName} showLabel={false} iconSize={16} />
+          </button>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {fileName}
           </span>
-          <button type="button" disabled={!canGoNext} onClick={onNextPage} style={navBtnStyle(canGoNext)}>Next</button>
+          {duplicateCount > 1 && (
+            <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0 }}>
+              +{duplicateCount - 1}
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={onOpenAtPage}
-          onMouseEnter={() => setCtaHover(true)}
-          onMouseLeave={() => setCtaHover(false)}
-          style={{ height: '28px', padding: '0 10px', borderRadius: '7px', background: ctaHover ? '#1d4ed8' : '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
-        >
-          Open at Page {safePage}
-        </button>
-      </div>
-
-      {canRenderIframe && cleanExcerpt && (
-        <div className="hud-glass-card" style={{ flexShrink: 0, padding: '7px 10px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-          <div style={{ flex: 1, minWidth: 0, fontSize: '11.5px', lineHeight: 1.45, color: '#cbd5e1', display: excerptExpanded ? 'block' : '-webkit-box', WebkitLineClamp: excerptExpanded ? undefined : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            {cleanExcerpt}
-          </div>
-          <button type="button" onClick={() => setExcerptExpanded((v) => !v)} style={{ background: 'transparent', border: 'none', color: '#93c5fd', fontSize: '11px', cursor: 'pointer', flexShrink: 0, padding: '1px 4px' }}>
-            {excerptExpanded ? 'Collapse' : 'More'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          {showStepper && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', height: '28px', padding: '0 4px', borderRadius: '7px', background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+              <button type="button" aria-label="Previous page" title="Previous page" disabled={safePage <= 1} onClick={onPrevPage} style={stepperBtnStyle(safePage > 1)}>‹</button>
+              <span style={{ fontSize: '11.5px', color: '#cbd5e1', fontVariantNumeric: 'tabular-nums', padding: '0 4px' }}>
+                {safePage} / {totalPages}
+              </span>
+              <button type="button" aria-label="Next page" title="Next page" disabled={safePage >= totalPages} onClick={onNextPage} style={stepperBtnStyle(safePage < totalPages)}>›</button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenExternal}
+            onMouseEnter={() => setCtaHover(true)}
+            onMouseLeave={() => setCtaHover(false)}
+            style={{ height: '28px', padding: '0 12px', borderRadius: '7px', background: ctaHover ? '#1d4ed8' : '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Open
           </button>
         </div>
-      )}
+      </div>
 
       {canRenderIframe ? (
-        <div style={{ flex: 1, minHeight: 0, height: '100%', overflow: 'hidden', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.1)', background: 'rgba(0, 0, 0, 0.18)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, minHeight: 0, height: '100%', overflow: 'hidden', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', flexDirection: 'column' }}>
           <iframe
             key={`${filePath}#${safePage}`}
             title={`PDF preview for ${fileName}`}
@@ -134,13 +139,8 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
           />
         </div>
       ) : (
-        <div className="hud-glass-card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto' }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.02em' }}>
-            Matched Excerpt · Page {safePage}{totalPages ? ` / ${totalPages}` : ''}
-          </div>
-          <div style={{ fontSize: '12.5px', lineHeight: 1.58, color: '#cbd5e1', whiteSpace: 'pre-wrap' }}>
-            {cleanExcerpt || 'No indexed excerpt for this page.'}
-          </div>
+        <div style={{ flex: 1, minHeight: 0, borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', color: '#94a3b8', fontSize: '12px', textAlign: 'center' }}>
+          {embedFailed ? 'PDF inline preview unavailable. Click Open to view.' : 'Loading PDF preview…'}
         </div>
       )}
     </div>

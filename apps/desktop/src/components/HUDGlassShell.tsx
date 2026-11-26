@@ -13,13 +13,21 @@ interface HUDGlassShellProps {
   children: React.ReactNode;
 }
 
+function detectInitialPlatform(): string {
+  if (typeof navigator === 'undefined') return 'win11';
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes('mac')) return 'macos';
+  if (ua.includes('linux')) return 'linux';
+  return 'win11';
+}
+
 export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, children }) => {
-  const [caps, setCaps] = useState<HudCapabilitiesState>({
-    platform: 'default',
+  const [caps, setCaps] = useState<HudCapabilitiesState>(() => ({
+    platform: detectInitialPlatform(),
     vibrancyActive: false,
     continuousCorners: false,
     reduceTransparency: false,
-  });
+  }));
 
   useEffect(() => {
     document.documentElement.classList.add('hud-root');

@@ -149,8 +149,10 @@ export const SummonHUD: React.FC = () => {
         <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
           <div id="hud-results-listbox" className="hud-results-list" role="listbox" aria-label="Search results">
             {results.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12px', padding: '48px 16px' }}>
-                {query.trim() ? `No matches for "${query}"` : 'Type to search files, slides, images, audio & clips'}
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+                <span style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12.5px', lineHeight: 1.5, maxWidth: '240px' }}>
+                  {query.trim() ? `No matches for "${query}"` : 'Type to search files, slides, images, audio & clips'}
+                </span>
               </div>
             ) : (
               <>
