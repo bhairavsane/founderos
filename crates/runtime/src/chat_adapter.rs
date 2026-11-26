@@ -183,6 +183,7 @@ impl OllamaChatAdapter {
             model: model.to_string(),
             messages: messages.to_vec(),
             stream: false,
+            keep_alive: Some("10m".to_string()),
             options: options.clone(),
         };
         let res = self.client.post(&url).json(&req).send().await
@@ -233,6 +234,7 @@ impl ChatAdapter for OllamaChatAdapter {
             model: chosen.clone(),
             messages,
             stream: true,
+            keep_alive: Some("10m".to_string()),
             options: Some(Self::default_options()),
         };
         stream_ollama_chat(&self.client, &url, &req, is_cancelled, on_token).await?;

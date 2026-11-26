@@ -85,7 +85,7 @@ export const NeedsAttentionSheet: React.FC<NeedsAttentionSheetProps> = ({
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => onShowInFolder ? onShowInFolder(issue.filePath) : alert(`Location: ${issue.filePath}`)}
+                  onClick={() => onShowInFolder?.(issue.filePath)}
                   leftIcon={<FolderOpen size={11} />}
                   style={{ height: '24px', fontSize: '11px', padding: '0 8px' }}
                 >

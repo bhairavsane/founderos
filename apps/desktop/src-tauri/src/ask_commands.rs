@@ -35,6 +35,8 @@ pub async fn ask_stream(
     let streams = active_streams.inner().clone();
 
     tokio::spawn(async move {
+        let started = std::time::Instant::now();
+        crate::app_logger::log_event("INFO", "ask", &format!("Ask stream started (model={chosen_model})"));
         let res = rag
             .ask_stream_with_model(&question, &chosen_model, cancel_flag, |event| {
                 on_event
@@ -43,11 +45,15 @@ pub async fn ask_stream(
             })
             .await;
 
-        if let Err(e) = res {
-            let _ = on_event.send(AskStreamEvent::Error {
-                code: "INTERNAL_ERROR".to_string(),
-                message: e.to_string(),
-            });
+        match res {
+            Ok(()) => crate::app_logger::log_event("INFO", "ask", &format!("Ask stream finished in {:.2}s", started.elapsed().as_secs_f32())),
+            Err(e) => {
+                crate::app_logger::log_event("ERROR", "ask", &format!("Ask stream failed: {e}"));
+                let _ = on_event.send(AskStreamEvent::Error {
+                    code: "INTERNAL_ERROR".to_string(),
+                    message: e.to_string(),
+                });
+            }
         }
 
         if let Ok(mut map) = streams.0.lock() {

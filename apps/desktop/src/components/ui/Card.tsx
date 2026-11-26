@@ -37,12 +37,6 @@ export const Card: React.FC<CardProps> = ({
         outline: 'none',
         ...style,
       }}
-      onFocus={(e) => {
-        if (interactive) e.currentTarget.style.boxShadow = 'var(--color-focus-ring)';
-      }}
-      onBlur={(e) => {
-        if (interactive) e.currentTarget.style.boxShadow = 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)';
-      }}
     >
       {children}
     </div>

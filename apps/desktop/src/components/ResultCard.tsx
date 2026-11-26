@@ -159,7 +159,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         {compactDirectory(item.filePath)}
       </div>
 
-      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-secondary)', lineHeight: 1.55, margin: 0, wordBreak: 'break-word' }}>
+      <p className="selectable-text" style={{ fontSize: 'var(--text-sm)', color: 'var(--color-secondary)', lineHeight: 1.55, margin: 0, wordBreak: 'break-word' }}>
         {renderHighlightedSnippet(item.snippet, highlightQuery)}
       </p>
 

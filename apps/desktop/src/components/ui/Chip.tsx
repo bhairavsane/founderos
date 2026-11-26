@@ -73,12 +73,6 @@ export const Chip: React.FC<ChipProps> = ({
       ...variantStyles[variant],
       ...style,
     }}
-    onFocus={(e) => {
-      if (interactive) e.currentTarget.style.boxShadow = 'var(--color-focus-ring)';
-    }}
-    onBlur={(e) => {
-      if (interactive) e.currentTarget.style.boxShadow = variant === 'selected' ? '0 1px 3px rgba(0, 0, 0, 0.25)' : 'none';
-    }}
   >
     {icon}
     {children}

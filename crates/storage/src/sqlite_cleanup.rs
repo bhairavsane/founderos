@@ -5,6 +5,7 @@ use crate::sqlite_library::CleanupReport;
 impl SqliteStorage {
     /// Purges duplicate asset paths, pre-filter venv/pyc/lockfile bloat, and corrupt binary chunks.
     pub fn clean_index_bloat(&self) -> Result<CleanupReport, StorageError> {
+        let _ = self.ensure_indexes();
         let mut conn = self
             .conn
             .lock()
@@ -54,14 +55,29 @@ impl SqliteStorage {
 
         tx.execute_batch(
             "DELETE FROM vectors WHERE asset_id IN (SELECT id FROM _dup_ids UNION SELECT id FROM _bloat_ids);
-             DELETE FROM chunks_fts WHERE asset_id IN (SELECT id FROM _dup_ids UNION SELECT id FROM _bloat_ids);
              DELETE FROM chunks WHERE asset_id IN (SELECT id FROM _dup_ids UNION SELECT id FROM _bloat_ids);
              DELETE FROM assets WHERE id IN (SELECT id FROM _dup_ids UNION SELECT id FROM _bloat_ids);",
         )
         .map_err(|e| StorageError::Database(e.to_string()))?;
 
         let removed_corrupt_chunks = remove_corrupt_chunks_tx(&tx)?;
+        let did_modify = removed_duplicates > 0 || removed_bloat > 0 || removed_corrupt_chunks > 0;
+
+        if did_modify {
+            // Rebuild FTS5 sequentially from surviving chunks instead of scanning 487k inverted-index rows per delete.
+            tx.execute_batch(
+                "DROP TABLE IF EXISTS chunks_fts;
+                 CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61');
+                 INSERT INTO chunks_fts(chunk_id, asset_id, content)
+                 SELECT id, asset_id, text_content FROM chunks WHERE text_content IS NOT NULL;",
+            )
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        }
+
         tx.commit().map_err(|e| StorageError::Database(e.to_string()))?;
+        if did_modify {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
 
         Ok(CleanupReport {
             removed_duplicates,
@@ -74,13 +90,14 @@ impl SqliteStorage {
 fn remove_corrupt_chunks_tx(tx: &rusqlite::Transaction<'_>) -> Result<usize, StorageError> {
     let corrupt_pattern = format!("%{}%", '\u{FFFD}');
     tx.execute_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS _corrupt_cids (id TEXT PRIMARY KEY);
+        "CREATE TEMP TABLE IF NOT EXISTS _corrupt_cids (id TEXT PRIMARY KEY, asset_id TEXT);
          DELETE FROM _corrupt_cids;",
     )
     .map_err(|e| StorageError::Database(e.to_string()))?;
 
     tx.execute(
-        "INSERT OR IGNORE INTO _corrupt_cids(id) SELECT id FROM chunks WHERE text_content LIKE ?1",
+        "INSERT OR IGNORE INTO _corrupt_cids(id, asset_id)
+         SELECT id, asset_id FROM chunks WHERE text_content LIKE ?1",
         rusqlite::params![corrupt_pattern],
     )
     .map_err(|e| StorageError::Database(e.to_string()))?;
@@ -92,8 +109,8 @@ fn remove_corrupt_chunks_tx(tx: &rusqlite::Transaction<'_>) -> Result<usize, Sto
 
     if count > 0 {
         tx.execute_batch(
-            "DELETE FROM vectors WHERE chunk_id IN (SELECT id FROM _corrupt_cids);
-             DELETE FROM chunks_fts WHERE chunk_id IN (SELECT id FROM _corrupt_cids);
+            "DELETE FROM vectors WHERE asset_id IN (SELECT DISTINCT asset_id FROM _corrupt_cids)
+               AND chunk_id IN (SELECT id FROM _corrupt_cids);
              DELETE FROM chunks WHERE id IN (SELECT id FROM _corrupt_cids);",
         )
         .map_err(|e| StorageError::Database(e.to_string()))?;

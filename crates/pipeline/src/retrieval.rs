@@ -41,8 +41,9 @@ impl HybridRetriever {
         let mut chunk_snippets: HashMap<Uuid, String> = HashMap::new();
         let mut chunk_types: HashMap<Uuid, MatchType> = HashMap::new();
 
-        // 1. Vector Search
-        let query_vec = if let Some(ref media) = query.media_bytes {
+        // 1. Run Embedding + FTS5 concurrently so Search never blocks serially on cold embed calls.
+        let mut fts_results = Vec::new();
+        let query_vec_opt = if let Some(ref media) = query.media_bytes {
             let mod_type = query
                 .target_modalities
                 .first()
@@ -51,39 +52,55 @@ impl HybridRetriever {
             self.provider
                 .embed_media(media, mod_type, TaskType::SearchQuery)
                 .await
-                .map_err(|e| PipelineError::Search(e.to_string()))?
+                .ok()
         } else {
-            self.provider
-                .embed_text(text_query, TaskType::SearchQuery)
-                .await
-                .map_err(|e| PipelineError::Search(e.to_string()))?
+            let st_clone = self.storage.clone();
+            let q_owned = text_query.to_string();
+            let fts_limit = query.limit;
+            let fts_fut = tokio::task::spawn_blocking(move || st_clone.search_fts(&q_owned, fts_limit));
+            let embed_fut = self.provider.embed_text(text_query, TaskType::SearchQuery);
+            let (emb_res, fts_join) = tokio::join!(embed_fut, fts_fut);
+            if let Ok(Ok(hits)) = fts_join {
+                fts_results = hits;
+            }
+            emb_res.ok()
         };
 
-        for modality in &query.target_modalities {
-            let vec_results = self
-                .vector_repo
-                .search_vectors(&query_vec, Some(*modality), query.limit)
-                .await
-                .map_err(|e| PipelineError::Search(e.to_string()))?;
-
-            for (rank, res) in vec_results.into_iter().enumerate() {
-                if res.score < 0.25 {
-                    continue;
+        // 2. Single-pass vector scan when all modalities are targeted (instead of 4x full scans).
+        if let Some(ref query_vec) = query_vec_opt {
+            let filters: Vec<Option<founderos_domain::Modality>> =
+                if query.target_modalities.len() >= 4 {
+                    vec![None]
+                } else {
+                    query.target_modalities.iter().copied().map(Some).collect()
+                };
+            for mod_filter in filters {
+                if let Ok(vec_results) = self
+                    .vector_repo
+                    .search_vectors(query_vec, mod_filter, query.limit)
+                    .await
+                {
+                    for (rank, res) in vec_results.into_iter().enumerate() {
+                        if res.score < 0.25 {
+                            continue;
+                        }
+                        rrf_ranks
+                            .entry(res.chunk_id)
+                            .or_default()
+                            .push((1.0, rank + 1));
+                        chunk_assets.insert(res.chunk_id, res.asset_id);
+                        chunk_types.insert(res.chunk_id, MatchType::VectorSemantic);
+                    }
                 }
-                rrf_ranks
-                    .entry(res.chunk_id)
-                    .or_default()
-                    .push((1.0, rank + 1));
-                chunk_assets.insert(res.chunk_id, res.asset_id);
-                chunk_types.insert(res.chunk_id, MatchType::VectorSemantic);
             }
         }
 
-        // 2. Lexical FTS5 Search
-        let fts_results = self
-            .storage
-            .search_fts(text_query, query.limit)
-            .map_err(|e| PipelineError::Search(e.to_string()))?;
+        if query.media_bytes.is_some() {
+            fts_results = self
+                .storage
+                .search_fts(text_query, query.limit)
+                .unwrap_or_default();
+        }
 
         for (rank, (chunk_id, asset_id, _score, snippet)) in fts_results.into_iter().enumerate() {
             rrf_ranks.entry(chunk_id).or_default().push((3.0, rank + 1));

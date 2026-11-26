@@ -42,6 +42,8 @@ pub struct OllamaChatRequest {
     pub messages: Vec<OllamaChatMessage>,
     pub stream: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep_alive: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub options: Option<serde_json::Value>,
 }
 

@@ -1,6 +1,14 @@
 import React from 'react';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { SearchResultItem } from '../types.ts';
 import { FileTypeBadge } from './ui/FileTypeBadge';
+
+function resolveImageSrc(filePath: string): string {
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    return convertFileSrc(filePath);
+  }
+  return `file://${filePath.replace(/\\/g, '/')}`;
+}
 
 interface HUDPreviewPaneProps {
   item: SearchResultItem | null;
@@ -63,7 +71,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({ item }) => {
       {item.modality === 'image' && (
         <div style={{ maxHeight: '160px', overflow: 'hidden', background: '#111827', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)', padding: '8px' }}>
           <img
-            src={`file://${item.filePath.replace(/\\/g, '/')}`}
+            src={resolveImageSrc(item.filePath)}
             alt={item.fileName}
             onError={(e) => {
               (e.target as HTMLElement).style.display = 'none';
@@ -77,7 +85,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({ item }) => {
         <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
           Excerpt:
         </div>
-        <div style={{ fontSize: '12px', color: '#e2e8f0', lineHeight: 1.5, background: 'rgba(255,255,255,0.02)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="selectable-text" style={{ fontSize: '12px', color: '#e2e8f0', lineHeight: 1.5, background: 'rgba(255,255,255,0.02)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
           "{item.snippet}"
         </div>
       </div>

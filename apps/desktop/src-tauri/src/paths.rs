@@ -17,6 +17,12 @@ pub fn get_data_dir() -> PathBuf {
     dir
 }
 
+pub fn get_logs_dir() -> PathBuf {
+    let dir = get_founderos_root().join("logs");
+    std::fs::create_dir_all(&dir).unwrap_or_default();
+    dir
+}
+
 pub fn get_directory_size(path: &Path) -> u64 {
     let mut total = 0;
     if let Ok(entries) = std::fs::read_dir(path) {

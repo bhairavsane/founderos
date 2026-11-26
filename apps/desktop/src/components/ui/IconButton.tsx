@@ -73,8 +73,6 @@ export const IconButton: React.FC<IconButtonProps> = ({
       onMouseLeave={() => { setIsHovered(false); setIsPressed(false); }}
       onMouseDown={() => setIsPressed(true)}
       onMouseUp={() => setIsPressed(false)}
-      onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-      onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
     >
       {icon}
     </button>

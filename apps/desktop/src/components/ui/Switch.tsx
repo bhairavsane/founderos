@@ -33,8 +33,6 @@ export const Switch: React.FC<SwitchProps> = ({
       opacity: disabled ? 0.4 : 1,
       transition: 'background var(--duration-ui) var(--ease-out)',
     }}
-    onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-    onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
   >
     <div
       style={{

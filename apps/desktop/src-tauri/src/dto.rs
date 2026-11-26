@@ -120,3 +120,15 @@ pub struct AssetPageDto {
 
 #[derive(Debug, Clone, Default)]
 pub struct SelectedChatModel(pub std::sync::Arc<std::sync::RwLock<Option<String>>>);
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupStatusPayload {
+    pub is_cleaning: bool,
+    pub message: Option<String>,
+}
+
+#[derive(Clone, Default)]
+pub struct SharedCleanupStatus(
+    pub std::sync::Arc<std::sync::RwLock<CleanupStatusPayload>>,
+);

@@ -30,86 +30,84 @@ impl SqliteStorage {
         category: Option<&str>,
         folder_prefix: Option<&str>,
     ) -> Result<AssetPage, StorageError> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let (where_sql, mut args) = build_asset_filters(search, category, folder_prefix);
+        self.with_reader(|conn| {
+            let (where_sql, mut args) = build_asset_filters(search, category, folder_prefix);
 
-        let count_sql = format!("SELECT COUNT(*) FROM assets {where_sql}");
-        let total: i64 = conn
-            .query_row(&count_sql, rusqlite::params_from_iter(args.iter()), |r| r.get(0))
-            .map_err(|e| StorageError::Database(e.to_string()))?;
+            let count_sql = format!("SELECT COUNT(*) FROM assets {where_sql}");
+            let total: i64 = conn
+                .query_row(&count_sql, rusqlite::params_from_iter(args.iter()), |r| r.get(0))
+                .map_err(|e| StorageError::Database(e.to_string()))?;
 
-        let page_sql = format!(
-            "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
-             FROM assets {where_sql}
-             ORDER BY COALESCE(indexed_at, modified_at) DESC
-             LIMIT ? OFFSET ?"
-        );
-        args.push(Value::Integer(limit as i64));
-        args.push(Value::Integer(offset as i64));
+            let page_sql = format!(
+                "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
+                 FROM assets {where_sql}
+                 ORDER BY COALESCE(indexed_at, modified_at) DESC
+                 LIMIT ? OFFSET ?"
+            );
+            args.push(Value::Integer(limit as i64));
+            args.push(Value::Integer(offset as i64));
 
-        let mut stmt = conn
-            .prepare(&page_sql)
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let rows = stmt
-            .query_map(rusqlite::params_from_iter(args.iter()), parse_asset_row)
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut items = Vec::new();
-        for r in rows {
-            items.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-        }
-        Ok(AssetPage {
-            items,
-            total: total.max(0) as usize,
+            let mut stmt = conn
+                .prepare(&page_sql)
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt
+                .query_map(rusqlite::params_from_iter(args.iter()), parse_asset_row)
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut items = Vec::new();
+            for r in rows {
+                items.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+            }
+            Ok(AssetPage {
+                items,
+                total: total.max(0) as usize,
+            })
         })
     }
 
     pub fn list_attention_assets(&self, limit: usize) -> Result<Vec<Asset>, StorageError> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
-                 FROM assets WHERE status IN ('failed', 'pending')
-                 ORDER BY modified_at DESC LIMIT ?1",
-            )
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let rows = stmt
-            .query_map(params![limit as i64], parse_asset_row)
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut out = Vec::new();
-        for r in rows {
-            out.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-        }
-        Ok(out)
+        self.with_reader(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
+                     FROM assets WHERE status IN ('failed', 'pending')
+                     ORDER BY modified_at DESC LIMIT ?1",
+                )
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt
+                .query_map(params![limit as i64], parse_asset_row)
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+            }
+            Ok(out)
+        })
     }
 
     pub fn get_chunk_text(&self, chunk_id: &Uuid) -> Result<Option<String>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn
-            .prepare("SELECT text_content FROM chunks WHERE id = ?1")
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut rows = stmt
-            .query_map(params![chunk_id.to_string()], |row| row.get(0))
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        Ok(rows.next().and_then(|r| r.ok()).flatten())
+        self.with_reader(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT text_content FROM chunks WHERE id = ?1")
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut rows = stmt
+                .query_map(params![chunk_id.to_string()], |row| row.get(0))
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            Ok(rows.next().and_then(|r| r.ok()).flatten())
+        })
     }
 
     pub fn get_chunk_location(&self, chunk_id: &Uuid) -> Result<ChunkLocation, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn
-            .prepare("SELECT page_number, timestamp_start, timestamp_end FROM chunks WHERE id = ?1")
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut rows = stmt
-            .query_map(params![chunk_id.to_string()], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        Ok(rows.next().and_then(|r| r.ok()).unwrap_or((None, None, None)))
+        self.with_reader(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT page_number, timestamp_start, timestamp_end FROM chunks WHERE id = ?1")
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut rows = stmt
+                .query_map(params![chunk_id.to_string()], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            Ok(rows.next().and_then(|r| r.ok()).unwrap_or((None, None, None)))
+        })
     }
 }
 

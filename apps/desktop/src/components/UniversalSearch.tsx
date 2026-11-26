@@ -36,6 +36,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchSeqRef = useRef(0);
   const allResults = [...primaryResults, ...relatedResults];
   const shortcutPrefix = isMac() ? 'Cmd' : 'Ctrl';
 
@@ -63,6 +64,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   }, []);
 
   const executeSearch = useCallback((q: string, mod: Modality | 'all') => {
+    const reqSeq = ++searchSeqRef.current;
     if (!q.trim()) {
       setPrimaryResults([]);
       setRelatedResults([]);
@@ -71,11 +73,14 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       return;
     }
 
-    const skeletonTimer = setTimeout(() => setShowSkeleton(true), 180);
+    const skeletonTimer = setTimeout(() => {
+      if (searchSeqRef.current === reqSeq) setShowSkeleton(true);
+    }, 180);
 
     searchFounderOS(q, mod)
       .then((res) => {
         clearTimeout(skeletonTimer);
+        if (searchSeqRef.current !== reqSeq) return;
         setShowSkeleton(false);
         const filtered = res.filter((r) => mod === 'all' || r.modality === mod);
         const primary: SearchResultItem[] = [];
@@ -93,7 +98,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       })
       .catch(() => {
         clearTimeout(skeletonTimer);
-        setShowSkeleton(false);
+        if (searchSeqRef.current === reqSeq) setShowSkeleton(false);
       });
   }, [saveRecent]);
 
@@ -108,7 +113,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   }, []);
 
   useEffect(() => {
-    const handler = setTimeout(() => executeSearch(query, activeModality), 80);
+    const handler = setTimeout(() => executeSearch(query, activeModality), 150);
     return () => clearTimeout(handler);
   }, [query, activeModality, executeSearch]);
 

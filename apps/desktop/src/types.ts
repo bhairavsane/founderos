@@ -106,3 +106,8 @@ export type AskStreamEvent =
   | { type: 'token'; text: string }
   | { type: 'done'; cancelled: boolean }
   | { type: 'error'; code: string; message: string };
+
+export interface CleanupStatusPayload {
+  isCleaning: boolean;
+  message?: string | null;
+}

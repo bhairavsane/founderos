@@ -56,12 +56,7 @@ export function SegmentedControl<T extends string = string>({
               borderRadius: '6px',
               cursor: 'pointer',
               transition: 'background var(--duration-micro), color var(--duration-micro)',
-              outline: 'none',
               boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.3)' : 'none',
-            }}
-            onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-            onBlur={(e) => {
-              e.currentTarget.style.boxShadow = isSelected ? '0 1px 3px rgba(0,0,0,0.3)' : 'none';
             }}
           >
             <span>{option.label}</span>

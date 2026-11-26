@@ -1,4 +1,4 @@
-import { AssetItem } from '../types';
+import { AssetItem, CleanupStatusPayload } from '../types';
 
 let tauriInvoke: (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null = null;
 
@@ -155,4 +155,59 @@ export async function fetchProjectorStatus(): Promise<ProjectorInfo> {
     is_installed: false,
     expected_path: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
   };
+}
+
+export async function fetchCleanupStatus(): Promise<CleanupStatusPayload> {
+  const invoke = await getInvoke();
+  if (!invoke) return { isCleaning: false, message: null };
+  try {
+    return await invoke<CleanupStatusPayload>('get_cleanup_status');
+  } catch {
+    return { isCleaning: false, message: null };
+  }
+}
+
+export async function listenToCleanupStatus(
+  onUpdate: (status: CleanupStatusPayload) => void
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<CleanupStatusPayload>('library-cleanup-status', (ev) => {
+      onUpdate(ev.payload);
+    });
+    return unlisten;
+  } catch {
+    return () => {};
+  }
+}
+
+export async function logFrontendEvent(
+  level: 'INFO' | 'WARN' | 'ERROR',
+  component: string,
+  message: string
+): Promise<void> {
+  const invoke = await getInvoke();
+  if (!invoke) return;
+  try {
+    await invoke<void>('log_frontend_event', { level, component, message });
+  } catch {
+    // Never cascade logging failures
+  }
+}
+
+export async function fetchRecentLogs(maxLines = 80): Promise<string[]> {
+  const invoke = await getInvoke();
+  if (!invoke) return [];
+  try {
+    return await invoke<string[]>('get_recent_logs', { maxLines });
+  } catch {
+    return [];
+  }
+}
+
+export async function openLogsFolder(): Promise<void> {
+  const invoke = await getInvoke();
+  if (!invoke) return;
+  await invoke<void>('open_logs_folder');
 }

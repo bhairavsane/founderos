@@ -79,13 +79,20 @@ pub async fn index_directory(
     let r_id = run_id.clone();
     let runs_handle = runs.0.clone();
     tokio::spawn(async move {
+        let started = std::time::Instant::now();
+        crate::app_logger::log_event("INFO", "indexing", &format!("Scanning folder {}", dir_path));
         let p_buf = Path::new(&dir_path).to_path_buf();
         let files = tokio::task::spawn_blocking(move || FileScanner::default().scan_directory(&p_buf))
             .await
             .ok()
             .and_then(|r| r.ok())
             .unwrap_or_default();
-        let _ = q.process_batch(files, Some(publisher), r_id.clone()).await;
+        let file_cnt = files.len();
+        crate::app_logger::log_event("INFO", "indexing", &format!("Discovered {file_cnt} files; indexing..."));
+        match q.process_batch(files, Some(publisher), r_id.clone()).await {
+            Ok(done_cnt) => crate::app_logger::log_event("INFO", "indexing", &format!("Completed {done_cnt}/{file_cnt} files in {:.1}s", started.elapsed().as_secs_f32())),
+            Err(e) => crate::app_logger::log_event("ERROR", "indexing", &format!("Indexing batch error: {e}")),
+        }
         if let Ok(mut map) = runs_handle.lock() {
             map.remove(&r_id);
         }

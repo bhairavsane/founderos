@@ -63,8 +63,6 @@ export const ListRow: React.FC<ListRowProps> = ({
         borderBottom: '1px solid var(--color-hairline)',
         boxSizing: 'border-box',
       }}
-      onFocus={(e) => { if (onClick) e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-      onBlur={(e) => { if (onClick) e.currentTarget.style.boxShadow = 'none'; }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden', flex: 1, minWidth: 0 }}>
         {leftIcon && <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', color: 'var(--color-secondary)' }}>{leftIcon}</div>}

@@ -1,15 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Plus, AlertCircle, Trash2, Folder, ChevronDown, ChevronRight } from 'lucide-react';
-import { AssetItem, IndexingProgress } from '../types';
+import { AssetItem, CleanupStatusPayload, IndexingProgress } from '../types';
 import { Button, Toast } from './ui';
 import { openSourceFile, indexDirectory, isTauri } from '../services/api';
 import {
-  pickFolder,
-  fetchAssetsPage,
-  fetchLibrarySummary,
-  fetchAttentionAssets,
-  cleanIndexBloat,
-  LibrarySummaryResponse,
+  pickFolder, fetchAssetsPage, fetchLibrarySummary, fetchAttentionAssets, cleanIndexBloat, LibrarySummaryResponse,
 } from '../services/libraryApi';
 import { standardAssets } from '../fixtures/library';
 import { SAMPLE_SOURCES } from './library/sampleSources';
@@ -23,6 +18,7 @@ export interface LibraryProps {
   initialOpenAttention?: boolean;
   onCloseAttention?: () => void;
   indexingProgress?: IndexingProgress | null;
+  cleanupStatus?: CleanupStatusPayload;
   onOptimisticIndexStart?: (folderPath: string) => void;
 }
 
@@ -30,6 +26,7 @@ export const Library: React.FC<LibraryProps> = ({
   initialOpenAttention = false,
   onCloseAttention,
   indexingProgress,
+  cleanupStatus,
   onOptimisticIndexStart,
 }) => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
@@ -37,7 +34,9 @@ export const Library: React.FC<LibraryProps> = ({
   const [summary, setSummary] = useState<LibrarySummaryResponse | null>(null);
   const [attentionAssets, setAttentionAssets] = useState<AssetItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isCleaning, setIsCleaning] = useState(false);
+  const [localCleaning, setLocalCleaning] = useState(false);
+  const isCleaning = Boolean(cleanupStatus?.isCleaning || localCleaning);
+  const wasCleaningRef = useRef(isCleaning);
   const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
 
   const [searchFilter, setSearchFilter] = useState('');
@@ -51,10 +50,10 @@ export const Library: React.FC<LibraryProps> = ({
     () => initialOpenAttention || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sheet') === 'attention')
   );
 
-  const queryParams = useMemo(() => {
-    if (typeof window === 'undefined') return new URLSearchParams();
-    return new URLSearchParams(window.location.search);
-  }, []);
+  const queryParams = useMemo(
+    () => new URLSearchParams(typeof window !== 'undefined' ? window.location.search : ''),
+    []
+  );
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(searchFilter); setPage(0); }, 150);
@@ -96,6 +95,12 @@ export const Library: React.FC<LibraryProps> = ({
       loadSummaryAndIssues(); loadPage();
     }
   }, [indexingProgress?.state, loadSummaryAndIssues, loadPage]);
+  useEffect(() => {
+    if (wasCleaningRef.current && !isCleaning) {
+      setPage(0); loadSummaryAndIssues(); loadPage();
+    }
+    wasCleaningRef.current = isCleaning;
+  }, [isCleaning, loadSummaryAndIssues, loadPage]);
   useEffect(() => { if (initialOpenAttention) setIsAttentionSheetOpen(true); }, [initialOpenAttention]);
 
   const startFolderIndexing = async (dirPath: string) => {
@@ -113,7 +118,7 @@ export const Library: React.FC<LibraryProps> = ({
 
   const handleCleanBloat = async () => {
     if (isCleaning) return;
-    setIsCleaning(true);
+    setLocalCleaning(true);
     try {
       const report = await cleanIndexBloat();
       if (report) {
@@ -124,7 +129,7 @@ export const Library: React.FC<LibraryProps> = ({
         setToastMsg({ text: msg, variant: 'success' });
       }
       setPage(0); await loadSummaryAndIssues(); await loadPage();
-    } finally { setIsCleaning(false); }
+    } finally { setLocalCleaning(false); }
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -176,6 +181,11 @@ export const Library: React.FC<LibraryProps> = ({
       </div>
 
       <IndexingBanner progressProp={indexingProgress} />
+      {isCleaning && (
+        <div style={{ padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
+          {cleanupStatus?.message || 'Cleaning duplicate records and search index bloat...'}
+        </div>
+      )}
 
       {sources.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

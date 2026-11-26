@@ -102,8 +102,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-text)'; e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-secondary)'; e.currentTarget.style.background = 'transparent'; }}
-                onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-                onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
               >
                 <PanelLeft size={16} strokeWidth={1.5} />
               </button>
@@ -123,13 +121,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 justifyContent: 'center',
                 padding: '6px',
                 borderRadius: 'var(--radius-sm)',
-                outline: 'none',
                 transition: 'color var(--duration-micro), background var(--duration-micro)',
               }}
               onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-text)'; e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
               onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-secondary)'; e.currentTarget.style.background = 'transparent'; }}
-              onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-              onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
             >
               <PanelLeftClose size={16} strokeWidth={1.5} />
             </button>
@@ -214,8 +209,6 @@ const SidebarItemButton: React.FC<SidebarItemButtonProps> = ({
         boxShadow: forceFocus ? 'var(--color-focus-ring)' : 'none',
         transition: 'background var(--duration-micro), color var(--duration-micro)',
       }}
-      onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-      onBlur={(e) => { if (!forceFocus) e.currentTarget.style.boxShadow = 'none'; }}
     >
       {isSelected && (
         <span

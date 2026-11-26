@@ -26,20 +26,18 @@ pub struct LibrarySummary {
 
 impl SqliteStorage {
     pub fn query_library_summary(&self) -> Result<LibrarySummary, StorageError> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let (total_assets, docs_count, media_count, attention_count) = query_counts(&conn)?;
-        let bloat_count = count_bloat_rows(&conn)?;
-        let folders = aggregate_root_folders(&conn)?;
-        Ok(LibrarySummary {
-            total_assets,
-            docs_count,
-            media_count,
-            attention_count,
-            bloat_count,
-            folders,
+        self.with_reader(|conn| {
+            let (total_assets, docs_count, media_count, attention_count) = query_counts(conn)?;
+            let bloat_count = count_bloat_rows(conn)?;
+            let folders = aggregate_root_folders(conn)?;
+            Ok(LibrarySummary {
+                total_assets,
+                docs_count,
+                media_count,
+                attention_count,
+                bloat_count,
+                folders,
+            })
         })
     }
 }

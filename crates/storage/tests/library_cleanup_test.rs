@@ -43,6 +43,9 @@ fn test_library_pagination_summary_and_bloat_cleanup() {
 
     let page_after = storage.query_assets_page(0, 10, None, None, None).unwrap();
     assert_eq!(page_after.total, 2); // README.md (1 deduplicated copy) + bad.pdf (asset without corrupt chunk)
+
+    let fts_hits = storage.search_fts("readme", 10).unwrap();
+    assert_eq!(fts_hits.len(), 1, "Surviving asset text must remain searchable after FTS rebuild");
 }
 
 #[tokio::test]

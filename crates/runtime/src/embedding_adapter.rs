@@ -59,13 +59,18 @@ pub struct OllamaEmbeddingAdapter {
 
 impl OllamaEmbeddingAdapter {
     pub fn new(base_url: String, model_tag: String) -> Self {
+        let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(2))
+            .timeout(std::time::Duration::from_secs(12))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         Self {
             base_url,
             initial_tag: model_tag.clone(),
             active_tag: RwLock::new(model_tag),
             media_unsupported: AtomicBool::new(false),
             dimension: VectorRecord::CANONICAL_DIM,
-            client: reqwest::Client::new(),
+            client,
         }
     }
 

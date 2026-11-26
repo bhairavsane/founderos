@@ -7,7 +7,7 @@ import { UniversalSearch } from './components/UniversalSearch';
 import { AskFounderOS } from './components/AskFounderOS';
 import { Library } from './components/Library';
 import { ModelsIndexing } from './components/ModelsIndexing';
-import { NavTab, IndexingProgress, StartupStatus, ModelConfigState } from './types';
+import { NavTab, IndexingProgress, StartupStatus, ModelConfigState, CleanupStatusPayload } from './types';
 import {
   indexingRunningFixture,
   indexingPausedFixture,
@@ -20,6 +20,7 @@ import {
   listenToIndexingProgress,
   listenToStartupStatus,
 } from './services/api';
+import { fetchCleanupStatus, listenToCleanupStatus, logFrontendEvent } from './services/libraryApi';
 
 const DevGallery = import.meta.env.DEV
   ? React.lazy(() => import('./components/dev/DevGallery'))
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
   const [indexingProgress, setIndexingProgress] = useState<IndexingProgress | null>(null);
   const [startupStatus, setStartupStatus] = useState<StartupStatus | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelConfigState | null>(null);
+  const [cleanupStatus, setCleanupStatus] = useState<CleanupStatusPayload>({ isCleaning: false, message: null });
 
   const hoverTab = (queryParams.get('hover') as NavTab) || null;
   const focusTab = (queryParams.get('focus') as NavTab) || null;
@@ -77,25 +79,49 @@ export const App: React.FC = () => {
   useEffect(() => {
     fetchIndexingProgress().then((snap) => { if (snap) setIndexingProgress(snap); }).catch(() => {});
     fetchStartupStatus().then(setStartupStatus).catch(() => {});
+    fetchCleanupStatus().then(setCleanupStatus).catch(() => {});
     refreshModelStatus();
 
     let unsubIndex: (() => void) | undefined;
     let unsubStartup: (() => void) | undefined;
+    let unsubCleanup: (() => void) | undefined;
     listenToIndexingProgress((prog) => setIndexingProgress(prog)).then((fn) => { unsubIndex = fn; });
+    listenToCleanupStatus(setCleanupStatus).then((fn) => { unsubCleanup = fn; });
     listenToStartupStatus((st) => {
       setStartupStatus(st);
       refreshModelStatus();
     }).then((fn) => { unsubStartup = fn; });
 
+    const onWinError = (ev: ErrorEvent) => logFrontendEvent('ERROR', 'frontend', `${ev.message} (${ev.filename}:${ev.lineno})`);
+    const onRejection = (ev: PromiseRejectionEvent) => logFrontendEvent('ERROR', 'frontend', `Unhandled promise: ${String(ev.reason)}`);
+    const onContextMenu = (ev: MouseEvent) => {
+      const el = ev.target instanceof HTMLElement ? ev.target : null;
+      const isInput = Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
+      const hasSelection = Boolean(window.getSelection()?.toString());
+      if (!isInput && !hasSelection) ev.preventDefault();
+    };
+    window.addEventListener('error', onWinError);
+    window.addEventListener('unhandledrejection', onRejection);
+    window.addEventListener('contextmenu', onContextMenu);
+
     return () => {
       if (unsubIndex) unsubIndex();
       if (unsubStartup) unsubStartup();
+      if (unsubCleanup) unsubCleanup();
+      window.removeEventListener('error', onWinError);
+      window.removeEventListener('unhandledrejection', onRejection);
+      window.removeEventListener('contextmenu', onContextMenu);
     };
   }, [refreshModelStatus]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const key = e.key.toLowerCase();
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (key === 'r' || key === 'p'))) {
+        e.preventDefault();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && key === 'k') {
         e.preventDefault();
         if (currentTab === 'home' || currentTab === 'search') {
           window.dispatchEvent(new CustomEvent('founderos:focus-search'));
@@ -189,6 +215,7 @@ export const App: React.FC = () => {
               initialOpenAttention={openAttentionInLibrary}
               onCloseAttention={() => setOpenAttentionInLibrary(false)}
               indexingProgress={indexingProgress}
+              cleanupStatus={cleanupStatus}
               onOptimisticIndexStart={handleOptimisticIndexingStart}
             />
           )}

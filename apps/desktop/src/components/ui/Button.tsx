@@ -101,12 +101,6 @@ export const Button: React.FC<ButtonProps> = ({
       onMouseLeave={() => { setIsHovered(false); setIsPressed(false); }}
       onMouseDown={() => setIsPressed(true)}
       onMouseUp={() => setIsPressed(false)}
-      onFocus={(e) => {
-        e.currentTarget.style.boxShadow = 'var(--color-focus-ring)';
-      }}
-      onBlur={(e) => {
-        e.currentTarget.style.boxShadow = 'none';
-      }}
     >
       {isLoading ? <Spinner size={size} /> : leftIcon}
       {children}

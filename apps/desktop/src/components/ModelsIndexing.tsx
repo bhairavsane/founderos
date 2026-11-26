@@ -14,7 +14,7 @@ import { EngineStatusCard } from './models/EngineStatusCard';
 import { ModelWeightsCard } from './models/ModelWeightsCard';
 import { HardwareProfileSelector, HardwareProfile } from './models/HardwareProfileSelector';
 import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure';
-import { Button } from './ui/Button';
+import { Button, Toast } from './ui';
 import { ChatHealthPill } from './ui/ChatHealthPill';
 
 interface ModelsIndexingProps {
@@ -27,6 +27,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [progressText, setProgressText] = useState<string>('');
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [projector, setProjector] = useState<ProjectorInfo>({
     file_name: 'mmproj-embeddinggemma-2-q8_0.gguf',
     is_installed: false,
@@ -86,7 +87,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
       setProgressText('');
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.toLowerCase().includes('cancel')) {
-        alert(`Model download failed: ${msg}`);
+        setToastMsg({ text: `Model download failed: ${msg}`, variant: 'warning' });
       }
       refreshAll();
     }
@@ -108,9 +109,10 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
     if (!chosen) return;
     try {
       await importOfflineModel(chosen, modelName);
+      setToastMsg({ text: `Imported offline weights for ${modelName}.`, variant: 'success' });
       refreshAll();
     } catch (e) {
-      alert(`Import failed: ${e}`);
+      setToastMsg({ text: `Import failed: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
     }
   };
 
@@ -171,6 +173,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
         projectorPath={projector.expected_path}
         initialOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('details') === 'open'}
       />
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

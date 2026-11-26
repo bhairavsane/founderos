@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Card } from '../ui/Card';
-import { ChevronDown, ChevronRight, Info } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { ChevronDown, ChevronRight, Info, FolderOpen, FileText } from 'lucide-react';
+import { fetchRecentLogs, openLogsFolder } from '../../services/libraryApi';
 
 export interface TechnicalDetailsDisclosureProps {
   projectorInstalled: boolean;
@@ -14,6 +16,16 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
   initialOpen = false,
 }) => {
   const [isOpen, setIsOpen] = useState(initialOpen);
+  const [showLogs, setShowLogs] = useState(false);
+  const [logLines, setLogLines] = useState<string[]>([]);
+
+  const handleToggleLogs = async () => {
+    if (!showLogs) {
+      const lines = await fetchRecentLogs(80);
+      setLogLines(lines);
+    }
+    setShowLogs((v) => !v);
+  };
 
   return (
     <Card variant="panel" style={{ padding: 'var(--space-4) var(--space-5)' }}>
@@ -33,10 +45,7 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
           fontSize: 'var(--text-sm)',
           fontFamily: 'var(--font-sans)',
           textAlign: 'left',
-          outline: 'none',
         }}
-        onFocus={(e) => { e.currentTarget.style.color = 'var(--color-text)'; }}
-        onBlur={(e) => { e.currentTarget.style.color = 'var(--color-secondary)'; }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <Info size={16} />
@@ -95,6 +104,42 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
           <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
             <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Weight cache:</span>
             <span>Local weights directory</span>
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--color-hairline)', paddingTop: 'var(--space-3)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <span>Diagnostics &amp; local logs (7-day auto-cleanup)</span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <Button size="sm" variant="secondary" leftIcon={<FileText size={13} />} onClick={handleToggleLogs}>
+                  {showLogs ? 'Hide recent logs' : 'View recent logs'}
+                </Button>
+                <Button size="sm" variant="secondary" leftIcon={<FolderOpen size={13} />} onClick={() => openLogsFolder()}>
+                  Open logs folder
+                </Button>
+              </div>
+            </div>
+            {showLogs && (
+              <pre
+                className="selectable-text"
+                style={{
+                  margin: 0,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--color-canvas)',
+                  border: '1px solid var(--color-hairline)',
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11px',
+                  lineHeight: 1.5,
+                  color: 'var(--color-text)',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {logLines.length > 0 ? logLines.join('\n') : 'No log entries recorded today yet.'}
+              </pre>
+            )}
           </div>
         </div>
       )}

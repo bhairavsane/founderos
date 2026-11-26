@@ -30,7 +30,16 @@ pub async fn search(
         limit: 20,
     };
 
-    let list = retriever.search(&query).await.map_err(|e| e.to_string())?;
+    let started = std::time::Instant::now();
+    let list = retriever.search(&query).await.map_err(|e| {
+        crate::app_logger::log_event("ERROR", "search", &format!("Search failed: {e}"));
+        e.to_string()
+    })?;
+    crate::app_logger::log_event(
+        "INFO",
+        "search",
+        &format!("Query returned {} hits in {:.0}ms", list.len(), started.elapsed().as_millis()),
+    );
     Ok(list
         .into_iter()
         .map(|r| SearchResultDto {
@@ -173,44 +182,6 @@ pub async fn get_attention_assets(
 }
 
 #[tauri::command]
-pub async fn clean_index_bloat(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
-    vector_repo: tauri::State<'_, Arc<founderos_storage::InMemoryVectorStore>>,
-    sig: tauri::State<'_, founderos_domain::VectorSignature>,
-    startup_status: tauri::State<'_, SharedStartupStatus>,
-) -> Result<founderos_storage::CleanupReport, String> {
-    let s = storage.inner().clone();
-    let vr = vector_repo.inner().clone();
-    let target_sig = sig.inner().clone();
-    let ss = startup_status.inner().clone();
-    tokio::task::spawn_blocking(move || {
-        let report = s.clean_index_bloat().map_err(|e| e.to_string())?;
-        if let Ok(vecs) = s.load_vectors_by_signature(&target_sig) {
-            if let Ok(count) = vr.replace_records(vecs) {
-                if let Ok(mut guard) = ss.0.write() {
-                    guard.vector_count = count;
-                    guard.vectors_loaded = true;
-                }
-            }
-        }
-        Ok(report)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub fn get_startup_status(
-    startup_status: tauri::State<'_, SharedStartupStatus>,
-) -> StartupStatusPayload {
-    startup_status
-        .0
-        .read()
-        .map(|g| g.clone())
-        .unwrap_or_default()
-}
-
-#[tauri::command]
 pub async fn open_source_file(file_path: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let status = Command::new("open").arg(&file_path).status();
@@ -220,12 +191,15 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     let status = {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
         let sanitized: String = file_path
             .chars()
             .filter(|c| !matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '`'))
             .collect();
         Command::new("cmd")
             .args(["/C", "start", "", &sanitized])
+            .creation_flags(CREATE_NO_WINDOW)
             .status()
     };
 

@@ -149,7 +149,51 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
+  overscroll-behavior: none;
   overflow: hidden;
+}
+
+/* Keyboard-only focus rings so mouse clicks behave like a native desktop app */
+button:focus,
+[role="button"]:focus,
+[role="tab"]:focus,
+[role="switch"]:focus,
+[tabindex]:focus,
+select:focus {
+  outline: none;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="switch"]:focus-visible,
+[tabindex]:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: var(--color-focus-ring) !important;
+}
+
+.selectable-text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 /* Tabular numerals for data, sizes, timestamps */

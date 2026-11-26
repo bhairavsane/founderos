@@ -1,8 +1,10 @@
+pub mod app_logger;
 pub mod ask_commands;
 pub mod commands;
 pub mod dto;
 pub mod hud_commands;
 pub mod indexing_commands;
+pub mod maintenance_commands;
 pub mod model_commands;
 pub mod paths;
 pub mod single_instance;
@@ -11,14 +13,15 @@ pub mod win_dialog;
 use ask_commands::*;
 use commands::*;
 use dto::{
-    ActiveDownloads, ActiveIndexingRuns, ActiveAskStreams, SelectedChatModel, SharedIndexingProgress,
-    SharedStartupStatus, StartupStatusPayload,
+    ActiveAskStreams, ActiveDownloads, ActiveIndexingRuns, SelectedChatModel, SharedCleanupStatus,
+    SharedIndexingProgress, SharedStartupStatus, StartupStatusPayload,
 };
 use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
 use founderos_storage::{InMemoryVectorStore, SqliteStorage};
 use hud_commands::*;
 use indexing_commands::*;
+use maintenance_commands::*;
 use model_commands::*;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
@@ -36,13 +39,17 @@ fn spawn_background_init(
     let ss_vec = startup_status.clone();
     let app_vec = app_handle.clone();
     tauri::async_runtime::spawn(async move {
+        let t0 = std::time::Instant::now();
         let loaded = tokio::task::spawn_blocking(move || {
-            let _ = storage.ensure_indexes();
+            if let Err(e) = storage.ensure_indexes() {
+                app_logger::log_event("ERROR", "startup", &format!("ensure_indexes failed: {e}"));
+            }
             let recs = storage.load_vectors_by_signature(&sig).unwrap_or_default();
             vector_repo.replace_records(recs).unwrap_or(0)
         })
         .await
         .unwrap_or(0);
+        app_logger::log_event("INFO", "startup", &format!("Loaded {loaded} vectors in {:.2}s", t0.elapsed().as_secs_f32()));
         if let Ok(mut g) = ss_vec.0.write() {
             g.vectors_loaded = true;
             g.vector_count = loaded;
@@ -53,6 +60,7 @@ fn spawn_background_init(
     });
 
     tauri::async_runtime::spawn(async move {
+        let t0 = std::time::Instant::now();
         let mgr = founderos_runtime::InferenceEngineManager::init_or_attach().await;
         let ready = mgr.is_ready();
         if let Ok(mut slot) = engine_state.lock() {
@@ -65,6 +73,11 @@ fn spawn_background_init(
         } else {
             None
         };
+        app_logger::log_event(
+            "INFO",
+            "startup",
+            &format!("Engine ready={ready} ollama={online} chat={active_chat:?} in {:.2}s", t0.elapsed().as_secs_f32()),
+        );
         if let Ok(mut g) = startup_status.0.write() {
             g.engine_ready = ready;
             g.ollama_online = online;
@@ -80,6 +93,8 @@ pub fn run() {
     let Some(_instance_lock) = single_instance::acquire_or_focus_existing() else {
         return;
     };
+    app_logger::init_and_prune(paths::get_logs_dir());
+    app_logger::install_panic_hook(paths::get_founderos_root().join("crash.log"));
 
     let backend = if cfg!(target_os = "macos") { "metal" } else { "cpu" };
     let sig = VectorSignature::canonical(backend, "canonical_v1");
@@ -100,7 +115,8 @@ pub fn run() {
         provider.clone(),
     ));
     let retriever = Arc::new(HybridRetriever::new(storage.clone(), vector_repo.clone(), provider));
-    let engine_state = Arc::new(Mutex::new(None));
+    let engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>> =
+        Arc::new(Mutex::new(None));
     let startup_status = SharedStartupStatus(Arc::new(std::sync::RwLock::new(
         StartupStatusPayload::default(),
     )));
@@ -109,6 +125,7 @@ pub fn run() {
     let init_vec_repo = vector_repo.clone();
     let init_sig = sig.clone();
     let init_engine = engine_state.clone();
+    let exit_engine = engine_state.clone();
     let init_status = startup_status.clone();
 
     tauri::Builder::default()
@@ -116,13 +133,18 @@ pub fn run() {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
                 let _ = w.set_focus();
-                let exit_handle = app.handle().clone();
                 w.on_window_event(move |event| {
                     if matches!(
                         event,
                         tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
                     ) {
-                        exit_handle.exit(0);
+                        app_logger::log_event("INFO", "app", "Main window closed; exiting cleanly");
+                        if let Ok(mut guard) = exit_engine.lock() {
+                            if let Some(mut mgr) = guard.take() {
+                                mgr.stop();
+                            }
+                        }
+                        std::process::exit(0);
                     }
                 });
             }
@@ -151,6 +173,7 @@ pub fn run() {
         .manage(sig)
         .manage(engine_state)
         .manage(startup_status)
+        .manage(SharedCleanupStatus::default())
         .manage(SharedIndexingProgress::default())
         .manage(SelectedChatModel::default())
         .manage(ActiveDownloads::default())
@@ -169,8 +192,12 @@ pub fn run() {
             get_library_summary,
             get_attention_assets,
             clean_index_bloat,
+            get_cleanup_status,
             get_startup_status,
             get_indexing_progress,
+            log_frontend_event,
+            get_recent_logs,
+            open_logs_folder,
             get_model_status,
             set_preferred_chat_model,
             list_installed_models,
