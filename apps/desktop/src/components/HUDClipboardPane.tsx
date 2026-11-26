@@ -110,34 +110,34 @@ export const HUDClipboardPane: React.FC<HUDClipboardPaneProps> = ({
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 18px', borderBottom: '1px solid #1e293b', background: 'rgba(15, 23, 42, 0.45)', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.025)', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button type="button" onClick={() => void handleTogglePause()} style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: status.paused ? '#15803d' : '#334155', color: '#f8fafc', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+          <button type="button" onClick={() => void handleTogglePause()} style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: status.paused ? '#15803d' : 'rgba(255, 255, 255, 0.1)', color: '#f8fafc', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
             {status.paused ? 'Resume Capture' : 'Pause Capture'}
           </button>
-          <button type="button" onClick={() => void handleCycleRetention()} title="Toggle 7d / 30d retention" style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: '11px', cursor: 'pointer' }}>
-            TTL {status.retentionDays}d
+          <button type="button" onClick={() => void handleCycleRetention()} title="Toggle 7d / 30d retention" style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.14)', background: 'transparent', color: '#cbd5e1', fontSize: '11px', cursor: 'pointer' }}>
+            Keep: {status.retentionDays}d
           </button>
         </div>
-        <button type="button" disabled={items.length === 0} onClick={() => void handleClear()} style={{ padding: '4px 9px', borderRadius: '6px', border: 'none', background: 'transparent', color: items.length ? '#f87171' : '#475569', fontSize: '11px', cursor: items.length ? 'pointer' : 'default' }}>
-          Clear All
+        <button type="button" disabled={items.length === 0} onClick={() => void handleClear()} style={{ padding: '4px 9px', borderRadius: '6px', border: 'none', background: 'transparent', color: items.length ? '#fca5a5' : '#94a3b8', opacity: items.length ? 1 : 0.65, fontSize: '11px', cursor: items.length ? 'pointer' : 'default' }}>
+          Clear history
         </button>
       </div>
 
       {status.status === 'waylandDegraded' && (
-        <div role="status" style={{ margin: '10px 16px 0', padding: '8px 12px', borderRadius: '6px', background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#fcd34d', fontSize: '11.5px' }}>
+        <div role="status" style={{ margin: '10px 16px 0', padding: '8px 12px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#fde68a', fontSize: '11.5px' }}>
           {status.reason || 'Wayland session limits background clipboard monitoring.'}
         </div>
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {items.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '12px', padding: '44px 16px' }}>
+          <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12px', padding: '44px 16px' }}>
             {query.trim() ? 'No matching clipboard captures found.' : 'No clipboard items captured yet.'}
           </div>
         ) : (
           items.map((item) => (
-            <div key={item.id} style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #1e293b', background: 'rgba(15, 23, 42, 0.6)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div key={item.id} className="hud-glass-card" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '10.5px', color: '#94a3b8' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ padding: '1px 6px', borderRadius: '4px', background: '#1e293b', color: '#93c5fd', textTransform: 'uppercase', fontWeight: 600 }}>{item.kind}</span>

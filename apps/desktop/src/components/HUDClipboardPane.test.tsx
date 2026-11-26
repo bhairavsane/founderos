@@ -53,7 +53,8 @@ describe('HUDClipboardPane and #clip query routing', () => {
       />
     );
     assert.match(pausedMarkup, /Resume Capture/);
-    assert.match(pausedMarkup, /TTL 30d/);
+    assert.match(pausedMarkup, /Keep: 30d/);
+    assert.match(pausedMarkup, /Clear history/);
     assert.match(pausedMarkup, /Wayland session blocks background clipboard capture/);
     assert.match(pausedMarkup, />Copy</);
     assert.match(pausedMarkup, />Delete</);

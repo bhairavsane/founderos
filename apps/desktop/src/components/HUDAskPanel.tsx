@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SearchResultItem, SourceChunk } from '../types.ts';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
-import { SplitTokenBuffer } from '../services/citationParser';
+import { isRefusalResponse, SplitTokenBuffer, stripOrphanCitations } from '../services/citationParser';
 import { MarkdownContent } from '../utils/markdownLines';
 
 interface HUDAskPanelProps {
@@ -67,10 +67,10 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 20px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-        <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+        <span style={{ fontSize: '12px', color: '#cbd5e1' }}>
           {pinnedHit
-            ? `Grounded question focused on ${pinnedHit.fileName}`
-            : 'Ask a grounded question across indexed company memory'}
+            ? `Focused on ${pinnedHit.fileName}`
+            : 'Answers use only your local files with citations'}
         </span>
         {activeReqId ? (
           <button
@@ -112,15 +112,20 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
 
       {answer ? (
         <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#e2e8f0' }}>
-          <MarkdownContent text={answer} sources={sources} onOpenSource={openSourceFile} onHoverChunk={() => {}} />
+          <MarkdownContent
+            text={isRefusalResponse(answer) ? stripOrphanCitations(answer) : answer}
+            sources={isRefusalResponse(answer) ? [] : sources}
+            onOpenSource={openSourceFile}
+            onHoverChunk={() => {}}
+          />
         </div>
       ) : (
-        <div style={{ fontSize: '12px', color: '#64748b', padding: '20px 0' }}>
+        <div style={{ fontSize: '12px', color: '#94a3b8', padding: '20px 0' }}>
           {activeReqId ? 'Generating grounded response…' : 'Type a question above and click Ask AI (or press Esc to return to Search).'}
         </div>
       )}
 
-      {sources.length > 0 && (
+      {!isRefusalResponse(answer) && sources.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '6px', borderTop: '1px solid #1e293b' }}>
           {sources.slice(0, 5).map((src) => (
             <button

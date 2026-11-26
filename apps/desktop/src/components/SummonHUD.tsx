@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { SearchResultItem } from '../types.ts';
 import { Search } from './Icons';
 import { openSourceFile, hideHud } from '../services/api';
+import { HUDGlassShell } from './HUDGlassShell';
 import { HUDPreviewPane } from './HUDPreviewPane';
 import { HUDActionDrawer } from './HUDActionDrawer';
 import { HUDModeSwitch } from './HUDModeSwitch';
@@ -85,44 +86,67 @@ export const SummonHUD: React.FC = () => {
     else if (cmd.type === 'hide_hud') void hideHud();
   };
 
+  const placeholder =
+    effectiveMode === 'ask'
+      ? 'Ask about this file or search across all folders...'
+      : effectiveMode === 'clipboard'
+        ? 'Search recent copies...'
+        : 'Search files, PDFs, media, or type #clip...';
+
+  const statusAnnouncement =
+    effectiveMode === 'search' && query.trim()
+      ? isSemanticPending
+        ? 'Refining matches'
+        : semanticOffline
+          ? `Keyword only (AI offline), ${results.length} matches`
+          : `${results.length} matches`
+      : '';
+
   return (
-    <div
-      onKeyDown={handleKeyDown}
-      style={{ position: 'relative', width: '100vw', height: '100vh', background: 'rgba(10, 13, 20, 0.95)', backdropFilter: 'blur(20px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', border: '1px solid #1e293b', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.75)' }}
-    >
+    <HUDGlassShell onKeyDown={handleKeyDown}>
       <HUDModeSwitch mode={effectiveMode} onChangeMode={setMode} pinnedHit={pinnedHit} onClearPin={() => setPinnedHit(null)} />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'rgba(255, 255, 255, 0.02)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.03)', position: 'relative', zIndex: 2 }}>
         <Search size={18} />
         <input
           ref={inputRef}
           autoFocus
           type="text"
+          role="combobox"
+          aria-label="Quick search and ask"
+          aria-autocomplete="list"
+          aria-controls="hud-results-listbox"
+          aria-expanded={effectiveMode === 'search' && results.length > 0}
+          aria-activedescendant={effectiveMode === 'search' && selectedItem ? `hud-opt-${selectedItem.id}` : undefined}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={effectiveMode === 'ask' ? 'Ask about pinned context or your company memory...' : effectiveMode === 'clipboard' ? 'Filter clipboard timeline or type #clip query...' : 'Quick summon: search files, quotes, or #clip timeline...'}
-          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '15px' }}
+          placeholder={placeholder}
+          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#f8fafc', fontSize: '15px' }}
         />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10px', color: 'var(--muted)', flexShrink: 0 }}>
-          {effectiveMode === 'search' && query.trim() && isSemanticPending && <span style={{ color: 'var(--accent, #60a5fa)' }}>Semantic…</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: '#cbd5e1', flexShrink: 0 }}>
+          {effectiveMode === 'search' && query.trim() && isSemanticPending && <span style={{ color: '#93c5fd' }}>Refining…</span>}
           {effectiveMode === 'search' && query.trim() && !isSemanticPending && semanticOffline && (
-            <span style={{ background: '#1e293b', padding: '2px 6px', borderRadius: '4px' }}>Lexical only</span>
+            <span style={{ background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.14)', padding: '2px 7px', borderRadius: '6px', color: '#cbd5e1' }}>
+              Keyword only (AI offline)
+            </span>
           )}
         </div>
       </div>
 
+      <div className="hud-sr-only" aria-live="polite">{statusAnnouncement}</div>
+
       {effectiveMode === 'ask' && <HUDAskPanel query={query} pinnedHit={pinnedHit} submitSeq={askSubmitSeq} />}
 
       {effectiveMode === 'clipboard' && (
-        <HUDClipboardPane query={query} onCopyText={(txt) => { void navigator.clipboard?.writeText(txt); setStatusPill({ ok: true, text: 'Copied item' }); }} />
+        <HUDClipboardPane query={query} onCopyText={(txt) => { void navigator.clipboard?.writeText(txt); setStatusPill({ ok: true, text: 'Copied' }); }} />
       )}
 
       {effectiveMode === 'search' && (
-        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-          <div style={{ flex: '0 0 54%', overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+          <div id="hud-results-listbox" role="listbox" aria-label="Search results" style={{ flex: '0 0 46%', overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {results.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '12px', padding: '48px 16px' }}>
-                {query.trim() ? `No results for "${query}"` : 'Type a query to search company memory'}
+              <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12px', padding: '48px 16px' }}>
+                {query.trim() ? `No matches for "${query}"` : 'Type to search files, slides, images, audio & clips'}
               </div>
             ) : (
               <>
@@ -131,8 +155,8 @@ export const SummonHUD: React.FC = () => {
                 ))}
                 {relatedResults.length > 0 && (
                   <div style={{ marginTop: '8px' }}>
-                    <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', padding: '4px 8px' }}>
-                      Related Semantic
+                    <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', padding: '4px 8px' }}>
+                      Related Matches
                     </div>
                     {relatedResults.map((r) => (
                       <HUDResultItem key={r.id} item={r} selected={r.id === selectedId} onSelect={() => setSelectedId(r.id, true)} onHover={lockCursor} onOpen={() => { void openSourceFile(r.filePath); void hideHud(); }} />
@@ -150,7 +174,7 @@ export const SummonHUD: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          style={{ position: 'absolute', left: '16px', bottom: '38px', zIndex: 35, padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 500, pointerEvents: 'none', background: statusPill.ok ? 'rgba(22, 101, 52, 0.92)' : 'rgba(127, 29, 29, 0.92)', border: statusPill.ok ? '1px solid rgba(34, 197, 94, 0.45)' : '1px solid rgba(239, 68, 68, 0.45)', color: statusPill.ok ? '#bbf7d0' : '#fecaca' }}
+          style={{ position: 'absolute', left: '16px', bottom: '38px', zIndex: 35, padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 500, pointerEvents: 'none', background: statusPill.ok ? 'rgba(22, 101, 52, 0.92)' : 'rgba(127, 29, 29, 0.92)', border: statusPill.ok ? '1px solid rgba(34, 197, 94, 0.45)' : '1px solid rgba(239, 68, 68, 0.45)', color: statusPill.ok ? '#bbf7d0' : '#fecaca' }}
         >
           {statusPill.text}
         </div>
@@ -158,11 +182,11 @@ export const SummonHUD: React.FC = () => {
 
       <HUDActionDrawer open={drawerOpen} item={selectedItem} activeIndex={drawerIndex} onSelectIndex={setDrawerIndex} onExecute={(id) => void runAction(id)} onClose={() => { setDrawerOpen(false); focusInputSoon(); }} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 16px', borderTop: '1px solid var(--border)', fontSize: '10px', color: 'var(--muted)', background: 'rgba(15, 23, 42, 0.55)' }}>
-        <span>↑↓ Navigate · Enter Open · Tab Quick Actions</span>
-        <span>Esc {drawerOpen ? 'Close Drawer' : pinnedHit ? 'Clear Context' : 'Dismiss'}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 16px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '11px', color: '#94a3b8', background: 'rgba(255, 255, 255, 0.03)' }}>
+        <span>↑↓ Select · ↵ Open · ⇥ Actions</span>
+        <span>{drawerOpen ? 'Esc Close Actions' : pinnedHit ? 'Esc Clear Focus' : 'Esc Close'}</span>
       </div>
-    </div>
+    </HUDGlassShell>
   );
 };
 
@@ -175,11 +199,31 @@ interface HUDResultItemProps {
 }
 
 const HUDResultItem: React.FC<HUDResultItemProps> = ({ item, selected, onSelect, onHover, onOpen }) => (
-  <div onClick={onSelect} onMouseEnter={onHover} onDoubleClick={onOpen} style={{ padding: '8px 12px', borderRadius: '6px', background: selected ? '#1d4ed8' : 'transparent', color: selected ? '#fff' : 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: '13px' }}>
+  <div
+    id={`hud-opt-${item.id}`}
+    role="option"
+    aria-selected={selected}
+    onClick={onSelect}
+    onMouseEnter={onHover}
+    onDoubleClick={onOpen}
+    style={{
+      padding: '8px 12px',
+      borderRadius: '10px',
+      background: selected ? '#1e40af' : 'transparent',
+      borderLeft: selected ? '2px solid #60a5fa' : '2px solid transparent',
+      color: selected ? '#ffffff' : '#f8fafc',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      cursor: 'pointer',
+      fontSize: '13px',
+    }}
+  >
     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
+      {selected && <span aria-hidden="true" style={{ fontSize: '11px', fontWeight: 700, color: '#93c5fd' }}>▸</span>}
       <span style={{ fontWeight: 500, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{item.fileName}</span>
-      <span style={{ fontSize: '10px', opacity: 0.75, textTransform: 'uppercase' }}>{item.modality}</span>
+      <span style={{ fontSize: '10px', color: selected ? '#dbeafe' : '#94a3b8', textTransform: 'uppercase' }}>{item.modality}</span>
     </div>
-    <span style={{ fontSize: '11px', opacity: 0.6 }}>{(item.score * 100).toFixed(0)}%</span>
+    <span style={{ fontSize: '11px', color: selected ? '#dbeafe' : '#94a3b8' }}>{(item.score * 100).toFixed(0)}%</span>
   </div>
 );

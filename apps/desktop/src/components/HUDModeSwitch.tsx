@@ -28,8 +28,8 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({
       justifyContent: 'space-between',
       gap: '10px',
       padding: '8px 16px',
-      borderBottom: '1px solid var(--border)',
-      background: 'rgba(15, 23, 42, 0.5)',
+      borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+      background: 'rgba(255, 255, 255, 0.03)',
     }}
   >
     <div role="tablist" aria-label="HUD mode switch" style={{ display: 'flex', gap: '6px' }}>
@@ -47,10 +47,10 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({
               alignItems: 'center',
               gap: '5px',
               padding: '4px 10px',
-              borderRadius: '6px',
-              border: active ? '1px solid rgba(96, 165, 250, 0.4)' : '1px solid transparent',
-              background: active ? 'rgba(37, 99, 235, 0.25)' : 'transparent',
-              color: active ? '#e2e8f0' : '#94a3b8',
+              borderRadius: '8px',
+              border: active ? '1px solid rgba(96, 165, 250, 0.55)' : '1px solid transparent',
+              background: active ? '#1e40af' : 'transparent',
+              color: active ? '#ffffff' : '#cbd5e1',
               fontSize: '12px',
               fontWeight: active ? 600 : 500,
               cursor: 'pointer',

@@ -5,7 +5,7 @@ use founderos_pipeline::{
 };
 use std::path::Path;
 use std::sync::Arc;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct ProjectorInfo {
@@ -32,6 +32,7 @@ pub async fn index_directory(
     progress_state: tauri::State<'_, SharedIndexingProgress>,
     dir_path: String,
 ) -> Result<String, String> {
+    let _ = crate::asset_scope::allow_indexed_root(window.app_handle(), Path::new(&dir_path));
     let run_id = uuid::Uuid::new_v4().to_string();
     let mut initial = IndexingProgress::new_initial(run_id.clone());
     let folder_name = Path::new(&dir_path)

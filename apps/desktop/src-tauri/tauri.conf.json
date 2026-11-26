@@ -20,17 +20,19 @@
         "minHeight": 600,
         "visible": true,
         "focus": true,
-        "decorations": false,
+        "decorations": true,
         "resizable": true
       },
       {
         "label": "hud",
         "title": "FounderOS Quick Summon",
-        "width": 720,
-        "height": 480,
+        "width": 820,
+        "height": 540,
         "visible": false,
         "focus": false,
         "decorations": false,
+        "transparent": true,
+        "shadow": true,
         "resizable": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
@@ -39,7 +41,11 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' 'unsafe-inline' ipc: http://ipc.localhost https://ipc.localhost asset: http://asset.localhost https://asset.localhost data: blob:; img-src 'self' data: blob: asset: http://asset.localhost https://asset.localhost; media-src 'self' blob: asset: http://asset.localhost https://asset.localhost; frame-src 'self' blob: asset: http://asset.localhost https://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* ws://localhost:*",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
     }
   },
   "bundle": {

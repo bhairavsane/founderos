@@ -1,5 +1,6 @@
 pub mod app_logger;
 pub mod ask_commands;
+pub mod asset_scope;
 pub mod clipboard_commands;
 pub mod clipboard_filter;
 pub mod clipboard_native;
@@ -7,6 +8,7 @@ pub mod clipboard_service;
 pub mod commands;
 pub mod dto;
 pub mod hud_commands;
+pub mod hud_effects;
 pub mod hud_macos;
 pub mod indexing_commands;
 pub mod maintenance_commands;
@@ -21,6 +23,7 @@ pub mod spotlight_check;
 pub mod tray;
 
 use ask_commands::*;
+use asset_scope::*;
 use clipboard_commands::*;
 use commands::*;
 use dto::{ActiveAskStreams, ActiveDownloads, ActiveIndexingRuns, ActiveSearchStream, SelectedChatModel, SharedCleanupStatus, SharedIndexingProgress, SharedStartupStatus, StartupStatusPayload};
@@ -28,6 +31,7 @@ use founderos_domain::VectorSignature;
 use founderos_pipeline::HybridRetriever;
 use founderos_storage::{MmapVectorStore, SqliteStorage};
 use hud_commands::*;
+use hud_effects::*;
 use indexing_commands::*;
 use maintenance_commands::*;
 use model_commands::*;
@@ -47,12 +51,20 @@ fn spawn_background_init(
     startup_status: SharedStartupStatus,
 ) {
     let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
+    let app_scope = app_vec.clone();
     tauri::async_runtime::spawn(async move {
         let t0 = std::time::Instant::now();
         let loaded = tokio::task::spawn_blocking(move || {
             if let Err(e) = storage.ensure_indexes() {
                 app_logger::log_event("ERROR", "startup", &format!("ensure_indexes failed: {e}"));
             }
+            if let Ok(purged) = storage.purge_sql_dump_assets() {
+                if !purged.is_empty() {
+                    app_logger::log_event("INFO", "cleanup", &format!("Purged {} SQL dump chunks from index", purged.len()));
+                    let _ = vector_repo.rebuild_from_storage(&storage);
+                }
+            }
+            let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &storage);
             vector_repo.init_from_storage(&storage).unwrap_or(0)
         }).await.unwrap_or(0);
         app_logger::log_event("INFO", "startup", &format!("Loaded {loaded} vectors in {:.2}s", t0.elapsed().as_secs_f32()));
@@ -126,6 +138,8 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ActiveIndexingRuns::default());
     app.manage(ActiveAskStreams::default());
     app.manage(ActiveSearchStream::default());
+    app.manage(asset_scope::AssetScopeRegistry::default());
+    app.manage(hud_effects::HudEffectsState::default());
 
     let summon_on_boot = hud_commands::has_summon_flag(&std::env::args().collect::<Vec<_>>());
     hud_macos::setup_hud_window(app)?;
@@ -161,6 +175,9 @@ pub fn run() {
             cancel_ask,
             toggle_hud,
             hide_hud,
+            get_hud_platform_capabilities,
+            set_hud_reduce_transparency,
+            remove_watched_folder_scope,
             get_hud_shortcut_config,
             register_hud_shortcut,
             get_resident_mode,

@@ -2,7 +2,14 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { HUDPreviewPane, parsePageBadge, shouldCommitPreviewLoad } from './HUDPreviewPane.tsx';
+import {
+  HUDPreviewPane,
+  isHeavyEmbedSettled,
+  parsePageBadge,
+  PREVIEW_SETTLE_DEBOUNCE_MS,
+  shouldCommitPreviewLoad,
+} from './HUDPreviewPane.tsx';
+import { MediaPreview } from './preview/MediaPreview.tsx';
 import type { BoundedPreviewResult, SearchResultItem } from '../types.ts';
 
 const CODE_HIT: SearchResultItem = {
@@ -115,5 +122,38 @@ describe('HUDPreviewPane rendering and stale async cancellation', () => {
     assert.equal(shouldCommitPreviewLoad('hit-2:file', 'hit-2:file'), true);
     assert.equal(shouldCommitPreviewLoad('hit-2:1', 'hit-2:2'), false);
     assert.equal(shouldCommitPreviewLoad('hit-1:file', null), false);
+  });
+
+  test('debounces heavy media/PDF embeds and unmounts media playback when HUD hides', () => {
+    assert.ok(PREVIEW_SETTLE_DEBOUNCE_MS >= 120 && PREVIEW_SETTLE_DEBOUNCE_MS <= 150);
+    assert.equal(isHeavyEmbedSettled('pdf-1:4', 'pdf-2:1'), false);
+    assert.equal(isHeavyEmbedSettled('pdf-1:4', 'pdf-1:4'), true);
+
+    const activeVideo = renderToStaticMarkup(
+      <MediaPreview
+        filePath="/media/demo.mp4"
+        fileName="demo.mp4"
+        modality="video"
+        timestampOrPage="01:15"
+        mediaActive={true}
+        embedReady={true}
+        onOpenExternal={() => {}}
+      />
+    );
+    assert.match(activeVideo, /<video/);
+    assert.match(activeVideo, /#t=75/);
+
+    const hiddenVideo = renderToStaticMarkup(
+      <MediaPreview
+        filePath="/media/demo.mp4"
+        fileName="demo.mp4"
+        modality="video"
+        timestampOrPage="01:15"
+        mediaActive={false}
+        embedReady={true}
+        onOpenExternal={() => {}}
+      />
+    );
+    assert.ok(!hiddenVideo.includes('<video'));
   });
 });
