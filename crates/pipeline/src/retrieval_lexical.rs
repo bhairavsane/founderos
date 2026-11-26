@@ -100,7 +100,7 @@ pub(crate) fn hydrate_candidates(
     }
     results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
     let mut seen_paths = HashSet::new();
-    results.retain(|r| seen_paths.insert(r.file_path.to_ascii_lowercase()));
+    results.retain(|r| seen_paths.insert(r.file_path.replace('\\', "/").to_ascii_lowercase()));
     results.truncate(limit);
     Ok(results)
 }

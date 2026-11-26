@@ -103,4 +103,12 @@ describe('mergePhase2Results and stream state', () => {
     assert.deepEqual(state.results.map((r) => r.id), ['sem1', 'sem2']);
     assert.equal(state.selectedId, 'sem1');
   });
+
+  test('deduplicates different chunks pointing to the same canonical filePath', () => {
+    const p1: SearchResultItem[] = [{ ...hit('chunk-1', 0.05), filePath: 'D:\\Docs\\GCP_QUICK_REFERENCE.md' }];
+    const p2: SearchResultItem[] = [{ ...hit('chunk-2', 0.04, 'vector_semantic'), filePath: 'd:/docs/gcp_quick_reference.md' }];
+    const merged = mergePhase2Results(p1, p2, { selectedId: 'chunk-1', isCursorLocked: false });
+    assert.equal(merged.mergedHits.length, 1);
+    assert.equal(merged.mergedHits[0].matchType, 'hybrid_fused');
+  });
 });

@@ -74,6 +74,10 @@ export function resetForEmptyQuery(): StreamHookSnapshot {
   return { ...EMPTY_STREAM_SNAPSHOT };
 }
 
+function canonicalHitPath(filePath: string): string {
+  return filePath.replace(/\\/g, '/').toLowerCase();
+}
+
 export function mergePhase2Results(
   currentHits: SearchResultItem[],
   phase2Hits: SearchResultItem[],
@@ -87,12 +91,20 @@ export function mergePhase2Results(
   }
 
   const byId = new Map<string, SearchResultItem>();
-  for (const hit of phase2Hits) byId.set(hit.id, hit);
+  const byPath = new Map<string, SearchResultItem>();
+  for (const hit of phase2Hits) {
+    byId.set(hit.id, hit);
+    byPath.set(canonicalHitPath(hit.filePath), hit);
+  }
 
   const matchedIds = new Set<string>();
+  const matchedPaths = new Set<string>();
   const updatedExisting: SearchResultItem[] = currentHits.map((cur) => {
-    const sem = byId.get(cur.id);
+    const pathKey = canonicalHitPath(cur.filePath);
+    matchedPaths.add(pathKey);
+    const sem = byId.get(cur.id) ?? byPath.get(pathKey);
     if (!sem) return cur;
+    matchedIds.add(sem.id);
     matchedIds.add(cur.id);
     return {
       ...cur,
@@ -102,7 +114,14 @@ export function mergePhase2Results(
     };
   });
 
-  const netNew = phase2Hits.filter((h) => !matchedIds.has(h.id)).sort((a, b) => b.score - a.score);
+  const netNew: SearchResultItem[] = [];
+  for (const h of phase2Hits) {
+    const pathKey = canonicalHitPath(h.filePath);
+    if (matchedIds.has(h.id) || matchedPaths.has(pathKey)) continue;
+    matchedPaths.add(pathKey);
+    netNew.push(h);
+  }
+  netNew.sort((a, b) => b.score - a.score);
   const selectedId = resolvePreservedSelection([...updatedExisting, ...netNew], selectionState.selectedId);
   const selectedIndex = selectedId ? updatedExisting.findIndex((h) => h.id === selectedId) : -1;
 
