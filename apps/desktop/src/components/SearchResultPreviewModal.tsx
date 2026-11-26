@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { SearchResultItem } from '../types';
 import { Button } from './ui/Button';
 import { ExternalLink } from './Icons';
+import { FileTypeBadge } from './ui/FileTypeBadge';
 
 interface SearchResultPreviewModalProps {
   item: SearchResultItem | null;
@@ -60,23 +61,26 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-            <span
-              id="preview-title"
-              style={{
-                fontSize: 'var(--text-base)',
-                fontWeight: 'var(--font-semibold)',
-                color: 'var(--color-text)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {item.fileName}
-            </span>
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-              {item.filePath}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={18} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+              <span
+                id="preview-title"
+                style={{
+                  fontSize: 'var(--text-base)',
+                  fontWeight: 'var(--font-semibold)',
+                  color: 'var(--color-text)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.fileName}
+              </span>
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {item.filePath}
+              </span>
+            </div>
           </div>
           <button
             onClick={onClose}

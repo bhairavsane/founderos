@@ -41,9 +41,19 @@ export interface ModelConfigState {
   embeddingModel: string;
   dimension: number;
   chatModel: string;
+  availableChatModels: string[];
   isChatMultimodal: boolean;
   storageBudgetGb: number;
   storageUsedGb: number;
+}
+
+export interface StartupStatus {
+  vectorsLoaded: boolean;
+  vectorCount: number;
+  engineReady: boolean;
+  ollamaOnline: boolean;
+  activeChatModel?: string | null;
+  activeEmbedModel?: string | null;
 }
 
 export interface FileRef {
@@ -92,6 +102,7 @@ export interface SourceChunk {
 
 export type AskStreamEvent =
   | { type: 'sources'; chunks: SourceChunk[] }
+  | { type: 'status'; model: string; usedFallback: boolean; warning?: string | null }
   | { type: 'token'; text: string }
   | { type: 'done'; cancelled: boolean }
   | { type: 'error'; code: string; message: string };

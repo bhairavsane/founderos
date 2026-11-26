@@ -1,30 +1,51 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, FolderPlus, AlertCircle } from 'lucide-react';
-import { AssetItem } from '../types';
-import { Button, SearchField, SegmentedControl, EmptyState } from './ui';
-import { fetchAssets, openSourceFile, indexDirectory, listenToIndexingProgress } from '../services/api';
-import { pickFolder, fetchFolderSources, FolderSourceInfo } from '../services/libraryApi';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Plus, AlertCircle, Trash2, Folder, ChevronDown, ChevronRight } from 'lucide-react';
+import { AssetItem, IndexingProgress } from '../types';
+import { Button, Toast } from './ui';
+import { openSourceFile, indexDirectory, isTauri } from '../services/api';
+import {
+  pickFolder,
+  fetchAssetsPage,
+  fetchLibrarySummary,
+  fetchAttentionAssets,
+  cleanIndexBloat,
+  LibrarySummaryResponse,
+} from '../services/libraryApi';
 import { standardAssets } from '../fixtures/library';
 import { SAMPLE_SOURCES } from './library/sampleSources';
 import { ConnectedSourcesSection } from './library/ConnectedSourcesSection';
-import { LibraryFileRow } from './library/LibraryFileRow';
+import { LibraryTableSection, LIBRARY_PAGE_SIZE } from './library/LibraryTableSection';
 import { NeedsAttentionSheet, FileAttentionIssue } from './library/NeedsAttentionSheet';
 import { DragDropOverlay } from './library/DragDropOverlay';
+import { IndexingBanner } from './IndexingBanner';
 
 export interface LibraryProps {
   initialOpenAttention?: boolean;
   onCloseAttention?: () => void;
+  indexingProgress?: IndexingProgress | null;
+  onOptimisticIndexStart?: (folderPath: string) => void;
 }
 
 export const Library: React.FC<LibraryProps> = ({
   initialOpenAttention = false,
   onCloseAttention,
+  indexingProgress,
+  onOptimisticIndexStart,
 }) => {
   const [assets, setAssets] = useState<AssetItem[]>([]);
-  const [sources, setSources] = useState<FolderSourceInfo[]>([]);
+  const [totalAssets, setTotalAssets] = useState(0);
+  const [summary, setSummary] = useState<LibrarySummaryResponse | null>(null);
+  const [attentionAssets, setAttentionAssets] = useState<AssetItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCleaning, setIsCleaning] = useState(false);
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
+
   const [searchFilter, setSearchFilter] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [segmentFilter, setSegmentFilter] = useState('all');
   const [scopedFolder, setScopedFolder] = useState<string | null>(null);
+  const [showFolders, setShowFolders] = useState(false);
+  const [page, setPage] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isAttentionSheetOpen, setIsAttentionSheetOpen] = useState(
     () => initialOpenAttention || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sheet') === 'attention')
@@ -35,208 +56,182 @@ export const Library: React.FC<LibraryProps> = ({
     return new URLSearchParams(window.location.search);
   }, []);
 
-  const loadData = () => {
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(searchFilter); setPage(0); }, 150);
+    return () => clearTimeout(t);
+  }, [searchFilter]);
+
+  const loadSummaryAndIssues = useCallback(async () => {
     if (queryParams.get('empty') === 'true') {
-      setAssets([]);
-      setSources([]);
+      setSummary({ totalAssets: 0, docsCount: 0, mediaCount: 0, attentionCount: 0, bloatCount: 0, folders: [] });
+      setAttentionAssets([]);
       return;
     }
-    fetchAssets().then((res) => {
-      setAssets(res.length > 0 ? res : standardAssets);
-    });
-    fetchFolderSources().then((res) => {
-      setSources(res.length > 0 ? res : SAMPLE_SOURCES);
-    });
+    if (!isTauri()) {
+      setSummary({ totalAssets: standardAssets.length, docsCount: standardAssets.length, mediaCount: 0, attentionCount: 0, bloatCount: 0, folders: SAMPLE_SOURCES });
+      return;
+    }
+    const [sumRes, attRes] = await Promise.all([fetchLibrarySummary(), fetchAttentionAssets()]);
+    if (sumRes) setSummary(sumRes);
+    setAttentionAssets(attRes);
+  }, [queryParams]);
+
+  const loadPage = useCallback(async () => {
+    if (queryParams.get('empty') === 'true') {
+      setAssets([]); setTotalAssets(0); setIsLoading(false); return;
+    }
+    if (!isTauri()) {
+      setAssets(standardAssets); setTotalAssets(standardAssets.length); setIsLoading(false); return;
+    }
+    try {
+      const res = await fetchAssetsPage(page * LIBRARY_PAGE_SIZE, LIBRARY_PAGE_SIZE, debouncedSearch, segmentFilter, scopedFolder);
+      setAssets(res.items); setTotalAssets(res.total);
+    } finally { setIsLoading(false); }
+  }, [page, debouncedSearch, segmentFilter, scopedFolder, queryParams]);
+
+  useEffect(() => { loadSummaryAndIssues(); }, [loadSummaryAndIssues]);
+  useEffect(() => { loadPage(); }, [loadPage]);
+  useEffect(() => {
+    if (indexingProgress && ['completed', 'failed', 'cancelled'].includes(indexingProgress.state)) {
+      loadSummaryAndIssues(); loadPage();
+    }
+  }, [indexingProgress?.state, loadSummaryAndIssues, loadPage]);
+  useEffect(() => { if (initialOpenAttention) setIsAttentionSheetOpen(true); }, [initialOpenAttention]);
+
+  const startFolderIndexing = async (dirPath: string) => {
+    onOptimisticIndexStart?.(dirPath);
+    const name = dirPath.split(/[\\/]/).filter(Boolean).pop() || dirPath;
+    setToastMsg({ text: `Scanning "${name}" for indexing...`, variant: 'info' });
+    await indexDirectory(dirPath);
+    loadSummaryAndIssues(); loadPage();
   };
-
-  useEffect(() => {
-    loadData();
-    let unlisten: (() => void) | undefined;
-    listenToIndexingProgress((prog) => {
-      if (prog.state === 'completed' || prog.state === 'failed') loadData();
-    }).then((fn) => { unlisten = fn; });
-    return () => { if (unlisten) unlisten(); };
-  }, []);
-
-  useEffect(() => {
-    if (initialOpenAttention) setIsAttentionSheetOpen(true);
-  }, [initialOpenAttention]);
 
   const handlePickAndIndex = async () => {
     const selected = await pickFolder();
-    if (selected) {
-      await indexDirectory(selected);
-      loadData();
-    }
+    if (selected) await startFolderIndexing(selected);
+  };
+
+  const handleCleanBloat = async () => {
+    if (isCleaning) return;
+    setIsCleaning(true);
+    try {
+      const report = await cleanIndexBloat();
+      if (report) {
+        const total = report.removedDuplicates + report.removedBloat + report.removedCorruptChunks;
+        const msg = total > 0
+          ? `Cleaned ${report.removedDuplicates} duplicates, ${report.removedBloat} bloat files, and ${report.removedCorruptChunks} corrupt chunks.`
+          : 'Index is already clean.';
+        setToastMsg({ text: msg, variant: 'success' });
+      }
+      setPage(0); await loadSummaryAndIssues(); await loadPage();
+    } finally { setIsCleaning(false); }
   };
 
   const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const droppedPath = (e.dataTransfer.files[0] as unknown as { path?: string }).path;
-      if (droppedPath) indexDirectory(droppedPath).then(loadData);
-    }
+    e.preventDefault(); setIsDragOver(false);
+    const droppedPath = (e.dataTransfer.files?.[0] as unknown as { path?: string } | undefined)?.path;
+    if (droppedPath) startFolderIndexing(droppedPath);
   };
 
-  const failedIssues: FileAttentionIssue[] = useMemo(() => {
-    return [
-      {
-        fileName: 'corrupt_scan_2026.tiff',
-        filePath: '/Users/founder/Documents/Scans/corrupt_scan_2026.tiff',
-        reason: 'Damaged image format header',
-      },
-      {
-        fileName: 'locked_financials.pdf',
-        filePath: '/Users/founder/Documents/Legal/locked_financials.pdf',
-        reason: 'Password-protected or encrypted PDF',
-      },
-    ];
-  }, []);
+  const failedIssues: FileAttentionIssue[] = useMemo(() => (
+    attentionAssets.map((a) => ({
+      fileName: a.fileName, filePath: a.filePath,
+      reason: a.status === 'failed' ? 'Failed to parse or embed' : 'Pending indexing completion',
+    }))
+  ), [attentionAssets]);
 
-  const filteredAssets = useMemo(() => {
-    return assets.filter((a) => {
-      if (scopedFolder && !a.filePath.startsWith(scopedFolder)) return false;
-      if (searchFilter) {
-        const q = searchFilter.toLowerCase();
-        if (!a.fileName.toLowerCase().includes(q) && !a.filePath.toLowerCase().includes(q)) return false;
-      }
-      if (segmentFilter === 'docs') return a.mimeType.includes('pdf') || a.mimeType.includes('text');
-      if (segmentFilter === 'media') return a.mimeType.includes('image') || a.mimeType.includes('audio') || a.mimeType.includes('video');
-      return true;
-    });
-  }, [assets, searchFilter, segmentFilter, scopedFolder]);
-
+  const sources = summary?.folders ?? [];
+  const overallCount = summary?.totalAssets ?? totalAssets;
   const showDragOverlay = isDragOver || queryParams.get('drag') === 'true';
-  const showDuplicates = queryParams.get('duplicates') === 'true';
 
   return (
     <div
       onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-      style={{
-        padding: '32px',
-        maxWidth: '1100px',
-        margin: '0 auto',
-        width: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '24px',
-        position: 'relative',
-      }}
+      style={{ padding: '32px', maxWidth: '1100px', margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '20px', position: 'relative' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>
-            Library
-          </h1>
+          <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>Library</h1>
           <p style={{ margin: '4px 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-secondary)' }}>
-            Folders and documents indexed into private search and memory.
+            {isLoading ? 'Loading indexed records...' : `${overallCount.toLocaleString()} indexed files across ${sources.length} source folders`}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {assets.length > 0 && failedIssues.length > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<AlertCircle size={14} color="var(--color-warning)" />}
-              onClick={() => setIsAttentionSheetOpen(true)}
-            >
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {summary && summary.bloatCount > 0 && (
+            <Button variant="secondary" size="sm" leftIcon={<Trash2 size={14} />} disabled={isCleaning} onClick={handleCleanBloat}>
+              {isCleaning ? 'Cleaning...' : `Clean bloat (${summary.bloatCount.toLocaleString()})`}
+            </Button>
+          )}
+          {failedIssues.length > 0 && (
+            <Button variant="secondary" size="sm" leftIcon={<AlertCircle size={14} color="var(--color-warning)" />} onClick={() => setIsAttentionSheetOpen(true)}>
               Needs attention ({failedIssues.length})
             </Button>
           )}
-          {assets.length > 0 && (
-            <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={handlePickAndIndex}>
-              Add folder
-            </Button>
-          )}
+          <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={handlePickAndIndex}>
+            Add folder
+          </Button>
         </div>
       </div>
 
-      <ConnectedSourcesSection
-        sources={sources}
-        scopedFolder={scopedFolder}
-        onSelectFolder={(path) => setScopedFolder(scopedFolder === path ? null : path)}
-        onClearFilter={() => setScopedFolder(null)}
-      />
+      <IndexingBanner progressProp={indexingProgress} />
 
-      {assets.length === 0 ? (
-        <div style={{ padding: '60px 20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)' }}>
-          <EmptyState
-            icon={<FolderPlus size={36} color="var(--color-secondary)" />}
-            title="No documents indexed yet"
-            description="Add a folder to begin private semantic search across your documents."
-            action={<Button variant="primary" size="md" onClick={handlePickAndIndex}>Add folder</Button>}
-          />
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ width: '280px' }}>
-              <SearchField
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="Filter files..."
-                shortcutHint={null}
-              />
-            </div>
-            <SegmentedControl
-              options={[
-                { value: 'all', label: `All (${assets.length})` },
-                { value: 'docs', label: 'Documents' },
-                { value: 'media', label: 'Media' },
-              ]}
-              value={segmentFilter}
-              onChange={setSegmentFilter}
-            />
-          </div>
-
-          <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)', overflow: 'hidden' }}>
-            <div
+      {sources.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setShowFolders((v) => !v)}
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(280px, 3fr) 100px 90px 110px 40px',
-                gap: '12px',
-                padding: '10px 12px',
-                borderBottom: '1px solid var(--color-hairline)',
-                fontSize: '11px',
-                color: 'var(--color-secondary)',
-                fontWeight: 'var(--font-medium)',
+                display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--color-surface)',
+                border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '6px 12px',
+                color: 'var(--color-text)', fontSize: 'var(--text-xs)', fontWeight: 500, cursor: 'pointer',
               }}
             >
-              <span>File</span>
-              <span>Type</span>
-              <span>Size</span>
-              <span>Indexed</span>
-              <span style={{ textAlign: 'right' }}>Action</span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {filteredAssets.map((asset, idx) => (
-                <LibraryFileRow
-                  key={asset.id}
-                  asset={asset}
-                  duplicatesCount={(showDuplicates && idx === 0) ? 2 : undefined}
-                  onOpen={openSourceFile}
-                />
-              ))}
-            </div>
+              {showFolders ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <Folder size={13} color="var(--color-secondary)" />
+              <span>{scopedFolder ? `Filtered: ${scopedFolder.split(/[\\/]/).pop()}` : `Source folders (${sources.length})`}</span>
+            </button>
+            {scopedFolder && (
+              <Button size="sm" variant="ghost" onClick={() => { setScopedFolder(null); setPage(0); }}>Clear folder filter</Button>
+            )}
           </div>
+          {showFolders && (
+            <ConnectedSourcesSection
+              sources={sources}
+              scopedFolder={scopedFolder}
+              onSelectFolder={(path) => { setScopedFolder(scopedFolder === path ? null : path); setPage(0); }}
+              onClearFilter={() => { setScopedFolder(null); setPage(0); }}
+            />
+          )}
         </div>
       )}
 
-      <NeedsAttentionSheet
-        isOpen={isAttentionSheetOpen}
-        onClose={() => {
-          setIsAttentionSheetOpen(false);
-          if (onCloseAttention) onCloseAttention();
-        }}
-        issues={failedIssues}
+      <LibraryTableSection
+        isLoading={isLoading}
+        assets={assets}
+        totalAssets={totalAssets}
+        summary={summary}
+        searchFilter={searchFilter}
+        onChangeSearch={setSearchFilter}
+        segmentFilter={segmentFilter}
+        onChangeSegment={(v) => { setSegmentFilter(v); setPage(0); }}
+        scopedFolder={scopedFolder}
+        page={page}
+        onChangePage={setPage}
+        onAddFolder={handlePickAndIndex}
+        onOpenAsset={openSourceFile}
       />
 
+      <NeedsAttentionSheet
+        isOpen={isAttentionSheetOpen}
+        onClose={() => { setIsAttentionSheetOpen(false); onCloseAttention?.(); }}
+        issues={failedIssues}
+        onShowInFolder={openSourceFile}
+      />
       <DragDropOverlay isVisible={showDragOverlay} />
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

@@ -46,3 +46,27 @@ async fn test_fts_precision_rejects_irrelevant_schema_files() {
         "Irrelevant schema file containing only 'information' must not match"
     );
 }
+
+#[tokio::test]
+async fn test_retriever_deduplicates_duplicate_file_paths() {
+    let sig = VectorSignature::canonical("cpu", "canonical_v1");
+    let storage = SqliteStorage::open_in_memory().unwrap();
+    let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
+    let provider = Arc::new(DeterministicSidecarProvider::new("cpu"));
+    let pipeline = IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone());
+
+    for _ in 0..3 {
+        pipeline
+            .ingest_text_document(
+                "/workspace/docs/billing.md".to_string(),
+                "billing.md".to_string(),
+                "Billing retry webhooks and invoice ledger design.",
+            )
+            .await
+            .unwrap();
+    }
+
+    let retriever = HybridRetriever::new(storage, vector_repo, provider);
+    let results = retriever.search(&SearchQuery::new_text("billing webhooks")).await.unwrap();
+    assert_eq!(results.len(), 1, "Duplicate file_path rows must deduplicate to 1 result");
+}

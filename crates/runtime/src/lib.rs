@@ -1,4 +1,5 @@
 pub mod chat_adapter;
+pub mod chat_stream;
 pub mod embedding_adapter;
 pub mod engine_manager;
 pub mod error;

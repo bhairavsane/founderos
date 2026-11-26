@@ -1,8 +1,9 @@
 use crate::error::PipelineError;
+use crate::snippet_extract::{extract_readable_snippet, is_corrupt_or_binary_text};
 use founderos_domain::{calculate_rrf_score, MatchType, SearchQuery, SearchResult};
 use founderos_runtime::{InferenceProvider, TaskType};
 use founderos_storage::{SqliteStorage, VectorRepository};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -108,7 +109,11 @@ impl HybridRetriever {
                 .map_err(|e| PipelineError::Search(e.to_string()))?
                 .ok_or_else(|| PipelineError::Search("Asset not found".to_string()))?;
 
-            let snippet = match chunk_snippets.remove(&chunk_id) {
+            if is_bloat_asset_name(&asset.file_name, &asset.file_path) {
+                continue;
+            }
+
+            let raw_snippet = match chunk_snippets.remove(&chunk_id) {
                 Some(s) => s,
                 None => self
                     .storage
@@ -116,6 +121,15 @@ impl HybridRetriever {
                     .ok()
                     .flatten()
                     .unwrap_or_else(|| format!("{}: matching segment", asset.file_name)),
+            };
+            if is_corrupt_or_binary_text(&raw_snippet) {
+                continue;
+            }
+            let cleaned = extract_readable_snippet(&raw_snippet, text_query, 240);
+            let snippet = if cleaned.is_empty() {
+                asset.file_name.clone()
+            } else {
+                cleaned
             };
 
             let match_type = chunk_types
@@ -158,7 +172,25 @@ impl HybridRetriever {
                 .partial_cmp(&a.score)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
+
+        let mut seen_paths = HashSet::new();
+        final_results.retain(|r| seen_paths.insert(r.file_path.to_ascii_lowercase()));
         final_results.truncate(query.limit);
         Ok(final_results)
     }
+}
+
+fn is_bloat_asset_name(file_name: &str, file_path: &str) -> bool {
+    let lower_name = file_name.to_ascii_lowercase();
+    let lower_path = file_path.to_ascii_lowercase();
+    lower_name.ends_with(".pyc")
+        || lower_name.ends_with(".pyo")
+        || matches!(
+            lower_name.as_str(),
+            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "cargo.lock"
+        )
+        || lower_path.contains("\\venv\\")
+        || lower_path.contains("/venv/")
+        || lower_path.contains("\\site-packages\\")
+        || lower_path.contains("/site-packages/")
 }

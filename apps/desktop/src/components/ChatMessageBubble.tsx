@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { SourceChunk } from '../types.ts';
-import { parseGroundedText } from '../services/citationParser.ts';
 import { SourceCard } from './SourceCard';
 import { Button } from './ui/Button';
+import { MarkdownContent } from '../utils/markdownLines';
 
 export interface RoutingPrompt {
   query: string;
@@ -16,6 +16,9 @@ export interface ChatMessage {
   text: string;
   sources?: SourceChunk[];
   isStreaming?: boolean;
+  modelUsed?: string;
+  usedFallback?: boolean;
+  warning?: string | null;
   routingPrompt?: RoutingPrompt;
 }
 
@@ -24,27 +27,12 @@ interface ChatMessageBubbleProps {
   onOpenSource: (filePath: string) => void;
 }
 
-function renderFormattedContent(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, pIdx) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={pIdx} style={{ fontWeight: 'var(--font-semibold)', color: 'var(--color-text)' }}>
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return part;
-  });
-}
-
 export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   message,
   onOpenSource,
 }) => {
   const [hoveredChunk, setHoveredChunk] = useState<SourceChunk | null>(null);
   const [copied, setCopied] = useState(false);
-  const segments = parseGroundedText(message.text, message.sources ?? []);
   const isUser = message.sender === 'user';
 
   const handleCopy = () => {
@@ -68,56 +56,52 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)', whiteSpace: 'pre-wrap' }}>
+      {!isUser && message.warning && (
+        <div
+          style={{
+            marginBottom: '10px',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--color-warning-subtle)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            color: 'var(--color-warning)',
+            fontSize: 'var(--text-xs)',
+          }}
+        >
+          {message.warning}
+        </div>
+      )}
+
+      <div style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)' }}>
         {message.isStreaming && !message.text && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', padding: '6px 0' }}>
             <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', animation: 'pulse 1.2s infinite' }} />
-            <span>Searching grounded records and citations...</span>
+            <span>
+              {message.modelUsed
+                ? `Generating grounded summary with ${message.modelUsed}...`
+                : 'Searching grounded records and citations...'}
+            </span>
           </div>
         )}
-        {segments.map((seg, idx) => {
-          if (seg.type === 'text') {
-            return <span key={idx}>{renderFormattedContent(seg.content)}</span>;
-          }
-          return (
-            <button
-              key={idx}
-              onClick={() => onOpenSource(seg.chunk.filePath)}
-              onMouseEnter={() => setHoveredChunk(seg.chunk)}
-              onMouseLeave={() => setHoveredChunk(null)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                margin: '0 3px',
-                padding: '1px 6px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--color-surface)',
-                color: 'var(--color-text)',
-                border: '1px solid var(--color-hairline)',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-              }}
-              title={`${seg.chunk.displayName}: ${seg.chunk.excerpt}`}
-            >
-              [{seg.sourceIndex}]
-            </button>
-          );
-        })}
+        <MarkdownContent
+          text={message.text}
+          sources={message.sources ?? []}
+          onOpenSource={onOpenSource}
+          onHoverChunk={setHoveredChunk}
+        />
         {message.isStreaming && message.text && (
           <span style={{ display: 'inline-block', width: '7px', height: '14px', background: 'var(--color-accent)', marginLeft: '4px', verticalAlign: 'baseline', borderRadius: '1px', animation: 'pulse 1s infinite' }} />
         )}
       </div>
 
       {!isUser && message.text && !message.isStreaming && (
-        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={handleCopy}
             style={{
               background: 'transparent',
               border: 'none',
-              color: 'var(--color-muted)',
+              color: 'var(--color-secondary)',
               fontSize: 'var(--text-xs)',
               cursor: 'pointer',
               padding: '4px 8px',
@@ -126,6 +110,11 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           >
             {copied ? 'Copied' : 'Copy answer'}
           </button>
+          {message.modelUsed && (
+            <span style={{ fontSize: '11px', color: message.usedFallback ? 'var(--color-warning)' : 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
+              {message.usedFallback ? `Fallback (${message.modelUsed})` : `Model: ${message.modelUsed}`}
+            </span>
+          )}
         </div>
       )}
 

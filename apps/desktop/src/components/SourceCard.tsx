@@ -1,6 +1,7 @@
 import React from 'react';
 import { SourceChunk } from '../types';
 import { ExternalLink } from './Icons';
+import { FileTypeBadge } from './ui/FileTypeBadge';
 
 interface SourceCardProps {
   index: number;
@@ -65,8 +66,9 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
           <span style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '11px' }}>[{index}]</span>
+          <FileTypeBadge fileName={chunk.displayName} showLabel={false} iconSize={13} />
           <span style={{ color: 'var(--color-text)', fontWeight: 500, fontSize: '12px' }}>{chunk.displayName}</span>
           {location && (
             <span style={{ color: 'var(--color-secondary)', fontSize: '11px' }}>({location})</span>

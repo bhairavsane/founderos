@@ -6,6 +6,7 @@ interface SearchResultListProps {
   primaryResults: SearchResultItem[];
   relatedResults: SearchResultItem[];
   selectedId: string | null;
+  highlightQuery?: string;
   onSelect: (id: string) => void;
   onPreview: (item: SearchResultItem) => void;
 }
@@ -14,9 +15,16 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
   primaryResults,
   relatedResults,
   selectedId,
+  highlightQuery,
   onSelect,
   onPreview,
 }) => {
+  const maxScore = Math.max(
+    ...primaryResults.map((r) => r.score),
+    ...relatedResults.map((r) => r.score),
+    0.001
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {primaryResults.map((r) => (
@@ -24,6 +32,8 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
           key={r.id}
           item={r}
           selected={r.id === selectedId}
+          maxScore={maxScore}
+          highlightQuery={highlightQuery}
           onSelect={() => onSelect(r.id)}
           onPreview={() => onPreview(r)}
         />
@@ -48,6 +58,8 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                 key={r.id}
                 item={r}
                 selected={r.id === selectedId}
+                maxScore={maxScore}
+                highlightQuery={highlightQuery}
                 onSelect={() => onSelect(r.id)}
                 onPreview={() => onPreview(r)}
               />

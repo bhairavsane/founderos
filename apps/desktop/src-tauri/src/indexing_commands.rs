@@ -1,9 +1,11 @@
-use crate::dto::ActiveIndexingRuns;
+use crate::dto::{ActiveIndexingRuns, SharedIndexingProgress};
 use founderos_pipeline::{
-    FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState,
+    FileRef, FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher,
+    RunState,
 };
 use std::path::Path;
 use std::sync::Arc;
+use tauri::Emitter;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct ProjectorInfo {
@@ -27,13 +29,27 @@ pub async fn index_directory(
     window: tauri::Window,
     pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
     runs: tauri::State<'_, ActiveIndexingRuns>,
+    progress_state: tauri::State<'_, SharedIndexingProgress>,
     dir_path: String,
 ) -> Result<String, String> {
-    use tauri::Emitter;
     let run_id = uuid::Uuid::new_v4().to_string();
-    let initial = IndexingProgress::new_initial(run_id.clone());
-    let (publisher, mut rx) = ProgressPublisher::new(initial, 100);
+    let mut initial = IndexingProgress::new_initial(run_id.clone());
+    let folder_name = Path::new(&dir_path)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| dir_path.clone());
+    initial.current_file = Some(FileRef {
+        name: folder_name,
+        path: dir_path.clone(),
+    });
 
+    if let Ok(mut snap) = progress_state.0.write() {
+        *snap = Some(initial.clone());
+    }
+    let _ = window.emit("indexing-progress", &initial);
+
+    let (publisher, mut rx) = ProgressPublisher::new(initial, 100);
     let queue = Arc::new(IndexingQueue::new(pipeline.inner().clone()));
     if let Ok(mut map) = runs.0.lock() {
         map.insert(run_id.clone(), queue.clone());
@@ -42,10 +58,13 @@ pub async fn index_directory(
     }
 
     let win = window.clone();
+    let snap_arc = progress_state.0.clone();
     tokio::spawn(async move {
-        let _ = win.emit("indexing-progress", &rx.borrow().clone());
         while rx.changed().await.is_ok() {
             let prog = rx.borrow().clone();
+            if let Ok(mut snap) = snap_arc.write() {
+                *snap = Some(prog.clone());
+            }
             let _ = win.emit("indexing-progress", &prog);
             if matches!(
                 prog.state,
@@ -73,6 +92,13 @@ pub async fn index_directory(
     });
 
     Ok(run_id)
+}
+
+#[tauri::command]
+pub fn get_indexing_progress(
+    progress_state: tauri::State<'_, SharedIndexingProgress>,
+) -> Option<IndexingProgress> {
+    progress_state.0.read().ok().and_then(|g| g.clone())
 }
 
 #[tauri::command]
@@ -111,48 +137,39 @@ pub async fn cancel_indexing(
     Ok(())
 }
 
-#[tauri::command]
-pub fn pick_folder() -> Result<Option<String>, String> {
+fn extract_hwnd(_window: &tauri::Window) -> Option<isize> {
     #[cfg(target_os = "windows")]
     {
-        let output = std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                "(New-Object -ComObject Shell.Application).BrowseForFolder(0, 'Select Folder', 0).Self.Path",
-            ])
-            .output()
-            .map_err(|e| e.to_string())?;
-        let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if s.is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(s))
-        }
+        _window.hwnd().ok().map(|h| h.0 as isize)
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(not(target_os = "windows"))]
     {
-        let output = std::process::Command::new("osascript")
-            .args(["-e", "POSIX path of (choose folder with prompt \"Select Folder\")"])
-            .output()
-            .map_err(|e| e.to_string())?;
-        let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if s.is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(s))
-        }
+        None
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        Ok(None)
-    }
+}
+
+#[tauri::command]
+pub async fn pick_folder(window: tauri::Window) -> Result<Option<String>, String> {
+    let hwnd = extract_hwnd(&window);
+    tokio::task::spawn_blocking(move || crate::win_dialog::pick_folder_blocking(hwnd))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn pick_model_file(window: tauri::Window) -> Result<Option<String>, String> {
+    let hwnd = extract_hwnd(&window);
+    tokio::task::spawn_blocking(move || crate::win_dialog::pick_model_file_blocking(hwnd))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub fn get_projector_status() -> Result<ProjectorInfo, String> {
     let data_dir = crate::paths::get_data_dir();
-    let projector_path = data_dir.join("models").join("mmproj-embeddinggemma-2-q8_0.gguf");
+    let projector_path = data_dir
+        .join("models")
+        .join("mmproj-embeddinggemma-2-q8_0.gguf");
     let is_installed = projector_path.exists();
     let file_size_bytes = if is_installed {
         std::fs::metadata(&projector_path).ok().map(|m| m.len())
@@ -168,37 +185,23 @@ pub fn get_projector_status() -> Result<ProjectorInfo, String> {
 }
 
 #[tauri::command]
-pub fn get_folder_sources(
+pub async fn get_folder_sources(
     storage: tauri::State<'_, founderos_storage::SqliteStorage>,
 ) -> Result<Vec<FolderSourceInfo>, String> {
-    let assets = storage.list_all_assets().map_err(|e| e.to_string())?;
-    let mut map: std::collections::HashMap<String, (usize, u64, String)> = std::collections::HashMap::new();
-    for a in &assets {
-        let p = std::path::Path::new(&a.file_path);
-        let parent = p.parent().unwrap_or(p).to_string_lossy().to_string();
-        let idx_str = a.indexed_at.map(|dt| dt.to_rfc3339()).unwrap_or_default();
-        let entry = map.entry(parent).or_insert((0, 0, idx_str.clone()));
-        entry.0 += 1;
-        entry.1 += a.file_size;
-        if idx_str > entry.2 {
-            entry.2 = idx_str;
-        }
-    }
-    let result = map
+    let s = storage.inner().clone();
+    let summary = tokio::task::spawn_blocking(move || s.query_library_summary())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(summary
+        .folders
         .into_iter()
-        .map(|(path, (file_count, total_size_bytes, last_indexed))| {
-            let name = std::path::Path::new(&path)
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| path.clone());
-            FolderSourceInfo {
-                path,
-                name,
-                file_count,
-                total_size_bytes,
-                last_indexed,
-            }
+        .map(|f| FolderSourceInfo {
+            path: f.path,
+            name: f.name,
+            file_count: f.file_count,
+            total_size_bytes: f.total_size_bytes,
+            last_indexed: f.last_indexed,
         })
-        .collect();
-    Ok(result)
+        .collect())
 }

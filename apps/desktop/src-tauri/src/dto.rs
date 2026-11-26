@@ -32,6 +32,27 @@ pub struct SearchResultDto {
     pub match_type: MatchType,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartupStatusPayload {
+    pub vectors_loaded: bool,
+    pub vector_count: usize,
+    pub engine_ready: bool,
+    pub ollama_online: bool,
+    pub active_chat_model: Option<String>,
+    pub active_embed_model: Option<String>,
+}
+
+#[derive(Clone, Default)]
+pub struct SharedStartupStatus(
+    pub std::sync::Arc<std::sync::RwLock<StartupStatusPayload>>,
+);
+
+#[derive(Clone, Default)]
+pub struct SharedIndexingProgress(
+    pub std::sync::Arc<std::sync::RwLock<Option<founderos_pipeline::IndexingProgress>>>,
+);
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelStatusPayload {
@@ -39,6 +60,7 @@ pub struct ModelStatusPayload {
     pub embedding_model: String,
     pub dimension: usize,
     pub chat_model: String,
+    pub available_chat_models: Vec<String>,
     pub is_chat_multimodal: bool,
     pub storage_budget_gb: f64,
     pub storage_used_gb: f64,
@@ -88,3 +110,13 @@ pub struct AssetItemDto {
     pub status: String,
     pub indexed_at: String,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetPageDto {
+    pub items: Vec<AssetItemDto>,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SelectedChatModel(pub std::sync::Arc<std::sync::RwLock<Option<String>>>);

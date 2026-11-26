@@ -51,6 +51,16 @@ async fn test_ask_stream_event_order_and_cancellation() {
         other => panic!("Expected first event to be Sources, got {:?}", other),
     }
 
+    // Event 1 must report explicit fallback/model status instead of silent hiding
+    match &events[1] {
+        AskStreamEvent::Status { model, used_fallback, warning } => {
+            assert!(!model.is_empty());
+            assert!(*used_fallback);
+            assert!(warning.is_some());
+        }
+        other => panic!("Expected second event to be Status, got {:?}", other),
+    }
+
     // Intermediate events must be Tokens
     let token_count = events[1..events.len() - 1]
         .iter()

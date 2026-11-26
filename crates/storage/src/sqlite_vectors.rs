@@ -1,7 +1,7 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
 use founderos_domain::{Modality, VectorRecord, VectorSignature};
-use rusqlite::params;
+use rusqlite::{params, Connection};
 use uuid::Uuid;
 
 impl SqliteStorage {
@@ -45,45 +45,71 @@ impl SqliteStorage {
         &self,
         target_sig: &VectorSignature,
     ) -> Result<Vec<VectorRecord>, StorageError> {
+        if let Some(reader) = self.open_reader() {
+            return load_matching_vectors(&reader, target_sig);
+        }
         let conn = self
             .conn
             .lock()
             .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn
-            .prepare("SELECT id, chunk_id, asset_id, modality, signature, embedding FROM vectors")
-            .map_err(|e| StorageError::Database(e.to_string()))?;
+        load_matching_vectors(&conn, target_sig)
+    }
+}
+
+fn find_matching_signature_strings(
+    conn: &Connection,
+    target_sig: &VectorSignature,
+) -> Result<Vec<String>, StorageError> {
+    let mut stmt = conn
+        .prepare("SELECT DISTINCT signature FROM vectors")
+        .map_err(|e| StorageError::Database(e.to_string()))?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| StorageError::Database(e.to_string()))?;
+    let mut matching = Vec::new();
+    for r in rows {
+        let sig_str = r.map_err(|e| StorageError::Database(e.to_string()))?;
+        if let Ok(parsed) = serde_json::from_str::<VectorSignature>(&sig_str) {
+            if parsed == *target_sig {
+                matching.push(sig_str);
+            }
+        }
+    }
+    Ok(matching)
+}
+
+fn load_matching_vectors(
+    conn: &Connection,
+    target_sig: &VectorSignature,
+) -> Result<Vec<VectorRecord>, StorageError> {
+    let sig_strings = find_matching_signature_strings(conn, target_sig)?;
+    if sig_strings.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut results = Vec::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, chunk_id, asset_id, modality, embedding
+             FROM vectors WHERE signature = ?1",
+        )
+        .map_err(|e| StorageError::Database(e.to_string()))?;
+
+    for sig_str in sig_strings {
         let rows = stmt
-            .query_map([], |row| {
-                let id_str: String = row.get(0)?;
-                let chunk_str: String = row.get(1)?;
-                let asset_str: String = row.get(2)?;
-                let mod_str: String = row.get(3)?;
-                let sig_str: String = row.get(4)?;
-                let blob: Vec<u8> = row.get(5)?;
-                Ok((id_str, chunk_str, asset_str, mod_str, sig_str, blob))
+            .query_map(params![sig_str], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, Vec<u8>>(4)?,
+                ))
             })
             .map_err(|e| StorageError::Database(e.to_string()))?;
 
-        let mut results = Vec::new();
-        let mut cached_sig: Option<(String, VectorSignature, bool)> = None;
         for r in rows {
-            let (id_str, chunk_str, asset_str, mod_str, sig_str, blob) =
+            let (id_str, chunk_str, asset_str, mod_str, blob) =
                 r.map_err(|e| StorageError::Database(e.to_string()))?;
-            let (sig, matches) = match cached_sig {
-                Some((ref prev_str, ref prev_sig, prev_match)) if *prev_str == sig_str => {
-                    (prev_sig.clone(), prev_match)
-                }
-                _ => {
-                    let parsed: VectorSignature =
-                        serde_json::from_str(&sig_str).unwrap_or_else(|_| target_sig.clone());
-                    let is_match = parsed == *target_sig;
-                    cached_sig = Some((sig_str, parsed.clone(), is_match));
-                    (parsed, is_match)
-                }
-            };
-            if !matches {
-                continue;
-            }
             let embedding: Vec<f32> = blob
                 .as_chunks::<4>()
                 .0
@@ -101,10 +127,10 @@ impl SqliteStorage {
                 chunk_id: Uuid::parse_str(&chunk_str).unwrap_or_default(),
                 asset_id: Uuid::parse_str(&asset_str).unwrap_or_default(),
                 modality,
-                signature: sig,
+                signature: target_sig.clone(),
                 embedding,
             });
         }
-        Ok(results)
     }
+    Ok(results)
 }

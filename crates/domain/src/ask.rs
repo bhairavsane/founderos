@@ -20,6 +20,12 @@ pub struct SourceChunk {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum AskStreamEvent {
     Sources { chunks: Vec<SourceChunk> },
+    #[serde(rename_all = "camelCase")]
+    Status {
+        model: String,
+        used_fallback: bool,
+        warning: Option<String>,
+    },
     Token { text: String },
     Done { cancelled: bool },
     Error { code: String, message: String },

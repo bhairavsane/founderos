@@ -1,5 +1,6 @@
 import React from 'react';
 import { SearchResultItem } from '../types.ts';
+import { FileTypeBadge } from './ui/FileTypeBadge';
 
 interface HUDPreviewPaneProps {
   item: SearchResultItem | null;
@@ -17,8 +18,11 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({ item }) => {
   return (
     <div style={{ flex: 1, borderLeft: '1px solid var(--border)', background: '#0a0d14', padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
       <div>
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', wordBreak: 'break-all' }}>
-          {item.fileName}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <FileTypeBadge fileName={item.fileName} showLabel iconSize={14} />
+          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', wordBreak: 'break-all' }}>
+            {item.fileName}
+          </div>
         </div>
         <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '4px', wordBreak: 'break-all' }}>
           {item.filePath}

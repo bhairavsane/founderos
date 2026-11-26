@@ -98,6 +98,16 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   }, [saveRecent]);
 
   useEffect(() => {
+    inputRef.current?.focus();
+    const handleFocusSearch = () => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener('founderos:focus-search', handleFocusSearch);
+    return () => window.removeEventListener('founderos:focus-search', handleFocusSearch);
+  }, []);
+
+  useEffect(() => {
     const handler = setTimeout(() => executeSearch(query, activeModality), 80);
     return () => clearTimeout(handler);
   }, [query, activeModality, executeSearch]);
@@ -201,6 +211,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
           primaryResults={primaryResults}
           relatedResults={relatedResults}
           selectedId={selectedId}
+          highlightQuery={query}
           onSelect={setSelectedId}
           onPreview={setPreviewItem}
         />

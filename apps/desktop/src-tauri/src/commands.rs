@@ -87,31 +87,127 @@ pub async fn ask(
     })
 }
 
+fn map_asset_dto(a: founderos_domain::Asset) -> AssetItemDto {
+    let status = match a.status {
+        founderos_domain::AssetStatus::Indexed => "indexed",
+        founderos_domain::AssetStatus::Processing => "processing",
+        founderos_domain::AssetStatus::Failed => "failed",
+        founderos_domain::AssetStatus::Pending => "pending",
+    };
+    AssetItemDto {
+        id: a.id.to_string(),
+        file_name: a.file_name,
+        file_path: a.file_path,
+        mime_type: a.mime_type,
+        file_size: a.file_size,
+        status: status.to_string(),
+        indexed_at: a
+            .indexed_at
+            .unwrap_or(a.modified_at)
+            .format("%Y-%m-%d %H:%M")
+            .to_string(),
+    }
+}
+
 #[tauri::command]
 pub async fn list_assets(
     storage: tauri::State<'_, founderos_storage::SqliteStorage>,
 ) -> Result<Vec<AssetItemDto>, String> {
-    let assets = storage.list_all_assets().map_err(|e| e.to_string())?;
-    Ok(assets
-        .into_iter()
-        .map(|a| {
-            let status = match a.status {
-                founderos_domain::AssetStatus::Indexed => "indexed",
-                founderos_domain::AssetStatus::Processing => "processing",
-                founderos_domain::AssetStatus::Failed => "failed",
-                founderos_domain::AssetStatus::Pending => "pending",
-            };
-            AssetItemDto {
-                id: a.id.to_string(),
-                file_name: a.file_name,
-                file_path: a.file_path,
-                mime_type: a.mime_type,
-                file_size: a.file_size,
-                status: status.to_string(),
-                indexed_at: a.modified_at.format("%Y-%m-%d %H:%M").to_string(),
+    let s = storage.inner().clone();
+    let assets = tokio::task::spawn_blocking(move || s.list_all_assets())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(assets.into_iter().map(map_asset_dto).collect())
+}
+
+#[tauri::command]
+pub async fn list_assets_page(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    offset: usize,
+    limit: usize,
+    search: Option<String>,
+    category: Option<String>,
+    folder_prefix: Option<String>,
+) -> Result<AssetPageDto, String> {
+    let s = storage.inner().clone();
+    let page = tokio::task::spawn_blocking(move || {
+        s.query_assets_page(
+            offset,
+            limit.clamp(1, 200),
+            search.as_deref(),
+            category.as_deref(),
+            folder_prefix.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    Ok(AssetPageDto {
+        items: page.items.into_iter().map(map_asset_dto).collect(),
+        total: page.total,
+    })
+}
+
+#[tauri::command]
+pub async fn get_library_summary(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+) -> Result<founderos_storage::LibrarySummary, String> {
+    let s = storage.inner().clone();
+    tokio::task::spawn_blocking(move || s.query_library_summary())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_attention_assets(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+) -> Result<Vec<AssetItemDto>, String> {
+    let s = storage.inner().clone();
+    let list = tokio::task::spawn_blocking(move || s.list_attention_assets(100))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(list.into_iter().map(map_asset_dto).collect())
+}
+
+#[tauri::command]
+pub async fn clean_index_bloat(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    vector_repo: tauri::State<'_, Arc<founderos_storage::InMemoryVectorStore>>,
+    sig: tauri::State<'_, founderos_domain::VectorSignature>,
+    startup_status: tauri::State<'_, SharedStartupStatus>,
+) -> Result<founderos_storage::CleanupReport, String> {
+    let s = storage.inner().clone();
+    let vr = vector_repo.inner().clone();
+    let target_sig = sig.inner().clone();
+    let ss = startup_status.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let report = s.clean_index_bloat().map_err(|e| e.to_string())?;
+        if let Ok(vecs) = s.load_vectors_by_signature(&target_sig) {
+            if let Ok(count) = vr.replace_records(vecs) {
+                if let Ok(mut guard) = ss.0.write() {
+                    guard.vector_count = count;
+                    guard.vectors_loaded = true;
+                }
             }
-        })
-        .collect())
+        }
+        Ok(report)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn get_startup_status(
+    startup_status: tauri::State<'_, SharedStartupStatus>,
+) -> StartupStatusPayload {
+    startup_status
+        .0
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default()
 }
 
 #[tauri::command]

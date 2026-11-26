@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import { HomeUnifiedInput, UnifiedMode } from './home/HomeUnifiedInput';
 import { classifyQueryIntent } from '../services/queryIntent';
 import { searchFounderOS, askStream, cancelAsk, openSourceFile } from '../services/api';
-import { Modality, SearchResultItem } from '../types';
+import { Modality, ModelConfigState, SearchResultItem } from '../types';
 import { SearchModalityTabs } from './search/SearchModalityTabs';
 import { SearchResultList } from './search/SearchResultList';
 import { SearchResultPreviewModal } from './SearchResultPreviewModal';
@@ -10,8 +10,13 @@ import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { SplitTokenBuffer } from '../services/citationParser';
 import { FounderOSMark, Sparkles } from './Icons';
+import { ChatHealthPill } from './ui/ChatHealthPill';
 
-export const Home: React.FC = () => {
+interface HomeProps {
+  modelStatus?: ModelConfigState | null;
+}
+
+export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<UnifiedMode>('auto');
   const [activeView, setActiveView] = useState<'idle' | 'search' | 'ask'>('idle');
@@ -48,13 +53,28 @@ export const Home: React.FC = () => {
     setActiveView('ask');
     const reqId = `home-ask-${Date.now()}`;
     setActiveReqId(reqId);
-    setAskMessage({ id: reqId, sender: 'assistant', text: '', sources: [], isStreaming: true });
+    setAskMessage({
+      id: reqId,
+      sender: 'assistant',
+      text: '',
+      sources: [],
+      isStreaming: true,
+      modelUsed: modelStatus?.chatModel,
+    });
     tokenBufferRef.current = new SplitTokenBuffer();
 
     await askStream(reqId, q, (event) => {
       setAskMessage((prev) => {
         if (!prev || prev.id !== reqId) return prev;
         if (event.type === 'sources') return { ...prev, sources: event.chunks };
+        if (event.type === 'status') {
+          return {
+            ...prev,
+            modelUsed: event.model,
+            usedFallback: event.usedFallback,
+            warning: event.warning ?? null,
+          };
+        }
         if (event.type === 'token') {
           const t = tokenBufferRef.current?.processToken(event.text) ?? event.text;
           return { ...prev, text: prev.text + t };
@@ -69,8 +89,8 @@ export const Home: React.FC = () => {
         return prev;
       });
       if (event.type === 'done' || event.type === 'error') setActiveReqId(null);
-    });
-  }, []);
+    }, modelStatus?.chatModel);
+  }, [modelStatus?.chatModel]);
 
   const handleSubmit = () => {
     const trimmed = query.trim();
@@ -91,16 +111,17 @@ export const Home: React.FC = () => {
 
   return (
     <div style={{ padding: '40px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+      <div style={{ textAlign: 'center', marginBottom: '28px' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
           <FounderOSMark size={32} />
           <span style={{ fontSize: '24px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
             FounderOS
           </span>
         </div>
-        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: 0 }}>
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: '0 0 10px' }}>
           Search files or ask questions across your private knowledge
         </p>
+        <ChatHealthPill modelStatus={modelStatus} />
       </div>
 
       <HomeUnifiedInput
@@ -152,6 +173,7 @@ export const Home: React.FC = () => {
             primaryResults={primaryResults}
             relatedResults={relatedResults}
             selectedId={selectedId}
+            highlightQuery={query}
             onSelect={setSelectedId}
             onPreview={setPreviewItem}
           />

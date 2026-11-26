@@ -1,3 +1,5 @@
+import { AssetItem } from '../types';
+
 let tauriInvoke: (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null = null;
 
 function isTauri(): boolean {
@@ -31,18 +33,35 @@ export interface ProjectorInfo {
   expected_path: string;
 }
 
+export interface AssetPageResponse {
+  items: AssetItem[];
+  total: number;
+}
+
+export interface LibrarySummaryResponse {
+  totalAssets: number;
+  docsCount: number;
+  mediaCount: number;
+  attentionCount: number;
+  bloatCount: number;
+  folders: FolderSourceInfo[];
+}
+
+export interface CleanupReportResponse {
+  removedDuplicates: number;
+  removedBloat: number;
+  removedCorruptChunks: number;
+}
+
 export async function pickFolder(): Promise<string | null> {
   const invoke = await getInvoke();
   if (invoke) {
     try {
-      const res = await invoke<string | null>('pick_folder');
-      return res;
+      return await invoke<string | null>('pick_folder');
     } catch {
-      // Fallback
+      return null;
     }
   }
-
-  // Web API fallback
   if (typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
     try {
       const handle = await (window as unknown as { showDirectoryPicker: () => Promise<{ name: string }> }).showDirectoryPicker();
@@ -51,8 +70,63 @@ export async function pickFolder(): Promise<string | null> {
       return null;
     }
   }
-
   return null;
+}
+
+export async function pickModelFile(): Promise<string | null> {
+  const invoke = await getInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<string | null>('pick_model_file');
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAssetsPage(
+  offset: number,
+  limit: number,
+  search?: string,
+  category?: string,
+  folderPrefix?: string | null
+): Promise<AssetPageResponse> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    return invoke<AssetPageResponse>('list_assets_page', {
+      offset,
+      limit,
+      search: search || null,
+      category: category && category !== 'all' ? category : null,
+      folderPrefix: folderPrefix || null,
+    });
+  }
+  return { items: [], total: 0 };
+}
+
+export async function fetchLibrarySummary(): Promise<LibrarySummaryResponse | null> {
+  const invoke = await getInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<LibrarySummaryResponse>('get_library_summary');
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAttentionAssets(): Promise<AssetItem[]> {
+  const invoke = await getInvoke();
+  if (!invoke) return [];
+  try {
+    return await invoke<AssetItem[]>('get_attention_assets');
+  } catch {
+    return [];
+  }
+}
+
+export async function cleanIndexBloat(): Promise<CleanupReportResponse | null> {
+  const invoke = await getInvoke();
+  if (!invoke) return null;
+  return invoke<CleanupReportResponse>('clean_index_bloat');
 }
 
 export async function fetchFolderSources(): Promise<FolderSourceInfo[]> {

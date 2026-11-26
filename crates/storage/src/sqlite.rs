@@ -10,21 +10,35 @@ pub type ChunkLocation = (Option<u32>, Option<f64>, Option<f64>);
 #[derive(Clone)]
 pub struct SqliteStorage {
     pub(crate) conn: Arc<Mutex<Connection>>,
+    pub(crate) db_path: Option<String>,
 }
 
 impl SqliteStorage {
     pub fn open_in_memory() -> Result<Self, StorageError> {
         let conn = Connection::open_in_memory().map_err(|e| StorageError::Database(e.to_string()))?;
-        let storage = Self { conn: Arc::new(Mutex::new(conn)) };
+        let storage = Self {
+            conn: Arc::new(Mutex::new(conn)),
+            db_path: None,
+        };
         storage.initialize_schema()?;
         Ok(storage)
     }
 
     pub fn open(path: &str) -> Result<Self, StorageError> {
         let conn = Connection::open(path).map_err(|e| StorageError::Database(e.to_string()))?;
-        let storage = Self { conn: Arc::new(Mutex::new(conn)) };
+        let storage = Self {
+            conn: Arc::new(Mutex::new(conn)),
+            db_path: Some(path.to_string()),
+        };
         storage.initialize_schema()?;
         Ok(storage)
+    }
+
+    pub(crate) fn open_reader(&self) -> Option<Connection> {
+        let path = self.db_path.as_deref()?;
+        let conn = Connection::open(path).ok()?;
+        let _ = Self::configure_connection(&conn);
+        Some(conn)
     }
 
     fn initialize_schema(&self) -> Result<(), StorageError> {
@@ -48,11 +62,19 @@ impl SqliteStorage {
                 modality TEXT NOT NULL, signature TEXT NOT NULL, embedding BLOB NOT NULL,
                 FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
             );
-            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
-                chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61'
-            );",
+            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61');",
         ).map_err(|e| StorageError::Database(e.to_string()))?;
         Ok(())
+    }
+
+    pub fn ensure_indexes(&self) -> Result<(), StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_vectors_signature ON vectors(signature);
+             CREATE INDEX IF NOT EXISTS idx_assets_file_path ON assets(file_path);
+             CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);
+             CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON chunks(asset_id);",
+        ).map_err(|e| StorageError::Database(e.to_string()))
     }
 
     pub fn insert_asset(&self, asset: &Asset) -> Result<(), StorageError> {
@@ -112,31 +134,6 @@ impl SqliteStorage {
     pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
         crate::fts::search_fts_internal(&conn, query, limit)
-    }
-
-    pub fn get_chunk_text(&self, chunk_id: &Uuid) -> Result<Option<String>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn.prepare("SELECT text_content FROM chunks WHERE id = ?1")
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut rows = stmt.query_map(params![chunk_id.to_string()], |row| row.get(0))
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        match rows.next() {
-            Some(Ok(text)) => Ok(text),
-            _ => Ok(None),
-        }
-    }
-
-    pub fn get_chunk_location(&self, chunk_id: &Uuid) -> Result<ChunkLocation, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn.prepare("SELECT page_number, timestamp_start, timestamp_end FROM chunks WHERE id = ?1")
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut rows = stmt.query_map(params![chunk_id.to_string()], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-        }).map_err(|e| StorageError::Database(e.to_string()))?;
-        match rows.next() {
-            Some(Ok(tuple)) => Ok(tuple),
-            _ => Ok((None, None, None)),
-        }
     }
 
     pub fn get_asset(&self, id: &Uuid) -> Result<Option<Asset>, StorageError> {
@@ -226,10 +223,14 @@ impl SqliteStorage {
     pub fn delete_asset(&self, id: &Uuid) -> Result<(), StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
         let s = id.to_string();
-        let _ = conn.execute("DELETE FROM chunks_fts WHERE asset_id = ?1", params![s]);
-        let _ = conn.execute("DELETE FROM vectors WHERE asset_id = ?1", params![s]);
-        let _ = conn.execute("DELETE FROM chunks WHERE asset_id = ?1", params![s]);
-        let _ = conn.execute("DELETE FROM assets WHERE id = ?1", params![s]);
+        for sql in [
+            "DELETE FROM chunks_fts WHERE asset_id = ?1",
+            "DELETE FROM vectors WHERE asset_id = ?1",
+            "DELETE FROM chunks WHERE asset_id = ?1",
+            "DELETE FROM assets WHERE id = ?1",
+        ] {
+            let _ = conn.execute(sql, params![s]);
+        }
         Ok(())
     }
 }

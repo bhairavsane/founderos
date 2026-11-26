@@ -2,17 +2,23 @@ import React, { useState, useRef, useEffect } from 'react';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
 import { SplitTokenBuffer } from '../services/citationParser.ts';
 import { classifyQueryIntent } from '../services/queryIntent.ts';
+import { ModelConfigState } from '../types';
 import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { AskInputBar } from './ask/AskInputBar';
+import { ChatHealthPill } from './ui/ChatHealthPill';
 
 interface AskFounderOSProps {
   initialQuery?: string;
+  modelStatus?: ModelConfigState | null;
+  onModelChange?: () => void;
   onNavigateToSearch?: (query: string) => void;
 }
 
 export const AskFounderOS: React.FC<AskFounderOSProps> = ({
   initialQuery = '',
+  modelStatus = null,
+  onModelChange,
   onNavigateToSearch,
 }) => {
   const [input, setInput] = useState(initialQuery);
@@ -70,6 +76,7 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
       text: '',
       sources: [],
       isStreaming: true,
+      modelUsed: modelStatus?.chatModel,
     };
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
@@ -82,10 +89,16 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
       setMessages((prev) =>
         prev.map((m) => {
           if (m.id !== reqId) return m;
-
           switch (event.type) {
             case 'sources':
               return { ...m, sources: event.chunks };
+            case 'status':
+              return {
+                ...m,
+                modelUsed: event.model,
+                usedFallback: event.usedFallback,
+                warning: event.warning ?? null,
+              };
             case 'token': {
               const processed = tokenBuffer.processToken(event.text);
               return { ...m, text: m.text + processed };
@@ -109,7 +122,7 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
       if (event.type === 'done' || event.type === 'error') {
         setActiveRequestId(null);
       }
-    });
+    }, modelStatus?.chatModel);
   };
 
   const handleCancel = async () => {
@@ -126,13 +139,16 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
 
   return (
     <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
-          Ask FounderOS
-        </h1>
-        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
-          Conversational intelligence grounded in private company documents and media.
-        </p>
+      <div style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
+            Ask FounderOS
+          </h1>
+          <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px', marginBottom: 0 }}>
+            Conversational intelligence grounded in private company documents and media.
+          </p>
+        </div>
+        <ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={onModelChange} />
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px', paddingRight: '8px', minHeight: 0 }}>

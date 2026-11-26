@@ -36,6 +36,12 @@ export const HomeUnifiedInput: React.FC<HomeUnifiedInputProps> = ({
 
   useEffect(() => {
     inputRef.current?.focus();
+    const handleFocusSearch = () => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
+    window.addEventListener('founderos:focus-search', handleFocusSearch);
+    return () => window.removeEventListener('founderos:focus-search', handleFocusSearch);
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

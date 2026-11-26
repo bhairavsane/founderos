@@ -68,23 +68,22 @@ pub fn build_fts_query(active: &[String], conjunction: &str) -> String {
         .join(conjunction)
 }
 
-pub fn search_fts_internal(
+fn run_fts_query(
     conn: &Connection,
-    query: &str,
+    match_expr: &str,
     limit: usize,
 ) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
-    let active = extract_active_keywords(query);
-    let match_expr = build_fts_query(&active, " AND ");
-    let match_expr = if match_expr.is_empty() {
-        query.to_string()
-    } else {
-        match_expr
-    };
-
     let mut stmt = conn
         .prepare(
-            "SELECT chunk_id, asset_id, bm25(chunks_fts) as rank, content FROM chunks_fts
-             WHERE chunks_fts MATCH ?1 ORDER BY rank ASC LIMIT ?2",
+            "SELECT f.chunk_id, f.asset_id, bm25(chunks_fts) as rank, f.content
+             FROM chunks_fts f
+             JOIN assets a ON a.id = f.asset_id
+             WHERE chunks_fts MATCH ?1
+               AND a.file_name NOT LIKE '%.pyc'
+               AND a.file_name NOT LIKE '%.pyo'
+               AND a.file_path NOT LIKE '%\\venv\\%'
+               AND a.file_path NOT LIKE '%\\site-packages\\%'
+             ORDER BY rank ASC LIMIT ?2",
         )
         .map_err(|e| StorageError::Database(e.to_string()))?;
 
@@ -103,22 +102,48 @@ pub fn search_fts_internal(
         })
         .map_err(|e| StorageError::Database(e.to_string()))?;
 
-    let mut results = Vec::new();
+    let mut out = Vec::new();
     for r in rows {
-        results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+        out.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+    }
+    Ok(out)
+}
+
+pub fn search_fts_internal(
+    conn: &Connection,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
+    let active = extract_active_keywords(query);
+    let and_expr = build_fts_query(&active, " AND ");
+    let primary_expr = if and_expr.is_empty() {
+        query.to_string()
+    } else {
+        and_expr
+    };
+
+    let mut combined = run_fts_query(conn, &primary_expr, limit).unwrap_or_default();
+    let mut seen: std::collections::HashSet<Uuid> = combined.iter().map(|i| i.1).collect();
+
+    if combined.len() < limit && active.len() > 1 {
+        let or_expr = build_fts_query(&active, " OR ");
+        for item in run_fts_query(conn, &or_expr, limit).unwrap_or_default() {
+            if seen.insert(item.1) {
+                combined.push(item);
+            }
+        }
     }
 
-    let mut combined = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-
-    if !active.is_empty() {
+    if combined.len() < limit && !active.is_empty() {
         let pattern = format!("%{}%", active[0]);
         let mut path_stmt = conn
             .prepare(
-                "SELECT c.id, a.id, -10.0, COALESCE(c.text_content, a.file_name)
+                "SELECT c.id, a.id, -5.0, COALESCE(c.text_content, a.file_name)
                  FROM assets a
                  LEFT JOIN chunks c ON c.asset_id = a.id AND c.chunk_index = 0
-                 WHERE a.file_path LIKE ?1 OR a.file_name LIKE ?1
+                 WHERE a.file_name LIKE ?1
+                   AND a.file_name NOT LIKE '%.pyc'
+                   AND a.file_name NOT LIKE '%.pyo'
                  LIMIT ?2",
             )
             .map_err(|e| StorageError::Database(e.to_string()))?;
@@ -139,15 +164,9 @@ pub fn search_fts_internal(
 
         for r in path_rows {
             let item = r.map_err(|e| StorageError::Database(e.to_string()))?;
-            seen.insert(item.1);
-            combined.push(item);
-        }
-    }
-
-    for item in results {
-        if !seen.contains(&item.1) {
-            seen.insert(item.1);
-            combined.push(item);
+            if seen.insert(item.1) {
+                combined.push(item);
+            }
         }
     }
 

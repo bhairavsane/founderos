@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IndexingProgress, IndexingStage } from '../types';
+import { IndexingProgress, IndexingStage, StartupStatus } from '../types';
 import { ProgressRing, Popover, Dialog, Tooltip } from './ui';
 import { pauseIndexing, resumeIndexing, cancelIndexing, listenToIndexingProgress } from '../services/api';
 import { IndexingPopoverContent } from './IndexingPopoverContent';
@@ -7,6 +7,8 @@ import { IndexingPopoverContent } from './IndexingPopoverContent';
 interface IndexingStatusPillProps {
   isCollapsed?: boolean;
   initialOpen?: boolean;
+  liveProgress?: IndexingProgress | null;
+  startupStatus?: StartupStatus | null;
   fixtureProgress?: IndexingProgress | null;
   onViewDetails?: () => void;
   onRetry?: () => void;
@@ -31,45 +33,56 @@ function getPlainStageText(stage: IndexingStage): string {
 export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
   isCollapsed = false,
   initialOpen = false,
-  fixtureProgress = null,
+  liveProgress,
+  startupStatus,
+  fixtureProgress,
   onViewDetails,
   onRetry,
   forceTooltip = false,
   isModelSetupReady = true,
 }) => {
-  const [progress, setProgress] = useState<IndexingProgress | null>(fixtureProgress);
+  const [subscribedProgress, setSubscribedProgress] = useState<IndexingProgress | null>(null);
   const [isPopoverOpen, setIsPopoverOpen] = useState(initialOpen);
   const [showCancelDialog, setShowCancelDialog] = useState(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cancelConfirm') === 'true'
   );
 
   useEffect(() => {
-    if (fixtureProgress !== undefined) {
-      setProgress(fixtureProgress);
+    if (fixtureProgress !== undefined && fixtureProgress !== null) {
+      return;
+    }
+    if (liveProgress !== undefined) {
       return;
     }
     let unlisten: (() => void) | undefined;
     listenToIndexingProgress((prog) => {
-      setProgress(prog);
+      setSubscribedProgress(prog);
     }).then((fn) => {
       unlisten = fn;
     });
     return () => {
       if (unlisten) unlisten();
     };
-  }, [fixtureProgress]);
+  }, [fixtureProgress, liveProgress]);
+
+  const progress = fixtureProgress !== undefined && fixtureProgress !== null
+    ? fixtureProgress
+    : liveProgress !== undefined
+      ? liveProgress
+      : subscribedProgress;
 
   const isRunning = progress?.state === 'running';
   const isPaused = progress?.state === 'paused';
   const isFailed = progress?.state === 'failed';
   const isActive = isRunning || isPaused;
   const stageLabel = progress ? getPlainStageText(progress.stage) : 'Reading';
+  const isHydrating = Boolean(startupStatus && !startupStatus.vectorsLoaded);
 
   const pct = progress && progress.bytesTotal && progress.bytesTotal > 0
     ? Math.min(100, Math.round((progress.bytesDone / progress.bytesTotal) * 100))
     : progress?.filesTotal && progress.filesTotal > 0
-    ? Math.min(100, Math.round((progress.filesDone / progress.filesTotal) * 100))
-    : 0;
+      ? Math.min(100, Math.round((progress.filesDone / progress.filesTotal) * 100))
+      : 0;
 
   const handlePauseResume = async () => {
     if (!progress) return;
@@ -89,16 +102,21 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
 
   const getPillLabel = () => {
     if (isPaused) return 'Paused';
-    if (isRunning) return `Indexing ${pct}%`;
+    if (isRunning) {
+      if (progress?.stage === 'scanning' && !progress?.filesTotal) return 'Scanning folder...';
+      return `Indexing ${pct}%`;
+    }
     if (isFailed) return `${progress?.failed || 0} files need attention`;
+    if (isHydrating) return 'Loading index...';
     if (!isModelSetupReady) return 'Setup needed';
     return 'Up to date';
   };
 
   const getTooltipText = () => {
     if (isPaused) return `Paused (${pct}%)`;
-    if (isRunning) return `Indexing ${pct}% · ${stageLabel}`;
+    if (isRunning) return `${getPillLabel()} · ${stageLabel}`;
     if (isFailed) return `${progress?.failed || 0} files need attention`;
+    if (isHydrating) return 'Loading vector search index in background';
     if (!isModelSetupReady) return 'Setup needed';
     return 'Everything is indexed and ready to search.';
   };
@@ -129,10 +147,8 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
       }}
       onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
       onMouseLeave={(e) => { if (!isPopoverOpen) e.currentTarget.style.background = 'transparent'; }}
-      onFocus={(e) => { e.currentTarget.style.boxShadow = 'var(--color-focus-ring)'; }}
-      onBlur={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
         {isActive ? (
           <ProgressRing value={pct} size={16} strokeWidth={2} isPaused={isPaused} />
         ) : (
@@ -142,20 +158,24 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
               width: '8px',
               height: '8px',
               borderRadius: 'var(--radius-full)',
-              background: (!isModelSetupReady || isFailed) ? 'var(--color-secondary)' : 'var(--color-success)',
+              background: isHydrating
+                ? 'var(--color-accent)'
+                : (!isModelSetupReady || isFailed)
+                  ? 'var(--color-warning)'
+                  : 'var(--color-success)',
               boxShadow: (!isModelSetupReady || isFailed) ? 'none' : '0 0 6px rgba(16, 185, 129, 0.4)',
               flexShrink: 0,
             }}
           />
         )}
         {!isCollapsed && (
-          <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>
+          <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {getPillLabel()}
           </span>
         )}
       </div>
       {!isCollapsed && (
-        <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
+        <span style={{ fontSize: '11px', color: 'var(--color-secondary)', flexShrink: 0 }}>
           {isPaused ? `${pct}%` : isRunning ? stageLabel : ''}
         </span>
       )}

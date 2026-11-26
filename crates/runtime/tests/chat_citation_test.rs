@@ -85,3 +85,10 @@ fn test_dev_prompt_dump_tacitly_and_kautilai() {
         eprintln!("[DEV_PROMPT_DUMP query=\"kautilai ai interviewer\"]\n{kautilai_prompt}\n[/DEV_PROMPT_DUMP]");
     }
 }
+
+#[test]
+fn test_strips_think_blocks_from_reasoning_models() {
+    let raw = "<think>Let me analyze the context carefully...</think>\n\nRevenue grew 25% YoY [1].\n\nSources:\n[Source: q3.pdf]";
+    let cleaned = founderos_runtime::chat_adapter::clean_model_answer(raw);
+    assert_eq!(cleaned, "Revenue grew 25% YoY [1].");
+}

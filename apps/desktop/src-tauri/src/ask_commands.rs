@@ -1,4 +1,4 @@
-use crate::dto::ActiveAskStreams;
+use crate::dto::{ActiveAskStreams, SelectedChatModel};
 use founderos_domain::AskStreamEvent;
 use founderos_pipeline::{HybridRetriever, RAGService};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,15 +9,23 @@ use tauri::ipc::Channel;
 pub async fn ask_stream(
     request_id: String,
     question: String,
+    model_name: Option<String>,
     on_event: Channel<AskStreamEvent>,
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
     active_streams: tauri::State<'_, ActiveAskStreams>,
+    selected_chat_model: tauri::State<'_, SelectedChatModel>,
 ) -> Result<(), String> {
     let cancel_flag = Arc::new(AtomicBool::new(false));
     {
         let mut map = active_streams.0.lock().map_err(|e| e.to_string())?;
         map.insert(request_id.clone(), cancel_flag.clone());
     }
+
+    let chosen_model = model_name
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| selected_chat_model.0.read().ok().and_then(|g| g.clone()))
+        .unwrap_or_else(|| "auto".to_string());
 
     let adapter = Arc::new(founderos_runtime::OllamaChatAdapter::new(
         crate::OLLAMA_BASE_URL.to_string(),
@@ -28,7 +36,7 @@ pub async fn ask_stream(
 
     tokio::spawn(async move {
         let res = rag
-            .ask_stream(&question, cancel_flag, |event| {
+            .ask_stream_with_model(&question, &chosen_model, cancel_flag, |event| {
                 on_event
                     .send(event)
                     .map_err(|e| founderos_pipeline::PipelineError::Search(e.to_string()))

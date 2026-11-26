@@ -1,17 +1,11 @@
 use crate::error::PipelineError;
+use crate::rag_ask::emit_fallback_tokens;
 use crate::rag_formatter::*;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{AskStreamEvent, Citation, CitationType, SearchQuery, SourceChunk};
-use serde::{Deserialize, Serialize};
+use crate::snippet_extract::is_corrupt_or_binary_text;
+use founderos_domain::{AskStreamEvent, SearchQuery, SourceChunk};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct GroundedAnswer {
-    pub answer: String,
-    pub citations: Vec<Citation>,
-    pub retrieved_count: usize,
-}
 
 pub struct RAGService {
     retriever: Arc<HybridRetriever>,
@@ -36,9 +30,31 @@ impl RAGService {
         }
     }
 
+    pub(crate) fn retriever(&self) -> &Arc<HybridRetriever> {
+        &self.retriever
+    }
+
+    pub(crate) fn chat_adapter(&self) -> Option<&Arc<dyn founderos_runtime::ChatAdapter>> {
+        self.chat_adapter.as_ref()
+    }
+
     pub async fn ask_stream<F>(
         &self,
         question: &str,
+        is_cancelled: Arc<AtomicBool>,
+        on_event: F,
+    ) -> Result<(), PipelineError>
+    where
+        F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
+    {
+        self.ask_stream_with_model(question, "auto", is_cancelled, on_event)
+            .await
+    }
+
+    pub async fn ask_stream_with_model<F>(
+        &self,
+        question: &str,
+        model: &str,
         is_cancelled: Arc<AtomicBool>,
         mut on_event: F,
     ) -> Result<(), PipelineError>
@@ -58,7 +74,6 @@ impl RAGService {
 
         let query = SearchQuery::new_text(trimmed);
         let results = self.retriever.search(&query).await?;
-
         if results.is_empty() {
             on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
             let msg = format!(
@@ -72,6 +87,7 @@ impl RAGService {
 
         let raw_chunks: Vec<SourceChunk> = results
             .iter()
+            .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
             .map(|r| {
                 let loc = self
                     .retriever
@@ -92,16 +108,19 @@ impl RAGService {
                 }
             })
             .collect();
-        let chunks = deduplicate_chunks(raw_chunks, 2, 5);
+        let chunks = deduplicate_chunks(raw_chunks, 1, 6);
 
-        // 1. Emit Sources event FIRST
         on_event(AskStreamEvent::Sources {
             chunks: chunks.clone(),
         })?;
 
-        // 2. Evidence sufficiency check (R3)
         match check_evidence_sufficiency(&chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {
+                on_event(AskStreamEvent::Status {
+                    model: "Index Metadata".to_string(),
+                    used_fallback: false,
+                    warning: None,
+                })?;
                 let msg = format!(
                     "I found {count} image/media file(s) with matching names ({}), but they have no text to answer from.",
                     names.join(", ")
@@ -111,103 +130,88 @@ impl RAGService {
                 return Ok(());
             }
             EvidenceSufficiency::WeakEvidence { .. } => {
-                let msg = "I could not find this in your files.".to_string();
-                on_event(AskStreamEvent::Token { text: msg })?;
+                on_event(AskStreamEvent::Status {
+                    model: "Relevance Filter".to_string(),
+                    used_fallback: false,
+                    warning: None,
+                })?;
+                on_event(AskStreamEvent::Token {
+                    text: "I could not find this in your files.".to_string(),
+                })?;
                 on_event(AskStreamEvent::Done { cancelled: false })?;
                 return Ok(());
             }
             EvidenceSufficiency::Sufficient => {}
         }
 
-        // 3. Stream tokens with citation markers
-        let full_text = if let Some(ref adapter) = self.chat_adapter {
-            let context_chunks: Vec<String> = chunks.iter().map(format_chunk_context).collect();
-            let citations: Vec<Citation> = chunks
-                .iter()
-                .map(|c| {
-                    let citation_type = match c.modality {
-                        founderos_domain::Modality::Audio | founderos_domain::Modality::Video => {
-                            CitationType::Derived
-                        }
-                        _ => CitationType::Native,
-                    };
-                    Citation {
-                        asset_id: uuid::Uuid::parse_str(&c.asset_id).unwrap_or_default(),
-                        file_name: c.display_name.clone(),
-                        file_path: c.file_path.clone(),
-                        citation_type,
-                        evidence_detail: c.excerpt.clone(),
-                        page_number: c.page_number,
-                        timestamp_start: c.timestamp_start,
-                        timestamp_end: c.timestamp_end,
-                    }
-                })
-                .collect();
-            adapter
-                .generate_answer("auto", trimmed, &context_chunks, &[], &citations)
-                .await
-                .unwrap_or_else(|_| synthesize_stream_text(trimmed, &chunks))
-        } else {
-            synthesize_stream_text(trimmed, &chunks)
-        };
-        let tokens = tokenize_text(&full_text);
+        self.stream_answer_tokens(trimmed, model, &chunks, &is_cancelled, &mut on_event)
+            .await?;
 
-        for token in tokens {
-            if is_cancelled.load(Ordering::Relaxed) {
-                on_event(AskStreamEvent::Done { cancelled: true })?;
-                return Ok(());
-            }
-            on_event(AskStreamEvent::Token { text: token })?;
-            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        }
-
-        on_event(AskStreamEvent::Done { cancelled: false })?;
+        let cancelled = is_cancelled.load(Ordering::Relaxed);
+        on_event(AskStreamEvent::Done { cancelled })?;
         Ok(())
     }
 
-    pub async fn ask(&self, question: &str) -> Result<GroundedAnswer, PipelineError> {
-        let trimmed = question.trim();
-        if trimmed.is_empty() {
-            return Ok(GroundedAnswer {
-                answer: "Please enter a question to query your indexed memory.".to_string(),
-                citations: Vec::new(),
-                retrieved_count: 0,
-            });
-        }
+    async fn stream_answer_tokens<F>(
+        &self,
+        question: &str,
+        model: &str,
+        chunks: &[SourceChunk],
+        is_cancelled: &Arc<AtomicBool>,
+        on_event: &mut F,
+    ) -> Result<(), PipelineError>
+    where
+        F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
+    {
+        if let Some(ref adapter) = self.chat_adapter {
+            let chosen_model = adapter.resolve_model(model).await;
+            let context_chunks: Vec<String> = chunks.iter().map(format_chunk_context).collect();
+            on_event(AskStreamEvent::Status {
+                model: chosen_model.clone(),
+                used_fallback: false,
+                warning: None,
+            })?;
 
-        let query = SearchQuery::new_text(trimmed);
-        let results = self.retriever.search(&query).await?;
-
-        if results.is_empty() {
-            return Ok(GroundedAnswer {
-                answer: format!(
-                    "No grounded evidence found in your indexed company records for: \"{}\". Please index relevant files or recordings first.",
-                    escape_injection(trimmed)
-                ),
-                citations: Vec::new(),
-                retrieved_count: 0,
-            });
-        }
-
-        let citations = build_citations(&results);
-        let answer = if let Some(ref adapter) = self.chat_adapter {
-            let context_chunks: Vec<String> = results
-                .iter()
-                .take(5)
-                .map(|r| format!("{}: {}", r.file_name, r.snippet))
-                .collect();
-            adapter
-                .generate_answer("auto", trimmed, &context_chunks, &[], &citations)
-                .await
-                .unwrap_or_else(|_| synthesize_answer(trimmed, &results, &citations))
+            let mut forward_err: Option<PipelineError> = None;
+            let mut emit_tok = |tok: String| {
+                if forward_err.is_none() {
+                    if let Err(e) = on_event(AskStreamEvent::Token { text: tok }) {
+                        forward_err = Some(e);
+                    }
+                }
+            };
+            let stream_res = adapter
+                .generate_answer_stream(
+                    &chosen_model,
+                    question,
+                    &context_chunks,
+                    &[],
+                    is_cancelled,
+                    &mut emit_tok,
+                )
+                .await;
+            if let Some(err) = forward_err {
+                return Err(err);
+            }
+            if is_cancelled.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            if let Err(err) = stream_res {
+                on_event(AskStreamEvent::Status {
+                    model: chosen_model,
+                    used_fallback: true,
+                    warning: Some(format!("Chat model failed ({err}); showing grounded excerpts.")),
+                })?;
+                emit_fallback_tokens(on_event, is_cancelled, question, chunks).await?;
+            }
         } else {
-            synthesize_answer(trimmed, &results, &citations)
-        };
-
-        Ok(GroundedAnswer {
-            answer,
-            citations,
-            retrieved_count: results.len(),
-        })
+            on_event(AskStreamEvent::Status {
+                model: "Direct Citation".to_string(),
+                used_fallback: true,
+                warning: Some("Local chat engine offline; showing direct citation excerpts.".to_string()),
+            })?;
+            emit_fallback_tokens(on_event, is_cancelled, question, chunks).await?;
+        }
+        Ok(())
     }
 }

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
+  fetchModelStatus,
   listInstalledModels,
   downloadModel,
   cancelDownload,
@@ -7,15 +8,22 @@ import {
   listenToDownloadProgress,
   InstalledModelInfo,
 } from '../services/api';
-import { fetchProjectorStatus, ProjectorInfo } from '../services/libraryApi';
+import { fetchProjectorStatus, pickModelFile, ProjectorInfo } from '../services/libraryApi';
+import { ModelConfigState } from '../types';
 import { EngineStatusCard } from './models/EngineStatusCard';
 import { ModelWeightsCard } from './models/ModelWeightsCard';
 import { HardwareProfileSelector, HardwareProfile } from './models/HardwareProfileSelector';
 import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure';
 import { Button } from './ui/Button';
+import { ChatHealthPill } from './ui/ChatHealthPill';
 
-export const ModelsIndexing: React.FC = () => {
+interface ModelsIndexingProps {
+  onModelConfigChanged?: () => void;
+}
+
+export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigChanged }) => {
   const [models, setModels] = useState<InstalledModelInfo[]>([]);
+  const [modelStatus, setModelStatus] = useState<ModelConfigState | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [progressText, setProgressText] = useState<string>('');
@@ -33,10 +41,15 @@ export const ModelsIndexing: React.FC = () => {
     localStorage.setItem('founderos_profile', p);
   };
 
-  useEffect(() => {
-    listInstalledModels().then(setModels);
-    fetchProjectorStatus().then(setProjector);
+  const refreshAll = useCallback(() => {
+    listInstalledModels().then(setModels).catch(() => {});
+    fetchModelStatus().then(setModelStatus).catch(() => {});
+    fetchProjectorStatus().then(setProjector).catch(() => {});
+    onModelConfigChanged?.();
+  }, [onModelConfigChanged]);
 
+  useEffect(() => {
+    refreshAll();
     let unlistenFn: (() => void) | null = null;
     listenToDownloadProgress((p) => {
       const pct = typeof p.percentage === 'number' && !isNaN(p.percentage) ? p.percentage : 0;
@@ -45,21 +58,13 @@ export const ModelsIndexing: React.FC = () => {
       const tot = typeof p.totalBytes === 'number' && !isNaN(p.totalBytes) ? p.totalBytes : 0;
       const dlMb = (dl / (1024 * 1024)).toFixed(0);
       const totalMb = (tot / (1024 * 1024)).toFixed(0);
-      const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0
-        ? ` · ${p.speedMbps.toFixed(1)} MB/s`
-        : '';
+      const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0 ? ` · ${p.speedMbps.toFixed(1)} MB/s` : '';
       setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
-      if (pct >= 100 || p.status === 'complete') {
-        listInstalledModels().then(setModels);
-      }
-    }).then((fn) => {
-      unlistenFn = fn;
-    });
+      if (pct >= 100 || p.status === 'complete') refreshAll();
+    }).then((fn) => { unlistenFn = fn; });
 
-    return () => {
-      if (unlistenFn) unlistenFn();
-    };
-  }, []);
+    return () => { if (unlistenFn) unlistenFn(); };
+  }, [refreshAll]);
 
   const handleDownload = async (modelName: string) => {
     setDownloading(modelName);
@@ -73,7 +78,7 @@ export const ModelsIndexing: React.FC = () => {
         setDownloading(null);
         setProgress(0);
         setProgressText('');
-        listInstalledModels().then(setModels);
+        refreshAll();
       }, 500);
     } catch (err) {
       setDownloading(null);
@@ -83,7 +88,7 @@ export const ModelsIndexing: React.FC = () => {
       if (!msg.toLowerCase().includes('cancel')) {
         alert(`Model download failed: ${msg}`);
       }
-      listInstalledModels().then(setModels);
+      refreshAll();
     }
   };
 
@@ -94,34 +99,27 @@ export const ModelsIndexing: React.FC = () => {
       setDownloading(null);
       setProgress(0);
       setProgressText('');
-      listInstalledModels().then(setModels);
+      refreshAll();
     }
   };
 
   const handleImport = async (modelName: string) => {
-    const p = prompt(`Enter local file path to ${modelName} .gguf file:`);
-    if (!p) return;
+    const chosen = await pickModelFile();
+    if (!chosen) return;
     try {
-      await importOfflineModel(p, modelName);
-      alert('Offline weights verified and imported.');
-      listInstalledModels().then(setModels);
+      await importOfflineModel(chosen, modelName);
+      refreshAll();
     } catch (e) {
       alert(`Import failed: ${e}`);
     }
   };
 
+  const chatReady = Boolean(modelStatus?.ollamaConnected && modelStatus.availableChatModels.length > 0);
+
   return (
     <div style={{ padding: 'var(--space-8)', maxWidth: '1100px', margin: '0 auto', width: '100%' }}>
       <div style={{ marginBottom: 'var(--space-6)' }}>
-        <h1
-          style={{
-            fontSize: '28px',
-            fontWeight: 600,
-            color: 'var(--color-text)',
-            letterSpacing: '-0.02em',
-            margin: 0,
-          }}
-        >
+        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
           Models and settings
         </h1>
         <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
@@ -132,16 +130,12 @@ export const ModelsIndexing: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
         <EngineStatusCard
           category="Embedding engine"
-          modelName="EmbeddingGemma 2"
-          status={projector.is_installed ? 'Ready' : 'Text search only'}
+          modelName={modelStatus?.embeddingModel || 'EmbeddingGemma 2'}
+          status={projector.is_installed ? 'Ready' : (modelStatus?.ollamaConnected ? 'Ready' : 'Text search only')}
           description="Generates private vectors for semantic document search."
           action={
             !projector.is_installed ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}
-              >
+              <Button variant="primary" size="sm" onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}>
                 Add image and audio search (529 MB)
               </Button>
             ) : undefined
@@ -149,18 +143,10 @@ export const ModelsIndexing: React.FC = () => {
         />
         <EngineStatusCard
           category="Chat engine"
-          modelName="Llama 3.2 3B"
-          status={models.some((m) => m.name.includes('llama') && m.installed) ? 'Ready' : 'Setup needed'}
-          description="Conversational answers grounded in indexed files with citations."
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => alert('Chat engine is managed automatically on-demand.')}
-            >
-              Configure
-            </Button>
-          }
+          modelName={modelStatus?.chatModel || 'Checking Ollama...'}
+          status={chatReady ? 'Ready' : 'Setup needed'}
+          description="Conversational answers and summaries grounded in indexed files."
+          action={<ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={refreshAll} />}
         />
       </div>
 

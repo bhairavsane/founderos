@@ -28,6 +28,21 @@ impl InMemoryVectorStore {
             records: RwLock::new(valid),
         }
     }
+
+    /// Atomically replaces all stored vectors compatible with the active signature.
+    pub fn replace_records(&self, records: Vec<VectorRecord>) -> Result<usize, StorageError> {
+        let valid: Vec<VectorRecord> = records
+            .into_iter()
+            .filter(|r| r.is_compatible_with(&self.signature))
+            .collect();
+        let count = valid.len();
+        let mut store = self
+            .records
+            .write()
+            .map_err(|e| StorageError::Vector(e.to_string()))?;
+        *store = valid;
+        Ok(count)
+    }
 }
 
 #[async_trait]

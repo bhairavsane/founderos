@@ -3,7 +3,9 @@ use crate::paths::*;
 use std::path::Path;
 
 #[tauri::command]
-pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
+pub async fn get_model_status(
+    selected: tauri::State<'_, SelectedChatModel>,
+) -> Result<ModelStatusPayload, String> {
     let root = get_founderos_root();
     let bytes = get_directory_size(&root);
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
@@ -23,13 +25,25 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
     } else {
         format!("{} (not installed)", manifest.embedding_text.name)
     };
-    let chat_name = if downloader.is_model_installed(&manifest.chat_standard.filename) {
-        manifest.chat_standard.name.clone()
-    } else if downloader.is_model_installed(&manifest.chat_lite.filename) {
-        manifest.chat_lite.name.clone()
+
+    let available_chat_models = if is_ollama {
+        founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
+            .list_chat_models()
+            .await
+    } else {
+        Vec::new()
+    };
+
+    let preferred = selected.0.read().ok().and_then(|g| g.clone());
+    let chat_name = if let Some(pref) = preferred.filter(|p| available_chat_models.iter().any(|m| m == p)) {
+        pref
     } else if is_ollama {
         let adapter = founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string());
         adapter.select_best_chat_model().await
+    } else if downloader.is_model_installed(&manifest.chat_standard.filename) {
+        manifest.chat_standard.name.clone()
+    } else if downloader.is_model_installed(&manifest.chat_lite.filename) {
+        manifest.chat_lite.name.clone()
     } else {
         "No chat model installed".to_string()
     };
@@ -41,10 +55,21 @@ pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
         embedding_model: embed_name,
         dimension: 768,
         chat_model: chat_name,
+        available_chat_models,
         is_chat_multimodal,
         storage_budget_gb: 10.0,
         storage_used_gb: used_gb,
     })
+}
+
+#[tauri::command]
+pub fn set_preferred_chat_model(
+    selected: tauri::State<'_, SelectedChatModel>,
+    model_name: Option<String>,
+) -> Result<(), String> {
+    let mut g = selected.0.write().map_err(|e| e.to_string())?;
+    *g = model_name.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    Ok(())
 }
 
 #[tauri::command]
