@@ -77,24 +77,14 @@ pub(crate) fn hydrate_candidates(
             continue;
         }
         let cleaned = extract_readable_snippet(&raw_snippet, query_text, 240);
+        let cleaned = if asset.file_name.to_ascii_lowercase().ends_with(".pdf") { crate::pdf_text_clean::clean_pdf_metadata_noise(&cleaned) } else { cleaned };
         let snippet = if cleaned.is_empty() { asset.file_name.clone() } else { cleaned };
         let clone_key = build_clone_key(&asset, &snippet);
-        hydrated.push((
-            clone_key,
-            SearchResult {
-                asset_id: cand.asset_id,
-                chunk_id: cand.chunk_id,
-                file_path: asset.file_path,
-                file_name: asset.file_name,
-                modality,
-                snippet,
-                timestamp_or_page: format_chunk_location(storage, &cand.chunk_id),
-                score: cand.score,
-                semantic_score: cand.semantic_score,
-                match_type: cand.match_type,
-                duplicate_count: 1,
-            },
-        ));
+        hydrated.push((clone_key, SearchResult {
+            asset_id: cand.asset_id, chunk_id: cand.chunk_id, file_path: asset.file_path, file_name: asset.file_name,
+            modality, snippet, timestamp_or_page: format_chunk_location(storage, &cand.chunk_id),
+            score: cand.score, semantic_score: cand.semantic_score, match_type: cand.match_type, duplicate_count: 1,
+        }));
     }
     Ok(collapse_duplicate_hits(hydrated, limit))
 }

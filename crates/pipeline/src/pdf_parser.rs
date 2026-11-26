@@ -133,7 +133,8 @@ fn has_numbered_pdf_obj_marker(low: &str) -> bool {
 }
 
 pub fn sanitize_pdf_excerpt(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
+    let cleaned = crate::pdf_text_clean::clean_pdf_metadata_noise(raw);
+    let trimmed = cleaned.trim();
     if trimmed.is_empty() || is_raw_pdf_syntax(trimmed) {
         return None;
     }
@@ -142,22 +143,24 @@ pub fn sanitize_pdf_excerpt(raw: &str) -> Option<String> {
 
 pub(crate) fn extract_pdf_stream_text(stream: &str) -> String {
     let mut extracted = Vec::new();
-    let mut inside_paren = false;
-    let mut current = String::new();
+    let (mut inside, mut escaped, mut current) = (false, false, String::new());
     for ch in stream.chars() {
-        if ch == '(' && !inside_paren {
-            inside_paren = true;
-            current.clear();
-        } else if ch == ')' && inside_paren {
-            inside_paren = false;
-            if current.len() > 1 && is_clean_pdf_text(&current) && !is_raw_pdf_syntax(&current) {
-                extracted.push(current.clone());
-            }
-        } else if inside_paren && current.len() < 4096 {
-            current.push(ch);
+        if escaped {
+            if inside && current.len() < 4096 { current.push(ch); }
+            escaped = false;
+            continue;
         }
+        if ch == '\\' { escaped = true; continue; }
+        if ch == '(' && !inside { inside = true; current.clear(); }
+        else if ch == ')' && inside {
+            inside = false;
+            let cleaned = crate::pdf_text_clean::clean_pdf_metadata_noise(&current);
+            if cleaned.len() > 1 && is_clean_pdf_text(&cleaned) && !is_raw_pdf_syntax(&cleaned) {
+                extracted.push(cleaned);
+            }
+        } else if inside && current.len() < 4096 { current.push(ch); }
     }
-    extracted.join(" ")
+    crate::pdf_text_clean::clean_pdf_metadata_noise(&extracted.join(" "))
 }
 
 fn is_clean_pdf_text(s: &str) -> bool {

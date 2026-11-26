@@ -9,6 +9,7 @@ pub mod indexing_queue;
 pub mod ingestion;
 pub mod media_processor;
 pub mod pdf_parser;
+pub mod pdf_text_clean;
 pub mod pending_backfill;
 pub mod progress;
 pub mod rag;
@@ -36,6 +37,7 @@ pub use media_processor::MediaProcessor;
 pub use pdf_parser::{
     count_pdf_pages_from_bytes, count_pdf_pages_from_file, is_raw_pdf_syntax, sanitize_pdf_excerpt,
 };
+pub use pdf_text_clean::clean_pdf_metadata_noise;
 pub use pending_backfill::backfill_with_backoff;
 pub use progress::{
     FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState,
