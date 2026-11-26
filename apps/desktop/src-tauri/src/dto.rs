@@ -18,7 +18,7 @@ pub struct AskResponsePayload {
     pub citations: Vec<CitationDto>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResultDto {
     pub id: String,
@@ -98,6 +98,33 @@ pub struct ActiveAskStreams(
         >,
     >,
 );
+
+#[derive(Default)]
+pub struct ActiveSearchStream {
+    pub latest_request_id: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub phase2_abort: std::sync::Mutex<Option<tokio::task::AbortHandle>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum SearchStreamEvent {
+    #[serde(rename_all = "camelCase")]
+    Phase1 {
+        request_id: u64,
+        hits: Vec<SearchResultDto>,
+        elapsed_ms: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    Phase2 {
+        request_id: u64,
+        hits: Vec<SearchResultDto>,
+        elapsed_ms: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    SemanticUnavailable { request_id: u64, reason: String },
+    #[serde(rename_all = "camelCase")]
+    Done { request_id: u64 },
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

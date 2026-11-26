@@ -1,0 +1,139 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { SearchResultItem, SourceChunk } from '../types.ts';
+import { askStream, cancelAsk, openSourceFile } from '../services/api';
+import { SplitTokenBuffer } from '../services/citationParser';
+import { MarkdownContent } from '../utils/markdownLines';
+
+interface HUDAskPanelProps {
+  query: string;
+  pinnedHit: SearchResultItem | null;
+  submitSeq?: number;
+}
+
+export function buildPinnedAskPrompt(question: string, pinnedHit: SearchResultItem | null): string {
+  const q = question.trim();
+  if (!pinnedHit) return q;
+  const snippet = pinnedHit.snippet.trim().slice(0, 320);
+  const pageTag = pinnedHit.timestampOrPage ? ` [${pinnedHit.timestampOrPage}]` : '';
+  const contextHeader = `Focused file: ${pinnedHit.fileName}${pageTag} (${pinnedHit.filePath})${snippet ? `\nRelevant excerpt: "${snippet}"` : ''}`;
+  return q ? `${contextHeader}\n\nQuestion: ${q}` : `Summarize and explain the key points in ${pinnedHit.fileName}.\n\n${contextHeader}`;
+}
+
+export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, submitSeq = 0 }) => {
+  const [answer, setAnswer] = useState('');
+  const [sources, setSources] = useState<SourceChunk[]>([]);
+  const [activeReqId, setActiveReqId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const activeReqRef = useRef<string | null>(null);
+  const lastSeqRef = useRef(submitSeq);
+
+  useEffect(() => () => {
+    if (activeReqRef.current) void cancelAsk(activeReqRef.current);
+  }, []);
+
+  const handleAsk = async () => {
+    const prompt = buildPinnedAskPrompt(query, pinnedHit);
+    if (!prompt || activeReqRef.current) return;
+    const reqId = `hud-ask-${Date.now()}`;
+    const tokenBuffer = new SplitTokenBuffer();
+    activeReqRef.current = reqId;
+    setAnswer('');
+    setSources([]);
+    setErrorMsg(null);
+    setActiveReqId(reqId);
+
+    await askStream(reqId, prompt, (event) => {
+      if (event.type === 'sources') setSources(event.chunks);
+      else if (event.type === 'token') setAnswer((prev) => prev + tokenBuffer.processToken(event.text));
+      else if (event.type === 'done') {
+        setAnswer((prev) => prev + tokenBuffer.flush());
+        activeReqRef.current = null;
+        setActiveReqId(null);
+      } else if (event.type === 'error') {
+        setErrorMsg(event.message);
+        activeReqRef.current = null;
+        setActiveReqId(null);
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (submitSeq !== lastSeqRef.current) {
+      lastSeqRef.current = submitSeq;
+      void handleAsk();
+    }
+  }, [submitSeq]);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 20px', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+        <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+          {pinnedHit
+            ? `Grounded question focused on ${pinnedHit.fileName}`
+            : 'Ask a grounded question across indexed company memory'}
+        </span>
+        {activeReqId ? (
+          <button
+            type="button"
+            onClick={() => {
+              void cancelAsk(activeReqId);
+              setActiveReqId(null);
+            }}
+            style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Stop
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!query.trim() && !pinnedHit}
+            onClick={() => void handleAsk()}
+            style={{
+              padding: '5px 12px',
+              borderRadius: '6px',
+              border: 'none',
+              background: query.trim() || pinnedHit ? '#2563eb' : '#1e293b',
+              color: '#fff',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: query.trim() || pinnedHit ? 'pointer' : 'not-allowed',
+            }}
+          >
+            Ask AI
+          </button>
+        )}
+      </div>
+
+      {errorMsg && (
+        <div style={{ padding: '8px 12px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.14)', color: '#fca5a5', fontSize: '12px' }}>
+          {errorMsg}
+        </div>
+      )}
+
+      {answer ? (
+        <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#e2e8f0' }}>
+          <MarkdownContent text={answer} sources={sources} onOpenSource={openSourceFile} onHoverChunk={() => {}} />
+        </div>
+      ) : (
+        <div style={{ fontSize: '12px', color: '#64748b', padding: '20px 0' }}>
+          {activeReqId ? 'Generating grounded response…' : 'Type a question above and click Ask AI (or press Esc to return to Search).'}
+        </div>
+      )}
+
+      {sources.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '6px', borderTop: '1px solid #1e293b' }}>
+          {sources.slice(0, 5).map((src) => (
+            <button
+              key={src.chunkId}
+              type="button"
+              onClick={() => void openSourceFile(src.filePath)}
+              style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: '#1e293b', color: '#93c5fd', border: 'none', cursor: 'pointer' }}
+            >
+              {src.displayName}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

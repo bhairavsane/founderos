@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modality, SearchResultItem } from '../types';
 import { Sparkles } from './Icons';
-import { searchFounderOS, openSourceFile } from '../services/api';
+import { openSourceFile } from '../services/api';
 import { SearchResultPreviewModal } from './SearchResultPreviewModal';
 import { SearchField } from './ui/SearchField';
 import { SearchZeroState } from './search/SearchZeroState';
 import { SearchResultList } from './search/SearchResultList';
 import { SearchModalityTabs } from './search/SearchModalityTabs';
 import { formatShortcut, isMac } from '../utils/platform';
+import { useTwoPhaseSearch } from '../hooks/useTwoPhaseSearch';
 
 const RECENT_KEY = 'founderos:recent-searches';
 
@@ -22,22 +23,12 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
 }) => {
   const [query, setQuery] = useState(initialQuery);
   const [activeModality, setActiveModality] = useState<Modality | 'all'>('all');
-  const [primaryResults, setPrimaryResults] = useState<SearchResultItem[]>([]);
-  const [relatedResults, setRelatedResults] = useState<SearchResultItem[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showSkeleton, setShowSkeleton] = useState(false);
   const [previewItem, setPreviewItem] = useState<SearchResultItem | null>(null);
   const [recents, setRecents] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const searchSeqRef = useRef(0);
-  const allResults = [...primaryResults, ...relatedResults];
   const shortcutPrefix = isMac() ? 'Cmd' : 'Ctrl';
 
   const saveRecent = useCallback((term: string) => {
@@ -45,87 +36,39 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
     if (!trimmed) return;
     setRecents((prev) => {
       const next = [trimmed, ...prev.filter((r) => r.toLowerCase() !== trimmed.toLowerCase())].slice(0, 5);
-      try {
-        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-      } catch {
-        /* storage full */
-      }
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
   }, []);
 
   const clearRecents = useCallback(() => {
     setRecents([]);
-    try {
-      localStorage.removeItem(RECENT_KEY);
-    } catch {
-      /* ignore */
-    }
+    try { localStorage.removeItem(RECENT_KEY); } catch { /* ignore */ }
   }, []);
 
-  const executeSearch = useCallback((q: string, mod: Modality | 'all') => {
-    const reqSeq = ++searchSeqRef.current;
-    if (!q.trim()) {
-      setPrimaryResults([]);
-      setRelatedResults([]);
-      setSelectedId(null);
-      setShowSkeleton(false);
-      return;
-    }
+  const { results, selectedId, setSelectedId, lockCursor, phase, isSemanticPending, semanticOffline } =
+    useTwoPhaseSearch({ query, modality: activeModality, onSettledWithResults: saveRecent });
 
-    const skeletonTimer = setTimeout(() => {
-      if (searchSeqRef.current === reqSeq) setShowSkeleton(true);
-    }, 180);
-
-    searchFounderOS(q, mod)
-      .then((res) => {
-        clearTimeout(skeletonTimer);
-        if (searchSeqRef.current !== reqSeq) return;
-        setShowSkeleton(false);
-        const filtered = res.filter((r) => mod === 'all' || r.modality === mod);
-        const primary: SearchResultItem[] = [];
-        const related: SearchResultItem[] = [];
-
-        filtered.forEach((r) => {
-          if (r.matchType === 'vector_semantic') related.push(r);
-          else primary.push(r);
-        });
-
-        setPrimaryResults(primary);
-        setRelatedResults(related);
-        setSelectedId((prev) => (prev && filtered.some((r) => r.id === prev) ? prev : filtered[0]?.id ?? null));
-        saveRecent(q);
-      })
-      .catch(() => {
-        clearTimeout(skeletonTimer);
-        if (searchSeqRef.current === reqSeq) setShowSkeleton(false);
-      });
-  }, [saveRecent]);
+  const primaryResults = results.filter((r) => r.matchType !== 'vector_semantic');
+  const relatedResults = results.filter((r) => r.matchType === 'vector_semantic');
+  const showSkeleton = query.trim().length > 0 && phase === 'searching' && results.length === 0;
 
   useEffect(() => {
     inputRef.current?.focus();
-    const handleFocusSearch = () => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    };
+    const handleFocusSearch = () => { inputRef.current?.focus(); inputRef.current?.select(); };
     window.addEventListener('founderos:focus-search', handleFocusSearch);
     return () => window.removeEventListener('founderos:focus-search', handleFocusSearch);
   }, []);
-
-  useEffect(() => {
-    const handler = setTimeout(() => executeSearch(query, activeModality), 150);
-    return () => clearTimeout(handler);
-  }, [query, activeModality, executeSearch]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const isInput = e.target === inputRef.current;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const idx = allResults.findIndex((r) => r.id === selectedId);
-      const nextIdx = e.key === 'ArrowDown' ? Math.min(idx + 1, allResults.length - 1) : Math.max(idx - 1, 0);
-      if (allResults[nextIdx]) setSelectedId(allResults[nextIdx].id);
+      const idx = results.findIndex((r) => r.id === selectedId);
+      const nextIdx = e.key === 'ArrowDown' ? Math.min(idx + 1, results.length - 1) : Math.max(idx - 1, 0);
+      if (results[nextIdx]) setSelectedId(results[nextIdx].id, true);
     } else if (e.key === 'Enter') {
-      const item = allResults.find((r) => r.id === selectedId);
+      const item = results.find((r) => r.id === selectedId);
       if (item) openSourceFile(item.filePath);
     } else if (e.key === 'Escape') {
       if (previewItem) setPreviewItem(null);
@@ -136,7 +79,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       (isInput && e.shiftKey && e.code === 'Space')
     ) {
       e.preventDefault();
-      const item = allResults.find((r) => r.id === selectedId);
+      const item = results.find((r) => r.id === selectedId);
       if (item) setPreviewItem(item);
     }
   };
@@ -164,6 +107,31 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
 
       <SearchModalityTabs activeModality={activeModality} onChange={setActiveModality} />
 
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '28px', marginBottom: '12px' }}>
+        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)' }}>
+          {query.trim() && isSemanticPending && <span>Refining semantic matches…</span>}
+          {query.trim() && !isSemanticPending && semanticOffline && (
+            <span style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '2px 8px' }}>
+              Lexical only
+            </span>
+          )}
+        </div>
+        {results.length > 0 && onAskAboutResults && (
+          <button
+            onClick={() => onAskAboutResults(query)}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '6px',
+              background: 'var(--color-surface)', border: '1px solid var(--color-hairline)',
+              color: 'var(--color-text)', borderRadius: 'var(--radius-md)',
+              padding: '6px 14px', fontSize: 'var(--text-xs)', fontWeight: 500, cursor: 'pointer',
+            }}
+          >
+            <Sparkles size={14} />
+            Ask FounderOS about these results
+          </button>
+        )}
+      </div>
+
       {showSkeleton && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
           {[1, 2, 3].map((i) => (
@@ -172,52 +140,29 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
         </div>
       )}
 
-      {allResults.length > 0 && onAskAboutResults && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-          <button
-            onClick={() => onAskAboutResults(query)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-hairline)',
-              color: 'var(--color-text)',
-              borderRadius: 'var(--radius-md)',
-              padding: '6px 14px',
-              fontSize: 'var(--text-xs)',
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
-          >
-            <Sparkles size={14} />
-            Ask FounderOS about these results
-          </button>
-        </div>
-      )}
-
       {!query.trim() && (
         <SearchZeroState
-          onSelectQuery={(q) => setQuery(q)}
+          onSelectQuery={setQuery}
           recentSearches={recents}
           onClearRecents={clearRecents}
           shortcutPrefix={shortcutPrefix}
         />
       )}
 
-      {query.trim() && allResults.length === 0 && !showSkeleton && (
+      {query.trim() && results.length === 0 && !showSkeleton && phase === 'complete' && (
         <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '36px 20px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)' }}>
           No matching records found for "{query}". Try checking another modality or adding folders in Library.
         </div>
       )}
 
-      {allResults.length > 0 && (
+      {results.length > 0 && (
         <SearchResultList
           primaryResults={primaryResults}
           relatedResults={relatedResults}
           selectedId={selectedId}
           highlightQuery={query}
-          onSelect={setSelectedId}
+          onSelect={(id) => setSelectedId(id, true)}
+          onHover={lockCursor}
           onPreview={setPreviewItem}
         />
       )}

@@ -8,6 +8,7 @@ interface SearchResultListProps {
   selectedId: string | null;
   highlightQuery?: string;
   onSelect: (id: string) => void;
+  onHover?: () => void;
   onPreview: (item: SearchResultItem) => void;
 }
 
@@ -17,6 +18,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
   selectedId,
   highlightQuery,
   onSelect,
+  onHover,
   onPreview,
 }) => {
   const maxScore = Math.max(
@@ -26,7 +28,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div onMouseEnter={onHover} onMouseMove={onHover} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {primaryResults.map((r) => (
         <ResultCard
           key={r.id}

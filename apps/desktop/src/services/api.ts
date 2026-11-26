@@ -1,4 +1,13 @@
-import { SearchResultItem, AssetItem, CitationItem, Modality, AskStreamEvent, IndexingProgress } from '../types';
+import {
+  SearchResultItem,
+  AssetItem,
+  CitationItem,
+  Modality,
+  AskStreamEvent,
+  IndexingProgress,
+  SearchStreamEvent,
+  BoundedPreviewResult,
+} from '../types';
 export {
   fetchModelStatus,
   setPreferredChatModel,
@@ -35,6 +44,23 @@ export async function searchFounderOS(queryText: string, modality: Modality | 'a
   const invoke = await getInvoke();
   if (invoke) return invoke<SearchResultItem[]>('search', { queryText, modality });
   return [];
+}
+
+export async function searchStream(
+  query: string,
+  requestId: number,
+  modality: Modality | 'all',
+  onEvent: (event: SearchStreamEvent) => void
+): Promise<void> {
+  if (!isTauri()) {
+    onEvent({ type: 'phase1', requestId, hits: [], elapsedMs: 0 });
+    onEvent({ type: 'done', requestId });
+    return;
+  }
+  const { invoke, Channel } = await import('@tauri-apps/api/core');
+  const channel = new Channel<SearchStreamEvent>();
+  channel.onmessage = (event) => onEvent(event);
+  await invoke('search_stream', { query, requestId, modality, onEvent: channel });
 }
 
 export async function askFounderOS(question: string): Promise<{ answer: string; citations: CitationItem[] }> {
@@ -135,4 +161,37 @@ export async function cancelAsk(requestId: string): Promise<void> {
 export async function hideHud(): Promise<void> {
   const invoke = await getInvoke();
   if (invoke) await invoke('hide_hud');
+}
+
+export async function revealInFolder(filePath: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke('reveal_in_folder', { filePath });
+    return;
+  }
+  throw new Error('Desktop backend is not available to reveal folders.');
+}
+
+export async function readBoundedPreview(params: {
+  filePath: string;
+  assetId?: string;
+  query?: string;
+  snippet?: string;
+  page?: number;
+}): Promise<BoundedPreviewResult> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    return invoke<BoundedPreviewResult>('read_bounded_preview', params);
+  }
+  return {
+    exists: true,
+    isBinary: false,
+    isPdf: params.filePath.toLowerCase().endsWith('.pdf'),
+    totalLines: 0,
+    startLine: 1,
+    truncated: false,
+    page: params.page ?? null,
+    excerptText: params.snippet ?? null,
+    lines: [],
+  };
 }

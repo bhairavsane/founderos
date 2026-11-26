@@ -111,3 +111,58 @@ export interface CleanupStatusPayload {
   isCleaning: boolean;
   message?: string | null;
 }
+
+export type SearchPhase = 'idle' | 'searching' | 'phase1' | 'complete';
+
+export type SearchStreamEvent =
+  | { type: 'phase1'; requestId: number; hits: SearchResultItem[]; elapsedMs: number }
+  | { type: 'phase2'; requestId: number; hits: SearchResultItem[]; elapsedMs: number }
+  | { type: 'semanticUnavailable'; requestId: number; reason: string }
+  | { type: 'done'; requestId: number };
+
+export interface BoundedPreviewLine {
+  lineNumber: number;
+  text: string;
+  isMatch: boolean;
+}
+
+export interface BoundedPreviewResult {
+  exists: boolean;
+  isBinary: boolean;
+  isPdf: boolean;
+  totalLines: number;
+  startLine: number;
+  matchLine?: number | null;
+  truncated: boolean;
+  page?: number | null;
+  totalPages?: number | null;
+  excerptText?: string | null;
+  lines: BoundedPreviewLine[];
+  error?: string | null;
+}
+
+export type ClipboardStatus = 'active' | 'paused' | 'waylandDegraded' | 'unavailable';
+
+export interface ClipboardStatusPayload {
+  status: ClipboardStatus;
+  paused: boolean;
+  retentionDays: number;
+  reason?: string | null;
+}
+
+export interface ClipboardItem {
+  id: string;
+  kind: 'text' | 'link' | 'image' | string;
+  content: string;
+  sourceApp?: string | null;
+  sourceDomain?: string | null;
+  embedStatus: string;
+  createdAt: number;
+  updatedAt: number;
+  expiresAt: number;
+}
+
+export type ClipboardSearchEvent =
+  | { type: 'phase1'; requestId: number; items: ClipboardItem[] }
+  | { type: 'phase2'; requestId: number; items: ClipboardItem[] }
+  | { type: 'done'; requestId: number };
