@@ -120,6 +120,7 @@ mod tests {
             score,
             semantic_score: sem,
             match_type: mt,
+            duplicate_count: 1,
         };
         let sc = SourceChunk {
             chunk_id: "c1".into(),

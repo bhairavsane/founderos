@@ -40,20 +40,7 @@ pub async fn search(
         "search",
         &format!("Query returned {} hits in {:.0}ms", list.len(), started.elapsed().as_millis()),
     );
-    Ok(list
-        .into_iter()
-        .map(|r| SearchResultDto {
-            id: r.chunk_id.to_string(),
-            asset_id: r.asset_id.to_string(),
-            file_name: r.file_name,
-            file_path: r.file_path,
-            modality: r.modality,
-            snippet: r.snippet,
-            timestamp_or_page: r.timestamp_or_page,
-            score: r.score,
-            match_type: r.match_type,
-        })
-        .collect())
+    Ok(list.into_iter().map(crate::search_commands::map_hit_dto).collect())
 }
 
 #[tauri::command]

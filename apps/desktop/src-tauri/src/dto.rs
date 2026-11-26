@@ -30,6 +30,8 @@ pub struct SearchResultDto {
     pub timestamp_or_page: Option<String>,
     pub score: f32,
     pub match_type: MatchType,
+    #[serde(default)]
+    pub duplicate_count: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

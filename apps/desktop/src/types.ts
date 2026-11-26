@@ -16,6 +16,7 @@ export interface SearchResultItem {
   timestampOrPage?: string;
   score: number;
   matchType: MatchType;
+  duplicateCount?: number;
 }
 
 export interface CitationItem {

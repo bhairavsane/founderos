@@ -10,6 +10,10 @@ pub enum MatchType {
     HybridFused,
 }
 
+fn default_duplicate_count() -> usize {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchResult {
     pub asset_id: Uuid,
@@ -23,6 +27,8 @@ pub struct SearchResult {
     #[serde(default)]
     pub semantic_score: Option<f32>,
     pub match_type: MatchType,
+    #[serde(default = "default_duplicate_count")]
+    pub duplicate_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

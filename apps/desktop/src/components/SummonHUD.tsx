@@ -97,12 +97,13 @@ export const SummonHUD: React.FC = () => {
 
   return (
     <HUDGlassShell onKeyDown={handleKeyDown}>
-      <div style={{ height: '54px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 16px', borderBottom: '1px solid rgba(255, 255, 255, 0.09)', background: 'rgba(255, 255, 255, 0.025)', position: 'relative', zIndex: 2 }}>
+      <div style={{ height: '54px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 16px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', background: 'rgba(255, 255, 255, 0.03)', position: 'relative', zIndex: 2 }}>
         <Search size={17} />
         <input
           ref={inputRef}
           autoFocus
           type="text"
+          spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
           role="combobox"
           aria-label="Quick search and ask"
           aria-autocomplete="list"
@@ -181,7 +182,7 @@ export const SummonHUD: React.FC = () => {
 
       <HUDActionDrawer open={drawerOpen} item={selectedItem} activeIndex={drawerIndex} onSelectIndex={setDrawerIndex} onExecute={(id) => void runAction(id)} onClose={() => { setDrawerOpen(false); focusInputSoon(); }} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 14px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '11px', color: '#cbd5e1', background: 'rgba(6, 8, 13, 0.55)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 14px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', fontSize: '11px', color: '#cbd5e1', background: 'rgba(0, 0, 0, 0.18)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">↑↓</kbd><span>Select</span></span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">↵</kbd><span>Open</span></span>

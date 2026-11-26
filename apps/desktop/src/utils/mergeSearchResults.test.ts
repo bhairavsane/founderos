@@ -111,4 +111,12 @@ describe('mergePhase2Results and stream state', () => {
     assert.equal(merged.mergedHits.length, 1);
     assert.equal(merged.mergedHits[0].matchType, 'hybrid_fused');
   });
+
+  test('collapses content clones across backup paths and preserves duplicateCount', () => {
+    const p1: SearchResultItem[] = [{ ...hit('c1', 0.05), fileName: 'resume.pdf', filePath: 'D:\\Resumes\\resume.pdf', snippet: 'DevOps Engineer AWS', duplicateCount: 2 }];
+    const p2: SearchResultItem[] = [{ ...hit('c2', 0.04, 'vector_semantic'), fileName: 'resume.pdf', filePath: 'D:\\Backups\\resume.pdf', snippet: 'DevOps Engineer AWS', duplicateCount: 2 }];
+    const merged = mergePhase2Results(p1, p2, { selectedId: 'c1', isCursorLocked: false });
+    assert.equal(merged.mergedHits.length, 1);
+    assert.equal(merged.mergedHits[0].duplicateCount, 2);
+  });
 });

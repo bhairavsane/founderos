@@ -78,6 +78,12 @@ function canonicalHitPath(filePath: string): string {
   return filePath.replace(/\\/g, '/').toLowerCase();
 }
 
+function contentCloneKey(hit: SearchResultItem): string {
+  const snip = hit.snippet.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120);
+  if (!snip || snip.endsWith(': matching segment')) return canonicalHitPath(hit.filePath);
+  return `${hit.fileName.toLowerCase()}::${snip}`;
+}
+
 export function mergePhase2Results(
   currentHits: SearchResultItem[],
   phase2Hits: SearchResultItem[],
@@ -92,17 +98,22 @@ export function mergePhase2Results(
 
   const byId = new Map<string, SearchResultItem>();
   const byPath = new Map<string, SearchResultItem>();
+  const byClone = new Map<string, SearchResultItem>();
   for (const hit of phase2Hits) {
     byId.set(hit.id, hit);
     byPath.set(canonicalHitPath(hit.filePath), hit);
+    byClone.set(contentCloneKey(hit), hit);
   }
 
   const matchedIds = new Set<string>();
   const matchedPaths = new Set<string>();
+  const matchedClones = new Set<string>();
   const updatedExisting: SearchResultItem[] = currentHits.map((cur) => {
     const pathKey = canonicalHitPath(cur.filePath);
+    const cloneKey = contentCloneKey(cur);
     matchedPaths.add(pathKey);
-    const sem = byId.get(cur.id) ?? byPath.get(pathKey);
+    matchedClones.add(cloneKey);
+    const sem = byId.get(cur.id) ?? byPath.get(pathKey) ?? byClone.get(cloneKey);
     if (!sem) return cur;
     matchedIds.add(sem.id);
     matchedIds.add(cur.id);
@@ -111,14 +122,17 @@ export function mergePhase2Results(
       score: Math.max(cur.score, cur.score + sem.score),
       matchType: cur.matchType === 'vector_semantic' ? 'vector_semantic' : 'hybrid_fused',
       snippet: cur.snippet || sem.snippet,
+      duplicateCount: Math.max(cur.duplicateCount ?? 1, sem.duplicateCount ?? 1),
     };
   });
 
   const netNew: SearchResultItem[] = [];
   for (const h of phase2Hits) {
     const pathKey = canonicalHitPath(h.filePath);
-    if (matchedIds.has(h.id) || matchedPaths.has(pathKey)) continue;
+    const cloneKey = contentCloneKey(h);
+    if (matchedIds.has(h.id) || matchedPaths.has(pathKey) || matchedClones.has(cloneKey)) continue;
     matchedPaths.add(pathKey);
+    matchedClones.add(cloneKey);
     netNew.push(h);
   }
   netNew.sort((a, b) => b.score - a.score);

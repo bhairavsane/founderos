@@ -4,13 +4,14 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SummonHUD } from './SummonHUD.tsx';
 import { HUDAskPanel } from './HUDAskPanel.tsx';
-import { HUDResultRow, formatRowSubtitle, formatShortParent } from './HUDResultRow.tsx';
+import { HUDResultRow, cleanRowSnippet, formatRowSubtitle, formatShortParent } from './HUDResultRow.tsx';
 import type { SearchResultItem } from '../types.ts';
 
 describe('SummonHUD copy, glass shell, and ARIA combobox', () => {
-  test('renders updated copy, ARIA combobox, kbd keycaps, and zero banned jargon or dim muted colors', () => {
+  test('renders updated copy, spellcheck-disabled combobox, kbd keycaps, and zero dim muted colors', () => {
     const html = renderToStaticMarkup(<SummonHUD />);
     assert.match(html, /role="combobox"/);
+    assert.match(html, /spellcheck="false"/i);
     assert.match(html, /aria-controls="hud-results-listbox"/);
     assert.match(html, /aria-live="polite"/);
     assert.match(html, /role="listbox"/);
@@ -26,26 +27,31 @@ describe('SummonHUD copy, glass shell, and ARIA combobox', () => {
     assert.ok(!html.includes('--color-muted'));
   });
 
-  test('renders 2-line result row and strips UUID temp folders from parent subtitle', () => {
-    const uuidPath = 'D:\\Devs\\kautilai-platform\\backups\\gcs_data\\resumes\\2840a395-d274-4bdd-9186-f3041871aed8_temp\\t2qrhsvlvhj_1792753972586.pdf';
-    assert.equal(formatShortParent(uuidPath), 'gcs_data/resumes');
+  test('renders clean 2-line row, strips UUIDs, dedupes repeated segments, strips markdown & raw PDF syntax, and removes badge spam', () => {
+    const uuidPath = 'D:\\Devs\\kautilai-platform\\backups\\resumes\\resumes\\2840a395-d274-4bdd-9186-f3041871aed8_temp\\t2qrhsvlvhj_1792753972586.pdf';
+    assert.equal(formatShortParent(uuidPath), 'backups/resumes');
+    assert.equal(cleanRowSnippet('## **Unity**: deployed [k8s](https://x) `pod`'), 'Unity: deployed k8s pod');
+    assert.equal(cleanRowSnippet('endobj 11 0 obj << /Filter /FlateDecode >>'), '');
+
     const hit: SearchResultItem = {
       id: 'h-1',
       assetId: 'a-1',
       fileName: 't2qrhsvlvhj_1792753972586.pdf',
       filePath: uuidPath,
       modality: 'text',
-      snippet: 'Cloud DevOps Engineer with 9 years of experience',
+      snippet: '**Cloud** DevOps Engineer',
       score: 0.92,
-      matchType: 'lexical_fts',
+      matchType: 'hybrid_fused',
     };
     const sub = formatRowSubtitle(hit);
     assert.ok(!sub.includes('2840a395'));
-    assert.match(sub, /gcs_data\/resumes · Cloud DevOps Engineer/);
+    assert.ok(!sub.includes('**'));
+    assert.match(sub, /backups\/resumes · Cloud DevOps Engineer/);
     const html = renderToStaticMarkup(
       <HUDResultRow item={hit} selected={true} onSelect={() => {}} onHover={() => {}} onOpen={() => {}} />
     );
-    assert.match(html, />Exact</);
+    assert.ok(!html.includes('Exact + AI'));
+    assert.ok(!html.includes('>Exact<'));
     assert.match(html, /t2qrhsvlvhj_1792753972586\.pdf/);
   });
 

@@ -29,6 +29,7 @@ pub(crate) fn map_hit_dto(r: founderos_domain::SearchResult) -> SearchResultDto 
         timestamp_or_page: r.timestamp_or_page,
         score: r.score,
         match_type: r.match_type,
+        duplicate_count: r.duplicate_count.max(1),
     }
 }
 
