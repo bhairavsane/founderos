@@ -35,8 +35,10 @@ function getFileTypeInfo(chunk: SourceChunk): {
   return { isCode: false, typeLabel: 'Text', isDerived: false };
 }
 
-function formatLocation(chunk: SourceChunk): string | null {
-  if (chunk.pageNumber) return `Page ${chunk.pageNumber}`;
+function formatLocation(chunk: SourceChunk, isCode: boolean): string | null {
+  if (!isCode && typeof chunk.pageNumber === 'number' && chunk.pageNumber > 0) {
+    return `Page ${chunk.pageNumber}`;
+  }
   if (chunk.timestampStart !== undefined && chunk.timestampEnd !== undefined) {
     const sMin = Math.floor(chunk.timestampStart / 60);
     const sSec = Math.floor(chunk.timestampStart % 60);
@@ -50,7 +52,7 @@ function formatLocation(chunk: SourceChunk): string | null {
 
 export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) => {
   const { isCode, typeLabel, isDerived } = getFileTypeInfo(chunk);
-  const location = formatLocation(chunk);
+  const location = formatLocation(chunk, isCode);
 
   return (
     <div

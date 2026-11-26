@@ -103,7 +103,7 @@ impl IngestionPipeline {
         let doc = ParsedDocument {
             file_name: name,
             pages: vec![ParsedPage {
-                page_number: 1,
+                page_number: None,
                 text: text.to_string(),
             }],
         };
@@ -120,7 +120,7 @@ impl IngestionPipeline {
         let mut asset = Asset::new(path, doc.file_name.clone(), mime, total as u64, format!("{total:x}"));
         let mut all_chunks = Vec::new();
         for page in &doc.pages {
-            all_chunks.extend(self.text_chunker.chunk_text(asset.id, &page.text, Some(page.page_number as u32)));
+            all_chunks.extend(self.text_chunker.chunk_text(asset.id, &page.text, page.page_number));
         }
         let mut all_vecs = Vec::with_capacity(all_chunks.len());
         for batch in all_chunks.chunks(32) {

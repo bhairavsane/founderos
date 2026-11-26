@@ -21,11 +21,11 @@ async fn test_video_and_multipage_document_ingestion() {
         file_name: "board_deck.pdf".to_string(),
         pages: vec![
             ParsedPage {
-                page_number: 1,
+                page_number: Some(1),
                 text: "Executive Summary: $12M ARR with 140% net revenue retention.".into(),
             },
             ParsedPage {
-                page_number: 2,
+                page_number: Some(2),
                 text: "Product Vision: Autonomous founder operations powered by local AI.".into(),
             },
         ],

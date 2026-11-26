@@ -83,6 +83,7 @@ fn is_ignored(path: &Path) -> bool {
         || lower_name.ends_with("-wal")
         || lower_name.ends_with("-shm")
         || lower_name.ends_with("-journal")
+        || is_sql_dump_or_backup(path)
     {
         return true;
     }
@@ -140,6 +141,62 @@ pub fn detect_mime_type(path: &Path) -> String {
         "webm" => "video/webm".to_string(),
         _ => "application/octet-stream".to_string(),
     }
+}
+
+pub fn is_sql_dump_filename(lower_name: &str) -> bool {
+    if lower_name.ends_with(".sql.bak") || lower_name.ends_with(".dump") {
+        return true;
+    }
+    lower_name.ends_with(".sql")
+        && (lower_name.contains("backup")
+            || lower_name.contains("export")
+            || lower_name.contains("dump")
+            || lower_name.contains("_db_"))
+}
+
+pub fn is_sql_dump_or_backup(path: &Path) -> bool {
+    let lower_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if is_sql_dump_filename(&lower_name) {
+        return true;
+    }
+    if lower_name.ends_with(".sql") {
+        return has_sql_dump_header(path);
+    }
+    false
+}
+
+fn has_sql_dump_header(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut buf = [0u8; 2048];
+    let Ok(n) = file.read(&mut buf) else {
+        return false;
+    };
+    if n == 0 {
+        return false;
+    }
+    let head = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+    const DUMP_MARKERS: &[&str] = &[
+        "-- mysql dump",
+        "-- postgresql database dump",
+        "pg_dump",
+        "set statement_timeout",
+        "lock tables",
+    ];
+    if DUMP_MARKERS.iter().any(|m| head.contains(m)) {
+        return true;
+    }
+    let insert_lines = head
+        .lines()
+        .filter(|l| l.trim_start().starts_with("insert into"))
+        .count();
+    insert_lines >= 3 || head.trim_start().starts_with("insert into")
 }
 
 #[cfg(test)]

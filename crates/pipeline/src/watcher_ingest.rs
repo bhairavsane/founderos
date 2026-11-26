@@ -44,7 +44,7 @@ async fn upsert_pending_fts(pipeline: &Arc<IngestionPipeline>, path: PathBuf) {
         let chunker = TextChunker::default();
         let mut chunks: Vec<Chunk> = Vec::new();
         for p in &doc.pages {
-            chunks.extend(chunker.chunk_text(asset.id, &p.text, Some(p.page_number as u32)));
+            chunks.extend(chunker.chunk_text(asset.id, &p.text, p.page_number));
         }
         (!chunks.is_empty()).then_some((asset, chunks))
     })

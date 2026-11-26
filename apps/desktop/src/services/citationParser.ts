@@ -86,3 +86,22 @@ export function parseGroundedText(text: string, sources: SourceChunk[]): TextSeg
 
   return segments;
 }
+
+export function isRefusalResponse(text: string): boolean {
+  const low = text.trim().toLowerCase();
+  if (!low) return false;
+  return (
+    low.includes('i could not find') ||
+    low.includes('could not find enough detail') ||
+    low.includes('do not contain enough detail') ||
+    low.includes('no grounded evidence found') ||
+    low.includes('no relevant records found') ||
+    low.includes('do not mention any') ||
+    low.includes('cannot answer from the provided') ||
+    (low.startsWith('i found ') && low.includes('no text to answer from'))
+  );
+}
+
+export function stripOrphanCitations(text: string): string {
+  return text.replace(/\s*\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '');
+}

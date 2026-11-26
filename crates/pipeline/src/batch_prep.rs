@@ -180,7 +180,7 @@ fn prepare_single(work: WorkFile) -> PreparedItem {
     let chunker = TextChunker::default();
     let mut chunks = Vec::new();
     for page in &pages {
-        chunks.extend(chunker.chunk_text(asset.id, &page.text, Some(page.page_number as u32)));
+        chunks.extend(chunker.chunk_text(asset.id, &page.text, page.page_number));
     }
     if chunks.is_empty() {
         return PreparedItem::EmptyAsset { file, replace_old_id: work.replace_old_id };

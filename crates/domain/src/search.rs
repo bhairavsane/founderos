@@ -20,6 +20,8 @@ pub struct SearchResult {
     pub snippet: String,
     pub timestamp_or_page: Option<String>,
     pub score: f32,
+    #[serde(default)]
+    pub semantic_score: Option<f32>,
     pub match_type: MatchType,
 }
 

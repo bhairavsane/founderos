@@ -1,6 +1,7 @@
 use crate::error::PipelineError;
 use crate::rag_ask::emit_fallback_tokens;
 use crate::rag_formatter::*;
+use crate::rag_grounding::{evaluate_ask_grounding, looks_like_refusal};
 use crate::retrieval::HybridRetriever;
 use crate::snippet_extract::is_corrupt_or_binary_text;
 use founderos_domain::{AskStreamEvent, SearchQuery, SourceChunk};
@@ -100,7 +101,7 @@ impl RAGService {
                     file_path: r.file_path.clone(),
                     display_name: r.file_name.clone(),
                     modality: r.modality,
-                    page_number: loc.0,
+                    page_number: if is_paginated_file(&r.file_name) { loc.0 } else { None },
                     timestamp_start: loc.1,
                     timestamp_end: loc.2,
                     excerpt: sanitize_snippet(&r.snippet),
@@ -110,12 +111,9 @@ impl RAGService {
             .collect();
         let chunks = deduplicate_chunks(raw_chunks, 1, 6);
 
-        on_event(AskStreamEvent::Sources {
-            chunks: chunks.clone(),
-        })?;
-
-        match check_evidence_sufficiency(&chunks) {
+        match evaluate_ask_grounding(trimmed, &results, &chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {
+                on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
                 on_event(AskStreamEvent::Status {
                     model: "Index Metadata".to_string(),
                     used_fallback: false,
@@ -130,6 +128,7 @@ impl RAGService {
                 return Ok(());
             }
             EvidenceSufficiency::WeakEvidence { .. } => {
+                on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
                 on_event(AskStreamEvent::Status {
                     model: "Relevance Filter".to_string(),
                     used_fallback: false,
@@ -173,7 +172,9 @@ impl RAGService {
             })?;
 
             let mut forward_err: Option<PipelineError> = None;
+            let mut generated = String::new();
             let mut emit_tok = |tok: String| {
+                generated.push_str(&tok);
                 if forward_err.is_none() {
                     if let Err(e) = on_event(AskStreamEvent::Token { text: tok }) {
                         forward_err = Some(e);
@@ -197,14 +198,20 @@ impl RAGService {
                 return Ok(());
             }
             if let Err(err) = stream_res {
+                on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
                 on_event(AskStreamEvent::Status {
                     model: chosen_model,
                     used_fallback: true,
                     warning: Some(format!("Chat model failed ({err}); showing grounded excerpts.")),
                 })?;
                 emit_fallback_tokens(on_event, is_cancelled, question, chunks).await?;
+            } else if looks_like_refusal(&generated) {
+                on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
+            } else {
+                on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
             }
         } else {
+            on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
             on_event(AskStreamEvent::Status {
                 model: "Direct Citation".to_string(),
                 used_fallback: true,
@@ -214,4 +221,12 @@ impl RAGService {
         }
         Ok(())
     }
+}
+
+fn is_paginated_file(file_name: &str) -> bool {
+    let ext = std::path::Path::new(file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default();
+    matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx")
 }

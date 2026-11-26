@@ -13,6 +13,7 @@ pub mod progress;
 pub mod rag;
 pub mod rag_ask;
 pub mod rag_formatter;
+pub mod rag_grounding;
 pub mod retrieval;
 pub mod retrieval_lexical;
 pub mod retrieval_semantic;
@@ -26,7 +27,7 @@ pub mod watcher_service;
 pub use chunking::{AudioChunker, TextChunker};
 pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};
 pub use error::PipelineError;
-pub use file_discovery::{detect_mime_type, DiscoveredFile, FileScanner};
+pub use file_discovery::{detect_mime_type, is_sql_dump_or_backup, DiscoveredFile, FileScanner};
 pub use file_watcher::{FsChangeEvent, WatchedFolderInfo, WatcherManager};
 pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
@@ -41,6 +42,7 @@ pub use rag_formatter::{
     check_evidence_sufficiency, deduplicate_chunks, escape_injection, format_chunk_context,
     sanitize_snippet, EvidenceSufficiency,
 };
+pub use rag_grounding::{evaluate_ask_grounding, looks_like_refusal};
 pub use retrieval::{HybridRetriever, SearchHit, SemanticOutcome};
 pub use watcher_debouncer::{check_file_stability, is_ignored_path, PathDebouncer};
 pub use watcher_filter::{

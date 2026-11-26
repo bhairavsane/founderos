@@ -102,21 +102,35 @@ pub(crate) fn is_embed_only_model(name: &str) -> bool {
     l.contains("embed") || l.contains("bge-") || l.contains("e5-") || l.contains("mmproj")
 }
 
-pub(crate) fn chat_model_priority(name: &str) -> usize {
+pub(crate) fn chat_model_priority(name: &str) -> (usize, i32) {
     let l = name.to_ascii_lowercase();
-    let prefs = [
-        "llama3.2:3b",
-        "llama3.2",
-        "qwen2.5:3b",
-        "qwen2.5-coder:3b",
-        "qwen2.5",
-        "founderos-chat",
-        "smollm2",
-        "llama",
-        "qwen3",
-        "qwen",
-    ];
-    prefs.iter().position(|p| l.contains(p)).unwrap_or(prefs.len())
+    let tier = if l.contains("founderos-chat") || l.contains("smollm2") {
+        99
+    } else if l.contains("qwen3") {
+        0
+    } else if l.contains("qwen2.5") {
+        1
+    } else if l.contains("gemma3") || l.contains("gemma2") {
+        2
+    } else if l.contains("llama3") || l.contains("llama-3") || l.contains("llama") {
+        3
+    } else if l.contains("mistral") || l.contains("deepseek") || l.contains("phi4") || l.contains("qwen") {
+        4
+    } else {
+        5
+    };
+    (tier, -extract_param_tenths(&l))
+}
+
+fn extract_param_tenths(lower_name: &str) -> i32 {
+    for part in lower_name.split([':', '-', '_']) {
+        if let Some(num) = part.strip_suffix('b') {
+            if let Ok(val) = num.parse::<f32>() {
+                return (val * 10.0).round() as i32;
+            }
+        }
+    }
+    0
 }
 
 pub(crate) fn strip_think_blocks(input: &str) -> String {
@@ -164,5 +178,31 @@ fn process_stream_chunk<F>(
     }
     if !chunk.is_empty() {
         on_token(chunk.to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chat_model_priority;
+
+    #[test]
+    fn capable_instruct_models_rank_ahead_of_tiny_fallbacks() {
+        let mut models = [
+            "founderos-chat:latest",
+            "smollm2:1.7b",
+            "llama3.2:3b",
+            "qwen3:4b",
+            "qwen3:8b",
+            "gemma3:4b",
+        ];
+        models.sort_by_key(|m| chat_model_priority(m));
+        assert_eq!(models[0], "qwen3:8b");
+        assert_eq!(models[1], "qwen3:4b");
+        assert!(
+            models.iter().position(|m| *m == "llama3.2:3b").unwrap()
+                < models.iter().position(|m| *m == "founderos-chat:latest").unwrap()
+        );
+        assert_eq!(models[4], "smollm2:1.7b");
+        assert_eq!(models[5], "founderos-chat:latest");
     }
 }

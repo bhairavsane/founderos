@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SourceChunk } from '../types.ts';
+import { isRefusalResponse, stripOrphanCitations } from '../services/citationParser.ts';
 import { SourceCard } from './SourceCard';
 import { Button } from './ui/Button';
 import { MarkdownContent } from '../utils/markdownLines';
@@ -84,8 +85,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           </div>
         )}
         <MarkdownContent
-          text={message.text}
-          sources={message.sources ?? []}
+          text={!isUser && isRefusalResponse(message.text) ? stripOrphanCitations(message.text) : message.text}
+          sources={!isUser && isRefusalResponse(message.text) ? [] : (message.sources ?? [])}
           onOpenSource={onOpenSource}
           onHoverChunk={setHoveredChunk}
         />
@@ -111,7 +112,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
             {copied ? 'Copied' : 'Copy answer'}
           </button>
           {message.modelUsed && (
-            <span style={{ fontSize: '11px', color: message.usedFallback ? 'var(--color-warning)' : 'var(--color-muted)', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ fontSize: '11px', color: message.usedFallback ? 'var(--color-warning)' : '#94a3b8', fontFamily: 'var(--font-mono)' }}>
               {message.usedFallback ? `Fallback (${message.modelUsed})` : `Model: ${message.modelUsed}`}
             </span>
           )}
@@ -154,9 +155,9 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         </div>
       )}
 
-      {message.sources && message.sources.length > 0 && (
+      {!isUser && !isRefusalResponse(message.text) && message.sources && message.sources.length > 0 && (
         <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--color-hairline)' }}>
-          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-muted)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#94a3b8', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Sources and grounded evidence
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

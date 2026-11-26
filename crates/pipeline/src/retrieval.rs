@@ -83,6 +83,7 @@ impl HybridRetriever {
         let mut chunk_assets: HashMap<Uuid, Uuid> = HashMap::new();
         let mut chunk_snippets: HashMap<Uuid, String> = HashMap::new();
         let mut chunk_types: HashMap<Uuid, MatchType> = HashMap::new();
+        let mut chunk_semantic: HashMap<Uuid, f32> = HashMap::new();
 
         if let Some(ref query_vec) = query_vec_opt {
             let filters: Vec<Option<Modality>> = if query.target_modalities.len() >= 4 {
@@ -96,6 +97,10 @@ impl HybridRetriever {
                         if res.score < 0.25 { continue; }
                         rrf_ranks.entry(res.chunk_id).or_default().push((1.0, rank + 1));
                         chunk_assets.insert(res.chunk_id, res.asset_id);
+                        chunk_semantic
+                            .entry(res.chunk_id)
+                            .and_modify(|s| *s = s.max(res.score))
+                            .or_insert(res.score);
                         chunk_types.insert(res.chunk_id, MatchType::VectorSemantic);
                     }
                 }
@@ -120,6 +125,7 @@ impl HybridRetriever {
                     chunk_id,
                     asset_id,
                     score: calculate_rrf_score(&ranks, 60.0),
+                    semantic_score: chunk_semantic.get(&chunk_id).copied(),
                     match_type: chunk_types.get(&chunk_id).copied().unwrap_or(MatchType::VectorSemantic),
                     raw_snippet: chunk_snippets.remove(&chunk_id),
                 })

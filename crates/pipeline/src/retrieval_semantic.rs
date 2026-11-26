@@ -39,7 +39,7 @@ pub(crate) async fn search_semantic_with(
         target_modalities.iter().copied().map(Some).collect()
     };
 
-    let mut ranked: HashMap<Uuid, (Uuid, f32)> = HashMap::new();
+    let mut ranked: HashMap<Uuid, (Uuid, f32, f32)> = HashMap::new();
     for mod_filter in filters {
         if let Ok(vec_results) = vector_repo.search_vectors(&query_vec, mod_filter, limit).await {
             for (rank, res) in vec_results.into_iter().enumerate() {
@@ -49,18 +49,22 @@ pub(crate) async fn search_semantic_with(
                 let rrf = calculate_rrf_score(&[(1.0, rank + 1)], 60.0);
                 ranked
                     .entry(res.chunk_id)
-                    .and_modify(|existing| existing.1 = existing.1.max(rrf))
-                    .or_insert((res.asset_id, rrf));
+                    .and_modify(|existing| {
+                        existing.1 = existing.1.max(rrf);
+                        existing.2 = existing.2.max(res.score);
+                    })
+                    .or_insert((res.asset_id, rrf, res.score));
             }
         }
     }
 
     let candidates: Vec<RankedCandidate> = ranked
         .into_iter()
-        .map(|(chunk_id, (asset_id, score))| RankedCandidate {
+        .map(|(chunk_id, (asset_id, score, sem))| RankedCandidate {
             chunk_id,
             asset_id,
             score,
+            semantic_score: Some(sem),
             match_type: MatchType::VectorSemantic,
             raw_snippet: None,
         })

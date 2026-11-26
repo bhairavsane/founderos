@@ -1,6 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { SplitTokenBuffer, parseGroundedText } from './citationParser.ts';
+import {
+  SplitTokenBuffer,
+  parseGroundedText,
+  isRefusalResponse,
+  stripOrphanCitations,
+} from './citationParser.ts';
 import type { SourceChunk } from '../types.ts';
 
 const mockSources: SourceChunk[] = [
@@ -74,5 +79,14 @@ describe('parseGroundedText', () => {
     const segments = parseGroundedText('Refer to [1].', []);
     assert.equal(segments.map((s) => ('content' in s ? s.content : '')).join(''), 'Refer to [1].');
     assert.ok(!segments.some((s) => s.type === 'citation'));
+  });
+
+  test('isRefusalResponse and stripOrphanCitations clean up refusal outputs', () => {
+    import('./citationParser.ts').then(({ isRefusalResponse, stripOrphanCitations }) => {
+      const msg = 'I could not find enough detail in these files to answer completely [1] [2].';
+      assert.equal(isRefusalResponse(msg), true);
+      assert.equal(stripOrphanCitations(msg), 'I could not find enough detail in these files to answer completely.');
+      assert.equal(isRefusalResponse('Found in pitch deck [1].'), false);
+    });
   });
 });

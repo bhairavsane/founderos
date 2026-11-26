@@ -100,7 +100,11 @@ pub fn strip_markup_and_control(input: &str) -> String {
         } else if ch == '>' {
             in_tag = false;
         } else if !in_tag {
-            if ch.is_whitespace() {
+            if ch == '\n' {
+                out.push('\n');
+            } else if ch == '\r' {
+                continue;
+            } else if ch.is_whitespace() {
                 out.push(' ');
             } else if !ch.is_control() {
                 out.push(ch);
@@ -111,14 +115,28 @@ pub fn strip_markup_and_control(input: &str) -> String {
 }
 
 pub fn normalize_whitespace(input: &str) -> String {
-    let mut words = input.split_whitespace();
-    let mut out = String::new();
-    if let Some(w) = words.next() {
-        out.push_str(w);
-        for w in words {
-            out.push(' ');
-            out.push_str(w);
+    let normalized = input.replace("\r\n", "\n");
+    let mut out = String::with_capacity(normalized.len());
+    let mut blank_run = 0usize;
+    let mut started = false;
+    for raw_line in normalized.split('\n') {
+        let line = raw_line.trim_end();
+        if line.is_empty() {
+            if !started {
+                continue;
+            }
+            blank_run += 1;
+            if blank_run <= 1 {
+                out.push('\n');
+            }
+            continue;
         }
+        if started {
+            out.push('\n');
+        }
+        started = true;
+        blank_run = 0;
+        out.push_str(line);
     }
     out
 }

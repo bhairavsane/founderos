@@ -85,6 +85,64 @@ impl SqliteStorage {
             removed_corrupt_chunks,
         })
     }
+
+    /// Removes indexed SQL database dumps/backups and returns deleted chunk UUIDs for vector tombstoning.
+    pub fn purge_sql_dump_assets(&self) -> Result<Vec<uuid::Uuid>, StorageError> {
+        let mut conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        let tx = conn.transaction().map_err(|e| StorageError::Database(e.to_string()))?;
+        tx.execute_batch(
+            "CREATE TEMP TABLE IF NOT EXISTS _sql_dump_assets (id TEXT PRIMARY KEY);
+             DELETE FROM _sql_dump_assets;
+             INSERT OR IGNORE INTO _sql_dump_assets(id)
+             SELECT DISTINCT a.id FROM assets a
+             LEFT JOIN chunks c ON c.asset_id = a.id
+             WHERE LOWER(a.file_name) LIKE '%backup%.sql'
+                OR LOWER(a.file_name) LIKE '%export%.sql'
+                OR LOWER(a.file_name) LIKE '%dump%.sql'
+                OR LOWER(a.file_name) LIKE '%\\_db\\_%.sql' ESCAPE '\\'
+                OR LOWER(a.file_name) LIKE '%.sql.bak'
+                OR LOWER(a.file_name) LIKE '%.dump'
+                OR (LOWER(a.file_name) LIKE '%.sql' AND (
+                    LOWER(COALESCE(c.text_content, '')) LIKE '%mysql dump%'
+                    OR LOWER(COALESCE(c.text_content, '')) LIKE '%postgresql database dump%'
+                    OR LOWER(COALESCE(c.text_content, '')) LIKE '%pg_dump%'
+                    OR LOWER(COALESCE(c.text_content, '')) LIKE '%set statement_timeout%'
+                    OR LOWER(COALESCE(c.text_content, '')) LIKE '%lock tables%'
+                ));",
+        )
+        .map_err(|e| StorageError::Database(e.to_string()))?;
+
+        let chunk_ids: Vec<uuid::Uuid> = {
+            let mut stmt = tx
+                .prepare("SELECT id FROM chunks WHERE asset_id IN (SELECT id FROM _sql_dump_assets)")
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt
+                .query_map([], |r| r.get::<_, String>(0))
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            rows.filter_map(Result::ok).filter_map(|s| uuid::Uuid::parse_str(&s).ok()).collect()
+        };
+
+        let asset_count: i64 = tx
+            .query_row("SELECT COUNT(*) FROM _sql_dump_assets", [], |r| r.get(0))
+            .unwrap_or(0);
+        if asset_count > 0 {
+            tx.execute_batch(
+                "DELETE FROM vectors WHERE asset_id IN (SELECT id FROM _sql_dump_assets);
+                 DELETE FROM chunks WHERE asset_id IN (SELECT id FROM _sql_dump_assets);
+                 DELETE FROM assets WHERE id IN (SELECT id FROM _sql_dump_assets);
+                 DROP TABLE IF EXISTS chunks_fts;
+                 CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61');
+                 INSERT INTO chunks_fts(chunk_id, asset_id, content)
+                 SELECT id, asset_id, text_content FROM chunks WHERE text_content IS NOT NULL;",
+            )
+            .map_err(|e| StorageError::Database(e.to_string()))?;
+        }
+        tx.commit().map_err(|e| StorageError::Database(e.to_string()))?;
+        if asset_count > 0 {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+        Ok(chunk_ids)
+    }
 }
 
 fn remove_corrupt_chunks_tx(tx: &rusqlite::Transaction<'_>) -> Result<usize, StorageError> {

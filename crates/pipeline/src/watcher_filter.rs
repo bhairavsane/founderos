@@ -56,6 +56,7 @@ pub fn is_hardcoded_ignored_path(path: &Path) -> bool {
         || name.starts_with(".env.") || name.starts_with(".#")
         || [".lock", ".tmp", ".part", ".crdownload", ".swp", "~", ".pem", ".key", ".p12"].iter().any(|s| name.ends_with(s))
         || name.contains("id_rsa") || name.contains("credential") || name.contains("secret")
+        || crate::file_discovery::is_sql_dump_or_backup(path)
 }
 
 pub fn is_supported_watch_file(path: &Path) -> bool {

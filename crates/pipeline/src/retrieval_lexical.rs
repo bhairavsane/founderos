@@ -11,6 +11,7 @@ pub(crate) struct RankedCandidate {
     pub chunk_id: Uuid,
     pub asset_id: Uuid,
     pub score: f32,
+    pub semantic_score: Option<f32>,
     pub match_type: MatchType,
     pub raw_snippet: Option<String>,
 }
@@ -38,6 +39,7 @@ pub(crate) async fn search_lexical_fast_with(
                 chunk_id,
                 asset_id,
                 score: calculate_rrf_score(&[(3.0, rank + 1)], 60.0),
+                semantic_score: None,
                 match_type: MatchType::LexicalFts,
                 raw_snippet: Some(snippet),
             })
@@ -92,6 +94,7 @@ pub(crate) fn hydrate_candidates(
             snippet,
             timestamp_or_page: format_chunk_location(storage, &cand.chunk_id),
             score: cand.score,
+            semantic_score: cand.semantic_score,
             match_type: cand.match_type,
         });
     }
@@ -126,6 +129,7 @@ fn is_bloat_asset_name(file_name: &str, file_path: &str) -> bool {
     let lower_path = file_path.to_ascii_lowercase();
     lower_name.ends_with(".pyc")
         || lower_name.ends_with(".pyo")
+        || crate::file_discovery::is_sql_dump_filename(&lower_name)
         || matches!(lower_name.as_str(), "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "cargo.lock")
         || lower_path.contains("\\venv\\")
         || lower_path.contains("/venv/")

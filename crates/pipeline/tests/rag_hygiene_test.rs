@@ -23,10 +23,10 @@ fn test_snippet_sanitization() {
     let sanitized_svg = sanitize_snippet(svg_str);
     assert_eq!(sanitized_svg, "Valid text content");
 
-    let multi_space = "Multiple   spaces   and\n\nnewlines\t\tare collapsed";
+    let multi_space = "fn main() {\r\n    let x = 1;\n\n\n\n    return x;\n}";
     assert_eq!(
         sanitize_snippet(multi_space),
-        "Multiple spaces and newlines are collapsed"
+        "fn main() {\n    let x = 1;\n\n    return x;\n}"
     );
 }
 

@@ -4,7 +4,7 @@ use std::process::Command;
 
 #[derive(Debug, Clone)]
 pub struct ParsedPage {
-    pub page_number: usize,
+    pub page_number: Option<u32>,
     pub text: String,
 }
 
@@ -45,7 +45,7 @@ impl DocumentParser {
                     return Ok(ParsedDocument { file_name: name, pages: vec![] });
                 }
                 let content = String::from_utf8_lossy(&bytes).into_owned();
-                vec![ParsedPage { page_number: 1, text: content }]
+                vec![ParsedPage { page_number: None, text: content }]
             }
         };
 
@@ -67,14 +67,14 @@ impl DocumentParser {
             let bytes = std::fs::read(path).unwrap_or_default();
             let s = String::from_utf8_lossy(&bytes);
             let text = extract_text_from_xml(&s);
-            return Ok(vec![ParsedPage { page_number: 1, text }]);
+            return Ok(vec![ParsedPage { page_number: Some(1), text }]);
         }
 
         let raw_xml = String::from_utf8_lossy(&output.stdout);
         let text = extract_text_from_xml(&raw_xml);
 
         Ok(vec![ParsedPage {
-            page_number: 1,
+            page_number: Some(1),
             text,
         }])
     }
@@ -91,7 +91,7 @@ impl DocumentParser {
             let bytes = std::fs::read(path).unwrap_or_default();
             let s = String::from_utf8_lossy(&bytes);
             let text = extract_text_from_xml(&s);
-            return Ok(vec![ParsedPage { page_number: 1, text }]);
+            return Ok(vec![ParsedPage { page_number: Some(1), text }]);
         }
 
         let list_str = String::from_utf8_lossy(&list_output.stdout);
@@ -118,7 +118,7 @@ impl DocumentParser {
                     let xml = String::from_utf8_lossy(&out.stdout);
                     let text = extract_text_from_xml(&xml);
                     pages.push(ParsedPage {
-                        page_number: idx + 1,
+                        page_number: Some((idx + 1) as u32),
                         text,
                     });
                 }
@@ -126,7 +126,7 @@ impl DocumentParser {
         }
 
         if pages.is_empty() {
-            pages.push(ParsedPage { page_number: 1, text: String::new() });
+            pages.push(ParsedPage { page_number: Some(1), text: String::new() });
         }
 
         Ok(pages)
@@ -139,10 +139,10 @@ impl DocumentParser {
         let page_splits: Vec<&str> = content.split("/Type /Page").collect();
         let pages = if page_splits.len() > 1 {
             page_splits.iter().skip(1).enumerate()
-                .map(|(idx, s)| ParsedPage { page_number: idx + 1, text: extract_pdf_stream_text(s) })
+                .map(|(idx, s)| ParsedPage { page_number: Some((idx + 1) as u32), text: extract_pdf_stream_text(s) })
                 .collect()
         } else {
-            vec![ParsedPage { page_number: 1, text: extract_pdf_stream_text(&content) }]
+            vec![ParsedPage { page_number: Some(1), text: extract_pdf_stream_text(&content) }]
         };
         Ok(pages)
     }
