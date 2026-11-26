@@ -2,6 +2,7 @@ use crate::error::StorageError;
 use crate::repository::{VectorRepository, VectorSearchResult};
 use async_trait::async_trait;
 use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use std::collections::HashSet;
 use std::sync::RwLock;
 use uuid::Uuid;
 
@@ -116,6 +117,19 @@ impl VectorRepository for InMemoryVectorStore {
             .write()
             .map_err(|e| StorageError::Vector(e.to_string()))?;
         store.retain(|r| r.asset_id != *asset_id);
+        Ok(())
+    }
+
+    async fn delete_by_assets(&self, asset_ids: &[Uuid]) -> Result<(), StorageError> {
+        if asset_ids.is_empty() {
+            return Ok(());
+        }
+        let drop_set: HashSet<&Uuid> = asset_ids.iter().collect();
+        let mut store = self
+            .records
+            .write()
+            .map_err(|e| StorageError::Vector(e.to_string()))?;
+        store.retain(|r| !drop_set.contains(&r.asset_id));
         Ok(())
     }
 

@@ -122,19 +122,12 @@ impl OllamaChatAdapter {
     }
 
     pub async fn list_chat_models(&self) -> Vec<String> {
-        let url = format!("{}/api/tags", self.base_url);
-        let Ok(res) = self.client.get(&url).timeout(Duration::from_millis(800)).send().await else {
-            return Vec::new();
-        };
-        let Ok(tags) = res.json::<crate::types::OllamaTagsResponse>().await else {
-            return Vec::new();
-        };
-        let mut names: Vec<String> = tags
-            .models
-            .into_iter()
-            .map(|m| m.name)
-            .filter(|n| !is_embed_only_model(n))
-            .collect();
+        let mut names: Vec<String> =
+            crate::ollama_tags::fetch_ollama_tags_cached(&self.client, &self.base_url)
+                .await
+                .into_iter()
+                .filter(|n| !is_embed_only_model(n))
+                .collect();
         names.sort_by_key(|n| chat_model_priority(n));
         names
     }

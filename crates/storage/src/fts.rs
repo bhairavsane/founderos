@@ -45,9 +45,9 @@ pub fn is_stop_word(w: &str) -> bool {
 
 pub fn extract_active_keywords(query: &str) -> Vec<String> {
     let words: Vec<String> = query
-        .split_whitespace()
-        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
+        .map(str::to_string)
         .collect();
     let filtered: Vec<String> = words.iter().filter(|w| !is_stop_word(w)).cloned().collect();
     if filtered.is_empty() {
@@ -63,7 +63,7 @@ pub fn build_fts_query(active: &[String], conjunction: &str) -> String {
     }
     active
         .iter()
-        .map(|w| format!("\"{w}\""))
+        .map(|w| format!("\"{}\"", w.replace('"', "\"\"")))
         .collect::<Vec<_>>()
         .join(conjunction)
 }
@@ -115,14 +115,11 @@ pub fn search_fts_internal(
     limit: usize,
 ) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
     let active = extract_active_keywords(query);
-    let and_expr = build_fts_query(&active, " AND ");
-    let primary_expr = if and_expr.is_empty() {
-        query.to_string()
-    } else {
-        and_expr
-    };
-
-    let mut combined = run_fts_query(conn, &primary_expr, limit).unwrap_or_default();
+    if active.is_empty() {
+        return Ok(Vec::new());
+    }
+    let primary_expr = build_fts_query(&active, " AND ");
+    let mut combined = run_fts_query(conn, &primary_expr, limit)?;
     let mut seen: std::collections::HashSet<Uuid> = combined.iter().map(|i| i.1).collect();
 
     if combined.len() < limit && active.len() > 1 {
@@ -154,10 +151,10 @@ pub fn search_fts_internal(
                 let asset_id_str: String = row.get(1)?;
                 let rank: f64 = row.get(2)?;
                 let snippet: String = row.get(3)?;
+                let asset_id = Uuid::parse_str(&asset_id_str).unwrap_or_default();
                 let chunk_id = chunk_id_str
                     .and_then(|s| Uuid::parse_str(&s).ok())
-                    .unwrap_or_else(Uuid::new_v4);
-                let asset_id = Uuid::parse_str(&asset_id_str).unwrap_or_default();
+                    .unwrap_or(asset_id);
                 Ok((chunk_id, asset_id, rank as f32, snippet))
             })
             .map_err(|e| StorageError::Database(e.to_string()))?;
@@ -188,5 +185,19 @@ mod tests {
         let kw = extract_active_keywords("tacitly architecture design");
         let query = build_fts_query(&kw, " AND ");
         assert_eq!(query, "\"tacitly\" AND \"architecture\" AND \"design\"");
+    }
+
+    #[test]
+    fn test_fts5_sanitizes_special_chars_without_syntax_errors() {
+        let storage = crate::SqliteStorage::open_in_memory().unwrap();
+        let asset = founderos_domain::Asset::new("/c.txt".into(), "c.txt".into(), "text/plain".into(), 10, "h".into());
+        let chunk = founderos_domain::Chunk::new_text(asset.id, 0, "C++ foo:bar guide".into(), Some(1));
+        storage.save_asset_bundles(&[(&asset, std::slice::from_ref(&chunk), &[])]).unwrap();
+
+        for raw in ["\"", "(", ")", "*", "-", "C++", "foo:bar", "((foo*bar))", "a\"b"] {
+            let res = storage.search_fts(raw, 5);
+            assert!(res.is_ok(), "FTS5 query failed on raw input {raw:?}: {:?}", res.err());
+        }
+        assert_eq!(storage.search_fts("foo:bar", 5).unwrap().len(), 1);
     }
 }

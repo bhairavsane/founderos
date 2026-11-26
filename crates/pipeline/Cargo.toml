@@ -18,3 +18,4 @@ uuid.workspace = true
 chrono.workspace = true
 walkdir = "2.5"
 notify = "6.1"
+ignore = "0.4"

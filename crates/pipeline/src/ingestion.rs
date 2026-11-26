@@ -44,28 +44,35 @@ impl IngestionPipeline {
         &self.provider
     }
 
-    pub(crate) async fn commit_asset_bundles(
+    pub(crate) async fn replace_asset_bundles(
         &self,
+        delete_ids: &[Uuid],
         bundles: Vec<(Asset, Vec<Chunk>, Vec<VectorRecord>)>,
     ) -> Result<(), PipelineError> {
-        if bundles.is_empty() {
+        if delete_ids.is_empty() && bundles.is_empty() {
             return Ok(());
         }
-        let all_vecs: Vec<VectorRecord> = bundles
-            .iter()
-            .flat_map(|(_, _, vecs)| vecs.iter().cloned())
-            .collect();
-        let refs: Vec<(&Asset, &[Chunk], &[VectorRecord])> = bundles
-            .iter()
-            .map(|(a, c, v)| (a, c.as_slice(), v.as_slice()))
-            .collect();
+        let all_vecs: Vec<VectorRecord> = bundles.iter().flat_map(|(_, _, v)| v.iter().cloned()).collect();
+        let refs: Vec<(&Asset, &[Chunk], &[VectorRecord])> =
+            bundles.iter().map(|(a, c, v)| (a, c.as_slice(), v.as_slice())).collect();
         self.storage
-            .save_asset_bundles(&refs)
+            .replace_asset_bundles(delete_ids, &refs)
+            .map_err(|e| PipelineError::Extraction(e.to_string()))?;
+        self.vector_repo
+            .delete_by_assets(delete_ids)
+            .await
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         self.vector_repo
             .insert_vectors(&all_vecs)
             .await
             .map_err(|e| PipelineError::Extraction(e.to_string()))
+    }
+
+    pub(crate) async fn commit_asset_bundles(
+        &self,
+        bundles: Vec<(Asset, Vec<Chunk>, Vec<VectorRecord>)>,
+    ) -> Result<(), PipelineError> {
+        self.replace_asset_bundles(&[], bundles).await
     }
 
     fn persist_bundle_sync_prep(
@@ -233,5 +240,9 @@ impl IngestionPipeline {
             .delete_asset(asset_id)
             .map_err(|e| PipelineError::Extraction(e.to_string()))?;
         Ok(())
+    }
+
+    pub async fn backfill_pending_embeddings(&self, batch_limit: usize) -> Result<usize, PipelineError> {
+        crate::pending_backfill::backfill_pending_batch(self, batch_limit).await
     }
 }

@@ -10,7 +10,7 @@ pub type ChunkLocation = (Option<u32>, Option<f64>, Option<f64>);
 #[derive(Clone)]
 pub struct SqliteStorage {
     pub(crate) conn: Arc<Mutex<Connection>>,
-    pub(crate) db_path: Option<String>,
+    pub(crate) reader: Option<Arc<Mutex<Connection>>>,
 }
 
 impl SqliteStorage {
@@ -18,7 +18,7 @@ impl SqliteStorage {
         let conn = Connection::open_in_memory().map_err(|e| StorageError::Database(e.to_string()))?;
         let storage = Self {
             conn: Arc::new(Mutex::new(conn)),
-            db_path: None,
+            reader: None,
         };
         storage.initialize_schema()?;
         Ok(storage)
@@ -26,27 +26,29 @@ impl SqliteStorage {
 
     pub fn open(path: &str) -> Result<Self, StorageError> {
         let conn = Connection::open(path).map_err(|e| StorageError::Database(e.to_string()))?;
-        let storage = Self {
+        let mut storage = Self {
             conn: Arc::new(Mutex::new(conn)),
-            db_path: Some(path.to_string()),
+            reader: None,
         };
         storage.initialize_schema()?;
+        crate::clipboard_store::harden_sqlite_permissions(std::path::Path::new(path));
+        if let Ok(r_conn) = Connection::open(path) {
+            if Self::configure_reader(&r_conn).is_ok() {
+                storage.reader = Some(Arc::new(Mutex::new(r_conn)));
+            }
+        }
         Ok(storage)
     }
 
-    pub(crate) fn open_reader(&self) -> Option<Connection> {
-        let path = self.db_path.as_deref()?;
-        let conn = Connection::open(path).ok()?;
-        let _ = Self::configure_connection(&conn);
-        Some(conn)
-    }
-
-    /// Runs a read closure on an uncontended WAL reader connection for file-backed DBs.
+    /// Runs reads on the dedicated query-only WAL connection so writes never stall queries.
     pub(crate) fn with_reader<T>(
         &self,
         f: impl FnOnce(&Connection) -> Result<T, StorageError>,
     ) -> Result<T, StorageError> {
-        if let Some(reader) = self.open_reader() {
+        if let Some(ref reader_lock) = self.reader {
+            let reader = reader_lock
+                .lock()
+                .map_err(|e| StorageError::Database(e.to_string()))?;
             return f(&reader);
         }
         let conn = self
@@ -70,6 +72,7 @@ impl SqliteStorage {
                 id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, chunk_index INTEGER NOT NULL,
                 modality TEXT NOT NULL, text_content TEXT, page_number INTEGER,
                 timestamp_start REAL, timestamp_end REAL, metadata TEXT NOT NULL,
+                embed_status TEXT NOT NULL DEFAULT 'indexed',
                 FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
             );
             CREATE TABLE IF NOT EXISTS vectors (
@@ -79,6 +82,8 @@ impl SqliteStorage {
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61');",
         ).map_err(|e| StorageError::Database(e.to_string()))?;
+        crate::sqlite_pending::migrate_chunks_embed_status(&conn)?;
+        crate::clipboard_store::init_memory_schema(&conn)?;
         Ok(())
     }
 
@@ -89,7 +94,8 @@ impl SqliteStorage {
              CREATE INDEX IF NOT EXISTS idx_vectors_asset_id ON vectors(asset_id);
              CREATE INDEX IF NOT EXISTS idx_assets_file_path ON assets(file_path);
              CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);
-             CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON chunks(asset_id);",
+             CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON chunks(asset_id);
+             CREATE INDEX IF NOT EXISTS idx_chunks_embed_status ON chunks(embed_status);",
         ).map_err(|e| StorageError::Database(e.to_string()))
     }
 
@@ -227,16 +233,7 @@ impl SqliteStorage {
     }
 
     pub fn delete_asset(&self, id: &Uuid) -> Result<(), StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let s = id.to_string();
-        for sql in [
-            "DELETE FROM chunks_fts WHERE asset_id = ?1",
-            "DELETE FROM vectors WHERE asset_id = ?1",
-            "DELETE FROM chunks WHERE asset_id = ?1",
-            "DELETE FROM assets WHERE id = ?1",
-        ] {
-            let _ = conn.execute(sql, params![s]);
-        }
+        self.delete_assets_batch(std::slice::from_ref(id))?;
         Ok(())
     }
 }

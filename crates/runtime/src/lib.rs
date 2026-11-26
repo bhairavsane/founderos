@@ -6,6 +6,7 @@ pub mod error;
 pub mod feasibility_gate;
 pub mod model_downloader;
 pub mod model_manifest;
+pub mod ollama_tags;
 pub mod parallel_downloader;
 pub mod provider;
 pub mod sidecar_adapter;
@@ -19,6 +20,7 @@ pub use error::RuntimeError;
 pub use feasibility_gate::{FeasibilityGateRunner, GateTestResult, Phase0Report};
 pub use model_downloader::{DownloadProgress, ModelDownloader};
 pub use model_manifest::{ModelArtifact, PinnedModelManifest};
+pub use ollama_tags::{fetch_ollama_tags_cached, invalidate_ollama_tags_cache};
 pub use parallel_downloader::download_parallel;
 pub use provider::{
     DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider,

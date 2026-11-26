@@ -6,7 +6,7 @@ use crate::error::PipelineError;
 use crate::file_discovery::DiscoveredFile;
 use crate::ingestion::IngestionPipeline;
 use crate::progress::{FileRef, ProgressPublisher, RunState};
-use founderos_domain::{Asset, Chunk, Modality, VectorRecord};
+use founderos_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord};
 use founderos_runtime::TaskType;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -95,10 +95,7 @@ fn spawn_writer(
             if cancelled.load(Ordering::SeqCst) {
                 break;
             }
-            for old_id in wb.delete_ids {
-                let _ = pipeline.delete_asset(&old_id).await;
-            }
-            let _ = pipeline.commit_asset_bundles(wb.bundles).await;
+            let _ = pipeline.replace_asset_bundles(&wb.delete_ids, wb.bundles).await;
         }
     });
     (write_tx, handle)
@@ -172,12 +169,24 @@ async fn flush_pending_texts(ctx: &mut EmbedCtx<'_>, acc: &mut BatchAccumulator)
             ctx.state.emit(ctx.publisher, RunState::Running, None, Some(Modality::Text));
         }
         Ok(_) => {}
-        Err(e) => {
-            for (_, _, _, file) in items {
-                ctx.state.record_failure(&file, format!("Embed failed: {e}"));
-            }
-        }
+        Err(e) => commit_pending_items(ctx, items, &e.to_string()).await,
     }
+}
+
+async fn commit_pending_items(ctx: &mut EmbedCtx<'_>, items: Vec<PendingItem>, reason: &str) {
+    let mut bundles = Vec::with_capacity(items.len());
+    let mut delete_ids = Vec::new();
+    for (mut asset, chunks, old_id, file) in items {
+        asset.status = AssetStatus::Pending;
+        asset.indexed_at = None;
+        asset.metadata["embed_pending_reason"] = serde_json::json!(reason);
+        if let Some(id) = old_id { delete_ids.push(id); }
+        bundles.push((asset, chunks, Vec::new()));
+        ctx.state.completed += 1;
+        ctx.state.bytes_done += file.size_bytes;
+    }
+    let _ = ctx.write_tx.send(WriteBatch { bundles, delete_ids }).await;
+    ctx.state.emit(ctx.publisher, RunState::Running, None, Some(Modality::Text));
 }
 
 async fn commit_embedded_items(ctx: &mut EmbedCtx<'_>, items: Vec<PendingItem>, vecs: Vec<Vec<f32>>) {
@@ -220,7 +229,7 @@ async fn embed_large_asset(
         match ctx.pipeline.provider().embed_text_batch(&texts, TaskType::DocumentChunk).await {
             Ok(v) => vecs.extend(v),
             Err(e) => {
-                ctx.state.record_failure(&file, format!("Embed failed: {e}"));
+                commit_pending_items(ctx, vec![(asset, chunks, replace_old_id, file)], &e.to_string()).await;
                 return;
             }
         }

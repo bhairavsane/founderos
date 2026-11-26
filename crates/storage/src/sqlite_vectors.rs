@@ -45,14 +45,53 @@ impl SqliteStorage {
         &self,
         target_sig: &VectorSignature,
     ) -> Result<Vec<VectorRecord>, StorageError> {
-        if let Some(reader) = self.open_reader() {
-            return load_matching_vectors(&reader, target_sig);
-        }
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| StorageError::Database(e.to_string()))?;
-        load_matching_vectors(&conn, target_sig)
+        self.with_reader(|conn| load_matching_vectors(conn, target_sig))
+    }
+
+    pub fn load_vector_metadata_by_signature(
+        &self,
+        target_sig: &VectorSignature,
+    ) -> Result<Vec<(Uuid, Uuid, Modality)>, StorageError> {
+        self.with_reader(|conn| {
+            let sig_strings = find_matching_signature_strings(conn, target_sig)?;
+            if sig_strings.is_empty() {
+                return Ok(Vec::new());
+            }
+            let mut results = Vec::new();
+            let mut stmt = conn
+                .prepare("SELECT chunk_id, asset_id, modality FROM vectors WHERE signature = ?1")
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            for sig_str in sig_strings {
+                let rows = stmt
+                    .query_map(params![sig_str], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                        ))
+                    })
+                    .map_err(|e| StorageError::Database(e.to_string()))?;
+                for r in rows {
+                    let (chunk_str, asset_str, mod_str) =
+                        r.map_err(|e| StorageError::Database(e.to_string()))?;
+                    results.push((
+                        Uuid::parse_str(&chunk_str).unwrap_or_default(),
+                        Uuid::parse_str(&asset_str).unwrap_or_default(),
+                        parse_modality(&mod_str),
+                    ));
+                }
+            }
+            Ok(results)
+        })
+    }
+}
+
+fn parse_modality(mod_str: &str) -> Modality {
+    match mod_str {
+        "image" => Modality::Image,
+        "audio" => Modality::Audio,
+        "video" => Modality::Video,
+        _ => Modality::Text,
     }
 }
 
@@ -116,12 +155,7 @@ fn load_matching_vectors(
                 .iter()
                 .map(|b| f32::from_le_bytes(*b))
                 .collect();
-            let modality = match mod_str.as_str() {
-                "image" => Modality::Image,
-                "audio" => Modality::Audio,
-                "video" => Modality::Video,
-                _ => Modality::Text,
-            };
+            let modality = parse_modality(&mod_str);
             results.push(VectorRecord {
                 id: Uuid::parse_str(&id_str).unwrap_or_default(),
                 chunk_id: Uuid::parse_str(&chunk_str).unwrap_or_default(),

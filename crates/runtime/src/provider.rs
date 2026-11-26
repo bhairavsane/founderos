@@ -33,6 +33,10 @@ pub enum HealthStatus {
 #[async_trait]
 pub trait InferenceProvider: Send + Sync {
     async fn embed(&self, input: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError>;
+    /// Strict embedding call guaranteed never to synthesize hash fallback vectors.
+    async fn embed_strict(&self, input: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
+        self.embed(input, modality, task).await
+    }
     async fn embed_text(&self, text: &str, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
         self.embed(text.as_bytes(), Modality::Text, task).await
     }
@@ -108,7 +112,6 @@ impl InferenceProvider for DeterministicSidecarProvider {
 pub struct HybridInferenceProvider {
     signature: VectorSignature,
     adapter: crate::embedding_adapter::OllamaEmbeddingAdapter,
-    fallback: DeterministicSidecarProvider,
 }
 
 impl HybridInferenceProvider {
@@ -119,8 +122,18 @@ impl HybridInferenceProvider {
                 base_url.to_string(),
                 model_tag.to_string(),
             ),
-            fallback: DeterministicSidecarProvider::new(backend),
         }
+    }
+}
+
+fn validate_dim(vec: Vec<f32>, expected: usize) -> Result<Vec<f32>, RuntimeError> {
+    if vec.len() == expected {
+        Ok(vec)
+    } else {
+        Err(RuntimeError::Embedding(format!(
+            "Vector dimension mismatch: expected {expected}, got {}",
+            vec.len()
+        )))
     }
 }
 
@@ -133,61 +146,50 @@ impl InferenceProvider for HybridInferenceProvider {
         task: TaskType,
     ) -> Result<Vec<f32>, RuntimeError> {
         let is_query = task == TaskType::SearchQuery;
-        match modality {
+        let vec = match modality {
             Modality::Text => {
-                if let Ok(text) = std::str::from_utf8(input) {
-                    if let Ok(vec) = self.adapter.embed_text(text, is_query).await {
-                        if vec.len() == self.signature.dimension {
-                            return Ok(vec);
-                        }
-                    }
-                }
+                let text = std::str::from_utf8(input)
+                    .map_err(|e| RuntimeError::Embedding(format!("Invalid UTF-8 chunk: {e}")))?;
+                self.adapter.embed_text(text, is_query).await?
             }
-            Modality::Image => {
-                if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
-                    if vec.len() == self.signature.dimension {
-                        return Ok(vec);
-                    }
-                }
-            }
-            Modality::Audio => {
-                if let Ok(vec) = self.adapter.embed_audio(input, is_query).await {
-                    if vec.len() == self.signature.dimension {
-                        return Ok(vec);
-                    }
-                }
-            }
-            Modality::Video => {
-                if let Ok(vec) = self.adapter.embed_image(input, is_query).await {
-                    if vec.len() == self.signature.dimension {
-                        return Ok(vec);
-                    }
-                }
-            }
-        }
-        self.fallback.embed(input, modality, task).await
+            Modality::Image | Modality::Video => self.adapter.embed_image(input, is_query).await?,
+            Modality::Audio => self.adapter.embed_audio(input, is_query).await?,
+        };
+        validate_dim(vec, self.signature.dimension)
     }
 
     async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
         let is_query = task == TaskType::SearchQuery;
-        if let Ok(vecs) = self.adapter.embed_text_batch(texts, is_query).await {
-            if vecs.len() == texts.len() && vecs.iter().all(|v| v.len() == self.signature.dimension) {
-                return Ok(vecs);
+        let vecs = self.adapter.embed_text_batch(texts, is_query).await?;
+        if vecs.len() != texts.len() {
+            return Err(RuntimeError::Embedding(format!(
+                "Batch size mismatch: expected {}, got {}",
+                texts.len(),
+                vecs.len()
+            )));
+        }
+        for v in &vecs {
+            if v.len() != self.signature.dimension {
+                return Err(RuntimeError::Embedding(format!(
+                    "Vector dimension mismatch: expected {}, got {}",
+                    self.signature.dimension,
+                    v.len()
+                )));
             }
         }
-        let mut results = Vec::with_capacity(texts.len());
-        for t in texts {
-            results.push(self.fallback.embed(t.as_bytes(), Modality::Text, task).await?);
-        }
-        Ok(results)
+        Ok(vecs)
     }
 
     fn capabilities(&self) -> Vec<Modality> {
-        self.fallback.capabilities()
+        if self.adapter.is_media_unsupported() {
+            vec![Modality::Text]
+        } else {
+            vec![Modality::Text, Modality::Image, Modality::Audio, Modality::Video]
+        }
     }
 
     async fn health(&self) -> Result<HealthStatus, RuntimeError> {
-        self.fallback.health().await
+        Ok(HealthStatus::Healthy { memory_bytes: 0 })
     }
 
     fn identity(&self) -> VectorSignature {

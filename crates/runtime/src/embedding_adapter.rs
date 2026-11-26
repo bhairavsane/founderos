@@ -87,23 +87,18 @@ impl OllamaEmbeddingAdapter {
     }
 
     pub async fn select_best_embed_model(&self) -> String {
-        let url = format!("{}/api/tags", self.base_url);
-        if let Ok(res) = self.client.get(&url).send().await {
-            if let Ok(tags) = res.json::<crate::types::OllamaTagsResponse>().await {
-                let names: Vec<String> = tags.models.into_iter().map(|m| m.name).collect();
-                for pref in &[
-                    "founderos-embed",
-                    "embeddinggemma",
-                    "nomic-embed",
-                    "bge",
-                    "mxbai-embed",
-                    "all-minilm",
-                    "snowflake-arctic-embed",
-                ] {
-                    if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
-                        return m.clone();
-                    }
-                }
+        let names = crate::ollama_tags::fetch_ollama_tags_cached(&self.client, &self.base_url).await;
+        for pref in &[
+            "founderos-embed",
+            "embeddinggemma",
+            "nomic-embed",
+            "bge",
+            "mxbai-embed",
+            "all-minilm",
+            "snowflake-arctic-embed",
+        ] {
+            if let Some(m) = names.iter().find(|n| n.to_ascii_lowercase().contains(pref)) {
+                return m.clone();
             }
         }
         self.initial_tag.clone()
@@ -148,6 +143,7 @@ impl OllamaEmbeddingAdapter {
 
         // Only look up fallback model on 404 (model missing); 501/400 indicate unsupported modality or bad input.
         let res = if res.status() == reqwest::StatusCode::NOT_FOUND {
+            crate::ollama_tags::invalidate_ollama_tags_cache(&self.base_url);
             let fallback_model = self.select_best_embed_model().await;
             if fallback_model != active {
                 if let Ok(mut lock) = self.active_tag.write() {

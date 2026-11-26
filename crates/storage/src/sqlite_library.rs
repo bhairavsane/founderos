@@ -109,6 +109,17 @@ impl SqliteStorage {
             Ok(rows.next().and_then(|r| r.ok()).unwrap_or((None, None, None)))
         })
     }
+
+    pub fn get_asset_page_preview(&self, asset_id: &str, page: u32) -> Result<Option<(String, u32)>, StorageError> {
+        self.with_reader(|conn| {
+            let max_page: i64 = conn.query_row("SELECT COALESCE(MAX(page_number), 0) FROM chunks WHERE asset_id = ?1 AND page_number IS NOT NULL", params![asset_id], |r| r.get(0)).map_err(|e| StorageError::Database(e.to_string()))?;
+            if max_page <= 0 { return Ok(None); }
+            let mut stmt = conn.prepare("SELECT text_content FROM chunks WHERE asset_id = ?1 AND page_number = ?2 AND text_content IS NOT NULL ORDER BY chunk_index ASC").map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt.query_map(params![asset_id, page as i64], |r| r.get::<_, String>(0)).map_err(|e| StorageError::Database(e.to_string()))?;
+            let parts: Vec<String> = rows.filter_map(Result::ok).collect();
+            Ok(Some((parts.join("\n\n"), max_page as u32)))
+        })
+    }
 }
 
 fn build_asset_filters(
