@@ -8,14 +8,20 @@ pub mod file_watcher;
 pub mod indexing_queue;
 pub mod ingestion;
 pub mod media_processor;
+pub mod pending_backfill;
 pub mod progress;
 pub mod rag;
 pub mod rag_ask;
 pub mod rag_formatter;
 pub mod retrieval;
+pub mod retrieval_lexical;
+pub mod retrieval_semantic;
 pub mod snippet_extract;
 pub mod watcher_debouncer;
+pub mod watcher_filter;
+pub mod watcher_ingest;
 pub mod watcher_queue;
+pub mod watcher_service;
 
 pub use chunking::{AudioChunker, TextChunker};
 pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};
@@ -25,6 +31,7 @@ pub use file_watcher::{FsChangeEvent, WatchedFolderInfo, WatcherManager};
 pub use indexing_queue::IndexingQueue;
 pub use ingestion::IngestionPipeline;
 pub use media_processor::MediaProcessor;
+pub use pending_backfill::backfill_with_backoff;
 pub use progress::{
     FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState,
 };
@@ -34,6 +41,16 @@ pub use rag_formatter::{
     check_evidence_sufficiency, deduplicate_chunks, escape_injection, format_chunk_context,
     sanitize_snippet, EvidenceSufficiency,
 };
-pub use retrieval::HybridRetriever;
+pub use retrieval::{HybridRetriever, SearchHit, SemanticOutcome};
 pub use watcher_debouncer::{check_file_stability, is_ignored_path, PathDebouncer};
-pub use watcher_queue::{IndexActivityRecord, WatcherQueue};
+pub use watcher_filter::{
+    discover_watch_tree, is_cloud_stub_metadata, is_cloud_stub_path, is_founderos_internal_path,
+    is_macos_dataless_flags, is_windows_cloud_stub_attrs, MACOS_SF_DATALESS,
+    WIN_FILE_ATTRIBUTE_OFFLINE, WIN_FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+    WIN_FILE_ATTRIBUTE_RECALL_ON_OPEN,
+};
+pub use watcher_queue::{
+    classify_folder_priority, DebouncedWatchQueue, IndexActivityRecord, ReadyWatchEvent,
+    WatchOpKind, WatchPriority, WatcherQueue,
+};
+pub use watcher_service::WatcherService;

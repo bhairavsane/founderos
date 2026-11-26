@@ -4,68 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub fn is_ignored_path(path: &Path) -> bool {
-    let path_str = path.to_string_lossy().to_ascii_lowercase();
-
-    // 1. Version control & build directories
-    let ignored_dirs = [
-        "/.git/",
-        "\\.git\\",
-        "/target/",
-        "\\target\\",
-        "/node_modules/",
-        "\\node_modules\\",
-        "/dist/",
-        "\\dist\\",
-        "/build/",
-        "\\build\\",
-        "/.turbo/",
-        "\\.turbo\\",
-        "/__pycache__/",
-        "\\__pycache__\\",
-    ];
-    for dir in &ignored_dirs {
-        if path_str.contains(dir) {
-            return true;
-        }
-    }
-
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-
-    // 2. Lock & temporary files
-    if file_name.ends_with(".lock")
-        || file_name.ends_with(".tmp")
-        || file_name.ends_with(".part")
-        || file_name.ends_with(".crdownload")
-        || file_name.ends_with('~')
-        || file_name.ends_with(".swp")
-        || file_name.starts_with(".#")
-    {
-        return true;
-    }
-
-    // 3. System files
-    if file_name == ".ds_store" || file_name == "thumbs.db" || file_name == "desktop.ini" {
-        return true;
-    }
-
-    // 4. Secret patterns
-    if file_name == ".env"
-        || file_name.starts_with(".env.")
-        || file_name.contains("id_rsa")
-        || file_name.ends_with(".pem")
-        || file_name.ends_with(".key")
-        || file_name.ends_with(".p12")
-        || file_name.contains("credential")
-        || file_name.contains("secret")
-    {
-        return true;
-    }
-
-    false
+    crate::watcher_filter::is_hardcoded_ignored_path(path)
 }
 
 pub struct PathDebouncer {
