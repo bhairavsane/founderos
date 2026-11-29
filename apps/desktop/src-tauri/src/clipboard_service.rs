@@ -161,7 +161,7 @@ fn spawn_prune_timer(svc: Arc<ClipboardService>) {
 
 fn spawn_monitor_loop(svc: Arc<ClipboardService>, excluded_apps: Vec<String>, excluded_domains: Vec<String>) {
     tauri::async_runtime::spawn(async move {
-        let mut last_seq = current_clipboard_sequence();
+        let mut last_seq: Option<u64> = None;
         while !svc.shutdown.load(Ordering::Relaxed) {
             tokio::time::sleep(Duration::from_millis(450)).await;
             if svc.paused.load(Ordering::Relaxed) { continue; }

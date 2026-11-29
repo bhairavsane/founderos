@@ -5,7 +5,11 @@ import { isRefusalResponse, stripOrphanCitations } from '../services/citationPar
 import { SourceCard } from './SourceCard';
 import { Button } from './ui/Button';
 import { MarkdownContent } from '../utils/markdownLines';
-import { FlashCardData, FlashCardStrip } from './ask/FlashCardStrip';
+
+export interface FlashCardData {
+  summary: string;
+  facts: string[];
+}
 
 export interface RoutingPrompt {
   query: string;
@@ -80,15 +84,33 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       )}
 
       <div className="selectable-text" style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)' }}>
-        {!isUser && (message.isStreaming || message.usedFallback) && <FlashCardStrip flash={message.flash} />}
         {message.isStreaming && !message.text && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', padding: '6px 0' }}>
-            <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', animation: 'pulse 1.2s infinite' }} />
-            <span>
-              {message.modelUsed
-                ? `Generating grounded summary with ${message.modelUsed}...`
-                : 'Searching grounded records and citations...'}
-            </span>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 14px',
+              borderRadius: '999px',
+              background: 'rgba(59, 130, 246, 0.08)',
+              border: '1px solid rgba(96, 165, 250, 0.22)',
+              color: '#e2e8f0',
+              fontSize: '13px',
+              fontWeight: 500,
+            }}
+          >
+            <span
+              style={{
+                width: '14px',
+                height: '14px',
+                borderRadius: '50%',
+                border: '2px solid rgba(96, 165, 250, 0.25)',
+                borderTopColor: '#60a5fa',
+                display: 'inline-block',
+                animation: 'spin 0.8s linear infinite',
+              }}
+            />
+            <span style={{ letterSpacing: '0.01em' }}>Thinking</span>
           </div>
         )}
         <MarkdownContent
@@ -187,10 +209,10 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         </div>
       )}
 
-      {!isUser && !isRefusalResponse(message.text) && message.sources && message.sources.length > 0 && (
-        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--color-hairline)' }}>
-          <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#94a3b8', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Sources and grounded evidence
+      {!isUser && !message.isStreaming && message.text && !isRefusalResponse(message.text) && message.sources && message.sources.length > 0 && (
+        <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--color-hairline)' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Verified sources ({message.sources.length})
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {message.sources.map((c, idx) => (

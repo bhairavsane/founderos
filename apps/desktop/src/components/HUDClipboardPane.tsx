@@ -68,14 +68,19 @@ export const HUDClipboardPane: React.FC<HUDClipboardPaneProps> = ({
 
   useEffect(() => {
     if (itemsOverride) { setItems(itemsOverride); return; }
-    const reqId = ++reqIdRef.current;
-    const { term } = parseClipQueryPrefix(query);
-    let p1: ClipboardItem[] = [];
-    void searchClipboardStream(term, reqId, (ev) => {
-      if (ev.requestId !== reqIdRef.current) return;
-      if (ev.type === 'phase1') { p1 = ev.items; setItems(ev.items); }
-      else if (ev.type === 'phase2') { setItems(mergeClipboardSearchPhase2(p1, ev.items)); }
-    });
+    const runFetch = () => {
+      const reqId = ++reqIdRef.current;
+      const { term } = parseClipQueryPrefix(query);
+      let p1: ClipboardItem[] = [];
+      void searchClipboardStream(term, reqId, (ev) => {
+        if (ev.requestId !== reqIdRef.current) return;
+        if (ev.type === 'phase1') { p1 = ev.items; setItems(ev.items); }
+        else if (ev.type === 'phase2') { setItems(mergeClipboardSearchPhase2(p1, ev.items)); }
+      });
+    };
+    runFetch();
+    const timer = setInterval(runFetch, 1800);
+    return () => clearInterval(timer);
   }, [query, itemsOverride]);
 
   const handleTogglePause = async () => {

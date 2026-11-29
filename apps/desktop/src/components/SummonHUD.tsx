@@ -44,6 +44,44 @@ export const SummonHUD: React.FC = () => {
     return () => clearTimeout(timer);
   }, [statusPill]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onWinKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (drawerOpen) {
+          setDrawerOpen(false);
+          focusInputSoon();
+        } else if (pinnedHit) {
+          setPinnedHit(null);
+          focusInputSoon();
+        } else {
+          setQuery('');
+          setMode('search');
+          void hideHud();
+        }
+      }
+    };
+    window.addEventListener('keydown', onWinKeyDown);
+    let unlisten: (() => void) | undefined;
+    if ('__TAURI_INTERNALS__' in window) {
+      void import('@tauri-apps/api/event')
+        .then(({ listen }) =>
+          listen<boolean>('hud-visibility-changed', (ev) => {
+            if (ev.payload) {
+              focusInputSoon();
+            }
+          })
+        )
+        .then((fn) => { unlisten = fn; })
+        .catch(() => {});
+    }
+    return () => {
+      window.removeEventListener('keydown', onWinKeyDown);
+      if (unlisten) unlisten();
+    };
+  }, [drawerOpen, pinnedHit]);
+
   const focusInputSoon = () => {
     inputRef.current?.focus();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => inputRef.current?.focus());
@@ -189,8 +227,8 @@ export const SummonHUD: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 14px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', fontSize: '11px', color: '#cbd5e1', background: 'rgba(0, 0, 0, 0.18)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">↑↓</kbd><span>Select</span></span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">↵</kbd><span>Open</span></span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">⇥</kbd><span>Actions</span></span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">Enter</kbd><span>Open</span></span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">Tab</kbd><span>Actions</span></span>
         </div>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
           <kbd className="hud-kbd">Esc</kbd>

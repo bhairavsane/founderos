@@ -98,7 +98,6 @@ mod windows {
     const DWMWCP_ROUND: u32 = 2;
     const DWMWA_COLOR_NONE: u32 = 0xFFFFFFFE;
     const DWMSBT_NONE: i32 = 1;
-    const DWMSBT_TRANSIENTWINDOW: i32 = 3;
 
     #[repr(C)]
     struct Margins {
@@ -122,11 +121,10 @@ mod windows {
         )
     }
 
-    pub fn apply_win_backdrop(window: &tauri::WebviewWindow, disable: bool, win11: bool) -> bool {
+    pub fn apply_win_backdrop(window: &tauri::WebviewWindow, _disable: bool, win11: bool) -> bool {
         if win11 {
             if let Ok(hwnd) = window.hwnd() {
-                let (dark_mode, corner, border_color) = (1i32, DWMWCP_ROUND, DWMWA_COLOR_NONE);
-                let backdrop = if disable { DWMSBT_NONE } else { DWMSBT_TRANSIENTWINDOW };
+                let (dark_mode, corner, border_color, backdrop) = (1i32, DWMWCP_ROUND, DWMWA_COLOR_NONE, DWMSBT_NONE);
                 let margins = Margins { cx_left_width: -1, cx_right_width: -1, cy_top_height: -1, cy_bottom_height: -1 };
                 unsafe {
                     let _ = DwmExtendFrameIntoClientArea(hwnd.0, &margins);
@@ -137,12 +135,8 @@ mod windows {
                 }
             }
         }
-        if disable {
-            let _ = window_vibrancy::clear_acrylic(window);
-            false
-        } else {
-            window_vibrancy::apply_acrylic(window, Some((14, 16, 24, 115))).is_ok()
-        }
+        let _ = window_vibrancy::clear_acrylic(window);
+        false
     }
 }
 

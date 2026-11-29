@@ -3,7 +3,6 @@ import { SearchResultItem, SourceChunk } from '../types.ts';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
 import { isRefusalResponse, SplitTokenBuffer, stripOrphanCitations } from '../services/citationParser';
 import { MarkdownContent } from '../utils/markdownLines';
-import { FlashCardData, FlashCardStrip } from './ask/FlashCardStrip';
 
 interface HUDAskPanelProps {
   query: string;
@@ -23,7 +22,6 @@ export function buildPinnedAskPrompt(question: string, pinnedHit: SearchResultIt
 export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, submitSeq = 0 }) => {
   const [answer, setAnswer] = useState('');
   const [sources, setSources] = useState<SourceChunk[]>([]);
-  const [flash, setFlash] = useState<FlashCardData | null>(null);
   const [activeReqId, setActiveReqId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const activeReqRef = useRef<string | null>(null);
@@ -41,13 +39,11 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
     activeReqRef.current = reqId;
     setAnswer('');
     setSources([]);
-    setFlash(null);
     setErrorMsg(null);
     setActiveReqId(reqId);
 
     await askStream(reqId, prompt, (event) => {
       if (event.type === 'sources') setSources(event.chunks);
-      else if (event.type === 'flash') setFlash({ summary: event.summary, facts: event.facts });
       else if (event.type === 'token') setAnswer((prev) => prev + tokenBuffer.processToken(event.text));
       else if (event.type === 'done') {
         setAnswer((prev) => prev + tokenBuffer.flush());
@@ -120,8 +116,6 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
         </div>
       )}
 
-      {Boolean(activeReqId) && !isRefusalResponse(answer) && <FlashCardStrip flash={flash} compact />}
-
       {answer ? (
         <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#e2e8f0' }}>
           <MarkdownContent
@@ -132,12 +126,19 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
           />
         </div>
       ) : (
-        <div style={{ fontSize: '12px', color: '#94a3b8', padding: '20px 0' }}>
-          {activeReqId ? 'Generating grounded response…' : 'Type a question above and click Ask AI (or press Esc to return to Search).'}
+        <div style={{ fontSize: '12.5px', color: '#cbd5e1', padding: '18px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {activeReqId ? (
+            <>
+              <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(96, 165, 250, 0.25)', borderTopColor: '#60a5fa', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+              <span style={{ fontWeight: 500, letterSpacing: '0.01em' }}>Thinking…</span>
+            </>
+          ) : (
+            <span style={{ color: '#94a3b8' }}>Type a question above and click Ask AI (or press Esc to close).</span>
+          )}
         </div>
       )}
 
-      {!isRefusalResponse(answer) && sources.length > 0 && (
+      {!activeReqId && !isRefusalResponse(answer) && sources.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
           {sources.slice(0, 6).map((src, idx) => (
             <button

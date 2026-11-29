@@ -109,6 +109,15 @@ impl RAGService {
 
         let raw_chunks = crate::rag_context::build_source_chunks(self.retriever.storage(), trimmed, &results);
         let chunks = deduplicate_chunks(raw_chunks, 2, 6);
+        if chunks.is_empty() && crate::ranking::is_resume_query(trimmed) {
+            let tot = crate::ranking::scan_resume_corpus(self.retriever.storage(), trimmed).map(|(t, _)| t).unwrap_or(0);
+            on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
+            on_event(AskStreamEvent::Status { model: "Corpus Index".to_string(), used_fallback: false, warning: None })?;
+            let msg = format!("No matching resumes found for \"{}\" across the {tot} indexed resumes in your library.", escape_injection(trimmed));
+            on_event(AskStreamEvent::Token { text: msg })?;
+            on_event(AskStreamEvent::Done { cancelled: false })?;
+            return Ok(());
+        }
 
         match evaluate_ask_grounding(trimmed, &results, &chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {

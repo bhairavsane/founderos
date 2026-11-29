@@ -5,41 +5,14 @@ use uuid::Uuid;
 pub fn is_stop_word(w: &str) -> bool {
     matches!(
         w.to_ascii_lowercase().as_str(),
-        "a" | "an"
-            | "the"
-            | "on"
-            | "in"
-            | "at"
-            | "any"
-            | "is"
-            | "it"
-            | "of"
-            | "for"
-            | "with"
-            | "app"
-            | "about"
-            | "from"
-            | "to"
-            | "and"
-            | "or"
-            | "what"
-            | "which"
-            | "who"
-            | "this"
-            | "that"
-            | "how"
-            | "why"
-            | "when"
-            | "where"
-            | "can"
-            | "me"
-            | "tell"
-            | "give"
-            | "find"
-            | "show"
-            | "information"
-            | "info"
-            | "some"
+        "a" | "an" | "the" | "on" | "in" | "at" | "any" | "is" | "it" | "of" | "for" | "with"
+            | "app" | "about" | "from" | "to" | "and" | "or" | "what" | "which" | "who"
+            | "this" | "that" | "how" | "why" | "when" | "where" | "can" | "me" | "tell"
+            | "give" | "find" | "show" | "information" | "info" | "some" | "many" | "much"
+            | "we" | "have" | "has" | "had" | "our" | "us" | "do" | "does" | "did" | "are"
+            | "was" | "were" | "be" | "been" | "there" | "their" | "they" | "them" | "you"
+            | "your" | "my" | "count" | "number" | "total" | "list" | "all" | "please"
+            | "could" | "would" | "should" | "will" | "available" | "got"
     )
 }
 
@@ -122,8 +95,22 @@ pub fn search_fts_internal(
     let mut combined = run_fts_query(conn, &primary_expr, limit)?;
     let mut seen: std::collections::HashSet<Uuid> = combined.iter().map(|i| i.1).collect();
 
+    let subject_kws: Vec<String> = active
+        .iter()
+        .filter(|w| !matches!(w.to_ascii_lowercase().as_str(), "resume" | "resumes" | "cv" | "file" | "files" | "doc" | "docs" | "document" | "documents" | "pdf" | "candidate" | "candidates"))
+        .cloned()
+        .collect();
+    if combined.len() < limit && !subject_kws.is_empty() && subject_kws.len() < active.len() {
+        let subj_and = build_fts_query(&subject_kws, " AND ");
+        for item in run_fts_query(conn, &subj_and, limit).unwrap_or_default() {
+            if seen.insert(item.1) {
+                combined.push(item);
+            }
+        }
+    }
+
     if combined.len() < limit && active.len() > 1 {
-        let or_expr = build_fts_query(&active, " OR ");
+        let or_expr = build_fts_query(if !subject_kws.is_empty() { &subject_kws } else { &active }, " OR ");
         for item in run_fts_query(conn, &or_expr, limit).unwrap_or_default() {
             if seen.insert(item.1) {
                 combined.push(item);

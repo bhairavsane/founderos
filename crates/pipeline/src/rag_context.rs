@@ -14,14 +14,24 @@ pub(crate) fn build_source_chunks(
     question: &str,
     results: &[SearchResult],
 ) -> Vec<SourceChunk> {
+    if let Some((_tot, resume_matches)) = crate::ranking::scan_resume_corpus(storage, question) {
+        if !resume_matches.is_empty() {
+            return resume_matches;
+        }
+        if crate::ranking::is_resume_query(question) {
+            return Vec::new();
+        }
+    }
     let chunk_ids: Vec<Uuid> = results.iter().map(|r| r.chunk_id).collect();
     let asset_ids: Vec<Uuid> = results.iter().map(|r| r.asset_id).collect();
     let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
     let kws = extract_meaningful_keywords(question);
+    let resume_mode = crate::ranking::is_resume_query(question);
 
     let mut scored: Vec<(usize, SourceChunk)> = results
         .iter()
         .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
+        .filter(|r| !resume_mode || !crate::ranking::is_code_or_infra_file(&r.file_name))
         .map(|r| {
             let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
             let db_txt = chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.as_deref()).unwrap_or(&r.snippet);
@@ -135,7 +145,8 @@ pub fn hydrate_rag_context(
             }
         }
     }
-    if let Some(hdr) = crate::ranking::build_corpus_inventory_header(chunks) {
+    let tot_resumes = crate::ranking::scan_resume_corpus(storage, query).map(|(t, _)| t);
+    if let Some(hdr) = crate::ranking::build_corpus_inventory_header(chunks, tot_resumes) {
         out.push(hdr);
     }
     out
@@ -148,52 +159,28 @@ fn chunk_loc_tag(c: &SourceChunk) -> String {
     } else { "excerpt".to_string() }
 }
 
-/// Deterministic zero-LLM Instant Flash Card (<2ms): key metrics + best matching sentence + version radar.
-pub fn extract_instant_flash(
-    question: &str,
-    chunks: &[SourceChunk],
-    context_texts: &[String],
-) -> Option<(String, Vec<String>)> {
-    if chunks.is_empty() || context_texts.is_empty() {
-        return None;
-    }
+pub fn extract_instant_flash(question: &str, chunks: &[SourceChunk], context_texts: &[String]) -> Option<(String, Vec<String>)> {
+    if chunks.is_empty() || context_texts.is_empty() { return None; }
     let kws = extract_meaningful_keywords(question);
-    let mut best_sent = String::new();
-    let mut best_hits = 0usize;
-    let mut facts: Vec<String> = Vec::new();
-    let mut seen_facts = HashSet::new();
+    let (mut best_sent, mut best_hits, mut facts, mut seen_facts) = (String::new(), 0usize, Vec::new(), HashSet::new());
 
     for txt in context_texts.iter().take(4) {
-        let body = txt.split_once(": ").map(|(_, b)| b).unwrap_or(txt.as_str());
-        let cleaned_body = clean_pdf_metadata_noise(body);
+        let cleaned_body = clean_pdf_metadata_noise(txt.split_once(": ").map(|(_, b)| b).unwrap_or(txt.as_str()));
         for raw_line in cleaned_body.split(['.', '\n']) {
             let line = raw_line.trim();
             if line.len() < 18 || line.len() > 200 { continue; }
             let low = line.to_ascii_lowercase();
             let hits = kws.iter().filter(|k| low.contains(k.as_str())).count();
-            if hits > best_hits {
-                best_hits = hits;
-                best_sent = line.to_string();
-            }
+            if hits > best_hits { best_hits = hits; best_sent = line.to_string(); }
         }
         for tok in cleaned_body.split_whitespace() {
             let clean = tok.trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\''));
-            let is_metric = (clean.starts_with('$') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()))
-                || (clean.ends_with('%') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()));
-            if is_metric && facts.len() < 4 && seen_facts.insert(clean.to_string()) {
-                facts.push(clean.to_string());
-            }
+            let is_metric = (clean.starts_with('$') || clean.ends_with('%')) && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit());
+            if is_metric && facts.len() < 4 && seen_facts.insert(clean.to_string()) { facts.push(clean.to_string()); }
         }
     }
-
-    if let Some(conflict) = detect_version_conflict(chunks) {
-        facts.push(conflict);
-    }
-    let summary = if !best_sent.is_empty() {
-        best_sent
-    } else {
-        clean_pdf_metadata_noise(&chunks[0].excerpt).chars().take(180).collect()
-    };
+    if let Some(conflict) = detect_version_conflict(chunks) { facts.push(conflict); }
+    let summary = if !best_sent.is_empty() { best_sent } else { clean_pdf_metadata_noise(&chunks[0].excerpt).chars().take(180).collect() };
     (!summary.is_empty()).then_some((summary, facts))
 }
 

@@ -7,14 +7,9 @@ import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { AskInputBar } from './ask/AskInputBar';
 import { PinnedMemoryStrip } from './ask/PinnedMemoryStrip';
+import { FounderOSMark } from './Icons';
 import { Button, Toast } from './ui';
 import { ChatHealthPill } from './ui/ChatHealthPill';
-
-const WELCOME_MSG: ChatMessage = {
-  id: 'welcome',
-  sender: 'assistant',
-  text: 'Ask any question across your company documents, pitch decks, meeting audio, and financials. Answers are streamed and grounded in your private indexed records with verified citations.',
-};
 
 interface AskFounderOSProps {
   initialQuery?: string;
@@ -31,7 +26,7 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
 }) => {
   const [input, setInput] = useState(initialQuery);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MSG]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pinnedMemories, setPinnedMemories] = useState<ClipboardItem[]>([]);
   const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
 
@@ -124,12 +119,12 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
       await cancelAsk(activeRequestId);
       setActiveRequestId(null);
     }
-    setMessages([WELCOME_MSG]);
+    setMessages([]);
     setInput('');
   };
 
   const handlePinAnswer = async (msg: ChatMessage) => {
-    const saved = await pinMemoryItem(msg.text.slice(0, 800), 'Ask FounderOS');
+    const saved = await pinMemoryItem(msg.text.slice(0, 800), 'Ask AI');
     if (saved) {
       refreshPins();
       setToastMsg({ text: 'Pinned answer to context memory.', variant: 'success' });
@@ -151,21 +146,19 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
     }
   };
 
-  const showSuggestions = messages.length <= 1;
+  const isZeroState = messages.length === 0;
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
-            Ask FounderOS
-          </h1>
-          <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px', marginBottom: 0 }}>
-            Conversational intelligence grounded in private company documents and media.
-          </p>
+    <div style={{ padding: '28px 40px', maxWidth: '860px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <FounderOSMark size={22} />
+          <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+            Ask AI
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {messages.length > 1 && onNavigateToSearch && (
+          {!isZeroState && onNavigateToSearch && (
             <Button
               size="sm"
               variant="secondary"
@@ -177,7 +170,7 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
               View in Search
             </Button>
           )}
-          {messages.length > 1 && (
+          {!isZeroState && (
             <Button size="sm" variant="secondary" onClick={handleNewChat}>
               New chat
             </Button>
@@ -188,23 +181,44 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
 
       <PinnedMemoryStrip memories={pinnedMemories} onUnpin={handleUnpin} />
 
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px', paddingRight: '8px', minHeight: 0 }}>
-        {messages.map((m) => (
-          <ChatMessageBubble key={m.id} message={m} onOpenSource={openSourceFile} onPinAnswer={handlePinAnswer} />
-        ))}
-        {showSuggestions && <AskPromptSuggestions onSelectPrompt={(p) => handleSend(true, p)} />}
-        <div ref={messagesEndRef} />
-      </div>
-
-      <div style={{ marginTop: '20px', paddingTop: '12px' }}>
-        <AskInputBar
-          value={input}
-          onChange={setInput}
-          onSubmit={() => handleSend(false)}
-          onCancel={handleCancel}
-          isStreaming={Boolean(activeRequestId)}
-        />
-      </div>
+      {isZeroState ? (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '24px', minHeight: 0 }}>
+          <div style={{ textAlign: 'center', marginBottom: '4px' }}>
+            <h1 style={{ fontSize: '30px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.025em', margin: '0 0 8px' }}>
+              What do you want to know?
+            </h1>
+            <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: 0 }}>
+              Grounded answers synthesized strictly from your indexed documents, resumes, and notes.
+            </p>
+          </div>
+          <AskInputBar
+            value={input}
+            onChange={setInput}
+            onSubmit={() => handleSend(false)}
+            onCancel={handleCancel}
+            isStreaming={Boolean(activeRequestId)}
+          />
+          <AskPromptSuggestions onSelectPrompt={(p) => handleSend(true, p)} />
+        </div>
+      ) : (
+        <>
+          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '22px', paddingRight: '8px', minHeight: 0 }}>
+            {messages.map((m) => (
+              <ChatMessageBubble key={m.id} message={m} onOpenSource={openSourceFile} onPinAnswer={handlePinAnswer} />
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+          <div style={{ marginTop: '16px', paddingTop: '10px' }}>
+            <AskInputBar
+              value={input}
+              onChange={setInput}
+              onSubmit={() => handleSend(false)}
+              onCancel={handleCancel}
+              isStreaming={Boolean(activeRequestId)}
+            />
+          </div>
+        </>
+      )}
       {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
