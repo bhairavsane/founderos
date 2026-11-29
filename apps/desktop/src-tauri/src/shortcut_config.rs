@@ -19,6 +19,8 @@ pub struct FounderOsConfig {
     pub clipboard_retention_days: u32,
     pub clipboard_excluded_apps: Vec<String>,
     pub clipboard_excluded_domains: Vec<String>,
+    #[serde(default)]
+    pub hardware_profile: String,
 }
 
 impl Default for FounderOsConfig {
@@ -35,6 +37,7 @@ impl FounderOsConfig {
             clipboard_retention_days: 7,
             clipboard_excluded_apps: Vec::new(),
             clipboard_excluded_domains: Vec::new(),
+            hardware_profile: "standard".to_string(),
         }
     }
 }

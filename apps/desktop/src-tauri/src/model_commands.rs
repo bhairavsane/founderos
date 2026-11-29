@@ -20,9 +20,14 @@ async fn get_cached_root_bytes() -> u64 {
         }
     }
     let root = get_founderos_root();
-    let bytes = tokio::task::spawn_blocking(move || get_directory_size(&root))
-        .await
-        .unwrap_or(0);
+    let bytes = tokio::task::spawn_blocking(move || {
+        founderos_storage::StorageBudgetManager::default_for_dir(root)
+            .check_usage()
+            .map(|u| u.total_used_bytes)
+            .unwrap_or(0)
+    })
+    .await
+    .unwrap_or(0);
     if let Ok(mut g) = bytes_cache().write() {
         *g = Some((Instant::now(), bytes));
     }

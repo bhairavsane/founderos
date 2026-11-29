@@ -28,11 +28,15 @@ pub struct FolderSourceInfo {
 pub async fn index_directory(
     window: tauri::Window,
     pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
+    watcher: tauri::State<'_, Option<Arc<founderos_pipeline::WatcherService>>>,
     runs: tauri::State<'_, ActiveIndexingRuns>,
     progress_state: tauri::State<'_, SharedIndexingProgress>,
     dir_path: String,
 ) -> Result<String, String> {
     let _ = crate::asset_scope::allow_indexed_root(window.app_handle(), Path::new(&dir_path));
+    if let Some(ref w) = *watcher {
+        let _ = w.watch_root(Path::new(&dir_path), None);
+    }
     let run_id = uuid::Uuid::new_v4().to_string();
     let mut initial = IndexingProgress::new_initial(run_id.clone());
     let folder_name = Path::new(&dir_path)

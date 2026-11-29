@@ -12,6 +12,7 @@ pub mod hud_effects;
 pub mod hud_macos;
 pub mod indexing_commands;
 pub mod maintenance_commands;
+pub mod memory_commands;
 pub mod model_commands;
 pub mod paths;
 pub mod preview_commands;
@@ -34,6 +35,7 @@ use hud_commands::*;
 use hud_effects::*;
 use indexing_commands::*;
 use maintenance_commands::*;
+use memory_commands::*;
 use model_commands::*;
 use preview_commands::*;
 use search_commands::*;
@@ -47,6 +49,7 @@ fn spawn_background_init(
     storage: SqliteStorage,
     vector_repo: Arc<MmapVectorStore>,
     pipeline: Arc<founderos_pipeline::IngestionPipeline>,
+    watcher: Option<Arc<founderos_pipeline::WatcherService>>,
     engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>>,
     startup_status: SharedStartupStatus,
 ) {
@@ -70,6 +73,11 @@ fn spawn_background_init(
                 }
             }
             let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &storage);
+            if let Some(ref w) = watcher {
+                if let Ok(sum) = storage.query_library_summary() {
+                    for f in sum.folders { let _ = w.watch_root(std::path::Path::new(&f.path), None); }
+                }
+            }
             vector_repo.init_from_storage(&storage).unwrap_or(0)
         }).await.unwrap_or(0);
         app_logger::log_event("INFO", "startup", &format!("Loaded {loaded} vectors in {:.2}s", t0.elapsed().as_secs_f32()));
@@ -126,14 +134,25 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
     let startup_status = SharedStartupStatus(Arc::new(std::sync::RwLock::new(StartupStatusPayload::default())));
     let cfg = shortcut_config::load_config();
+    let hw_profile = memory_commands::parse_hardware_profile(&cfg.hardware_profile);
+    let watcher = founderos_pipeline::WatcherService::start(
+        pipeline.clone(),
+        Arc::new(founderos_pipeline::DebouncedWatchQueue::new(
+            std::time::Duration::from_millis(900),
+            1024,
+            16,
+        )),
+    ).ok();
 
     app.manage(retriever);
     app.manage(pipeline.clone());
+    app.manage(watcher.clone());
     app.manage(storage.clone());
     app.manage(vector_repo.clone());
     app.manage(sig.clone());
     app.manage(engine_state.clone());
     app.manage(startup_status.clone());
+    app.manage(memory_commands::SharedHardwareProfile(Arc::new(std::sync::RwLock::new(hw_profile))));
     app.manage(shortcut_manager::ShortcutManagerState::default());
     app.manage(spotlight_check::SpotlightVerificationStore::from_config(cfg.cmd_space_confirmed));
     app.manage(SharedCleanupStatus::default());
@@ -151,7 +170,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray::init_tray_and_lifecycle(app, !summon_on_boot)?;
     let _ = shortcut_manager::init_shortcuts(app.handle());
     if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
-    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, engine_state, startup_status);
+    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, startup_status);
     Ok(())
 }
 
@@ -188,7 +207,9 @@ pub fn run() {
             get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
             list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,
             index_directory, pause_indexing, resume_indexing, cancel_indexing,
-            pick_folder, pick_model_file, get_projector_status, get_folder_sources
+            pick_folder, pick_model_file, get_projector_status, get_folder_sources,
+            pin_memory_item, list_pinned_memories, unpin_memory_item,
+            get_hardware_profile, set_hardware_profile, get_watcher_status
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

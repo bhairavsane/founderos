@@ -3,18 +3,20 @@ use founderos_domain::AskStreamEvent;
 use founderos_pipeline::{HybridRetriever, RAGService};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::ipc::Channel;
+use tauri::{ipc::Channel, Manager};
 
 #[tauri::command]
 pub async fn ask_stream(
+    app: tauri::AppHandle,
     request_id: String,
     question: String,
     model_name: Option<String>,
+    history: Option<Vec<(String, String)>>,
     on_event: Channel<AskStreamEvent>,
-    retriever: tauri::State<'_, Arc<HybridRetriever>>,
-    active_streams: tauri::State<'_, ActiveAskStreams>,
-    selected_chat_model: tauri::State<'_, SelectedChatModel>,
 ) -> Result<(), String> {
+    let retriever = app.state::<Arc<HybridRetriever>>();
+    let active_streams = app.state::<ActiveAskStreams>();
+    let selected_chat_model = app.state::<SelectedChatModel>();
     let cancel_flag = Arc::new(AtomicBool::new(false));
     {
         let mut map = active_streams.0.lock().map_err(|e| e.to_string())?;
@@ -34,11 +36,12 @@ pub async fn ask_stream(
     let req_id = request_id.clone();
     let streams = active_streams.inner().clone();
 
+    let hist = history.unwrap_or_default();
     tokio::spawn(async move {
         let started = std::time::Instant::now();
         crate::app_logger::log_event("INFO", "ask", &format!("Ask stream started (model={chosen_model})"));
         let res = rag
-            .ask_stream_with_model(&question, &chosen_model, cancel_flag, |event| {
+            .ask_stream_with_context(&question, &chosen_model, &hist, cancel_flag, |event| {
                 on_event
                     .send(event)
                     .map_err(|e| founderos_pipeline::PipelineError::Search(e.to_string()))
