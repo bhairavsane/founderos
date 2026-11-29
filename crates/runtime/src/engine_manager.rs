@@ -131,7 +131,10 @@ impl InferenceEngineManager {
 
     fn spawn_daemon(binary: &Path) -> std::io::Result<Child> {
         let mut cmd = Command::new(binary);
-        cmd.arg("serve");
+        cmd.arg("serve")
+            .env("OLLAMA_MAX_LOADED_MODELS", "2")
+            .env("OLLAMA_KEEP_ALIVE", "30m")
+            .env("OLLAMA_FLASH_ATTENTION", "1");
         cmd.stdout(Stdio::null());
         cmd.stderr(Stdio::null());
 

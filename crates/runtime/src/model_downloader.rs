@@ -132,6 +132,7 @@ impl ModelDownloader {
         .await
     }
 
+    #[cfg(test)]
     pub async fn simulate_download(
         &self,
         artifact: &ModelArtifact,

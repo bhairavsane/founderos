@@ -1,6 +1,5 @@
-use crate::chat_stream::{
-    chat_model_priority, is_embed_only_model, stream_ollama_chat, strip_think_blocks,
-};
+use crate::chat_stream::{chat_model_priority, is_embed_only_model, stream_ollama_chat};
+pub use crate::chat_clean::{clean_model_answer, contains_stop_heading};
 use crate::embedding_adapter::to_base64;
 use crate::error::RuntimeError;
 use crate::types::{OllamaChatMessage, OllamaChatRequest, OllamaChatResponse};
@@ -41,6 +40,19 @@ pub trait ChatAdapter: Send + Sync {
         Ok(resolved)
     }
 
+    async fn generate_answer_stream_with_history(
+        &self,
+        model: &str,
+        query: &str,
+        context_chunks: &[String],
+        history: &[(String, String)],
+        is_cancelled: &AtomicBool,
+        on_token: &mut (dyn FnMut(String) + Send),
+    ) -> Result<String, RuntimeError> {
+        let _ = history;
+        self.generate_answer_stream(model, query, context_chunks, &[], is_cancelled, on_token).await
+    }
+
     fn is_model_multimodal(&self, model: &str) -> bool;
 }
 
@@ -50,46 +62,6 @@ Summarize and answer using ONLY the numbered sources below.\n\
 Format cleanly with a crisp 1-sentence takeaway followed by 2-4 brief Markdown bullets when helpful.\n\
 Cite facts inline as [1], [2]. Never write a separate Sources or Bibliography section.\n\
 If the provided sources do not contain enough evidence, say 'I could not find enough detail in these files to answer completely.'";
-
-pub(crate) fn contains_stop_heading(text: &str) -> bool {
-    const STOPS: &[&str] = &[
-        "### Sources",
-        "### Sources & Evidence",
-        "### Evidence",
-        "\nSources:",
-        "[Source:",
-    ];
-    STOPS.iter().any(|s| text.contains(s))
-}
-
-pub fn clean_model_answer(raw: &str) -> String {
-    let mut cleaned = strip_think_blocks(raw);
-    for stop in &[
-        "### Sources",
-        "### Sources & Evidence",
-        "### Evidence",
-        "Sources & Evidence:",
-        "Sources:",
-    ] {
-        if let Some(pos) = cleaned.find(stop) {
-            cleaned.truncate(pos);
-        }
-    }
-
-    let filtered: Vec<&str> = cleaned
-        .lines()
-        .filter(|line| {
-            let t = line.trim();
-            !t.starts_with("[Source:")
-                && !t.starts_with("[Evidence")
-                && !t.starts_with("Evidence:")
-                && !t.starts_with(
-                    "FounderOS, a private company intelligence assistant, provides evidence-based",
-                )
-        })
-        .collect();
-    filtered.join("\n").trim().to_string()
-}
 
 pub struct OllamaChatAdapter {
     base_url: String,
@@ -140,32 +112,23 @@ impl OllamaChatAdapter {
         "qwen2.5-coder:3b".to_string()
     }
 
-    fn build_messages(&self, model: &str, query: &str, context_chunks: &[String], image_attachments: &[Vec<u8>]) -> Vec<OllamaChatMessage> {
+    fn build_messages(&self, model: &str, query: &str, context_chunks: &[String], history: &[(String, String)], image_attachments: &[Vec<u8>]) -> Vec<OllamaChatMessage> {
         let is_mm = self.is_model_multimodal(model);
         let prompt_content = Self::build_prompt(query, context_chunks);
-        let images = if is_mm && !image_attachments.is_empty() {
-            Some(image_attachments.iter().map(|b| to_base64(b)).collect())
-        } else {
-            None
-        };
-        vec![
-            OllamaChatMessage {
-                role: "system".to_string(),
-                content: RAG_SYSTEM_PROMPT.to_string(),
-                images: None,
-            },
-            OllamaChatMessage {
-                role: "user".to_string(),
-                content: prompt_content,
-                images,
-            },
-        ]
+        let images = (is_mm && !image_attachments.is_empty()).then(|| image_attachments.iter().map(|b| to_base64(b)).collect());
+        let mut msgs = vec![OllamaChatMessage { role: "system".to_string(), content: RAG_SYSTEM_PROMPT.to_string(), images: None }];
+        for (role, text) in history.iter().rev().take(4).rev() {
+            msgs.push(OllamaChatMessage { role: role.clone(), content: text.chars().take(400).collect(), images: None });
+        }
+        msgs.push(OllamaChatMessage { role: "user".to_string(), content: prompt_content, images });
+        msgs
     }
 
     fn default_options() -> serde_json::Value {
         serde_json::json!({
             "temperature": 0.15,
-            "num_predict": 320,
+            "num_ctx": 2048,
+            "num_predict": 512,
             "stop": ["### Sources", "### Sources & Evidence", "### Evidence", "\nSources:", "[Source:"]
         })
     }
@@ -176,7 +139,8 @@ impl OllamaChatAdapter {
             model: model.to_string(),
             messages: messages.to_vec(),
             stream: false,
-            keep_alive: Some("10m".to_string()),
+            keep_alive: Some("30m".to_string()),
+            think: Some(false),
             options: options.clone(),
         };
         let res = self.client.post(&url).json(&req).send().await
@@ -206,7 +170,7 @@ impl ChatAdapter for OllamaChatAdapter {
 
     async fn generate_answer(&self, model: &str, query: &str, context_chunks: &[String], image_attachments: &[Vec<u8>], _citations: &[Citation]) -> Result<String, RuntimeError> {
         let chosen = self.resolve_model(model).await;
-        let messages = self.build_messages(&chosen, query, context_chunks, image_attachments);
+        let messages = self.build_messages(&chosen, query, context_chunks, &[], image_attachments);
         let chat_res = self.send_chat_request(&chosen, &messages, Some(Self::default_options())).await?;
         Ok(clean_model_answer(&chat_res.message.content))
     }
@@ -216,18 +180,31 @@ impl ChatAdapter for OllamaChatAdapter {
         model: &str,
         query: &str,
         context_chunks: &[String],
-        image_attachments: &[Vec<u8>],
+        _image_attachments: &[Vec<u8>],
+        is_cancelled: &AtomicBool,
+        on_token: &mut (dyn FnMut(String) + Send),
+    ) -> Result<String, RuntimeError> {
+        self.generate_answer_stream_with_history(model, query, context_chunks, &[], is_cancelled, on_token).await
+    }
+
+    async fn generate_answer_stream_with_history(
+        &self,
+        model: &str,
+        query: &str,
+        context_chunks: &[String],
+        history: &[(String, String)],
         is_cancelled: &AtomicBool,
         on_token: &mut (dyn FnMut(String) + Send),
     ) -> Result<String, RuntimeError> {
         let chosen = self.resolve_model(model).await;
-        let messages = self.build_messages(&chosen, query, context_chunks, image_attachments);
+        let messages = self.build_messages(&chosen, query, context_chunks, history, &[]);
         let url = format!("{}/api/chat", self.base_url);
         let req = OllamaChatRequest {
             model: chosen.clone(),
             messages,
             stream: true,
-            keep_alive: Some("10m".to_string()),
+            keep_alive: Some("30m".to_string()),
+            think: Some(false),
             options: Some(Self::default_options()),
         };
         stream_ollama_chat(&self.client, &url, &req, is_cancelled, on_token).await?;

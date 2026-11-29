@@ -1,4 +1,5 @@
 pub mod chat_adapter;
+pub mod chat_clean;
 pub mod chat_stream;
 pub mod embedding_adapter;
 pub mod engine_manager;
@@ -28,4 +29,4 @@ pub use provider::{
 };
 pub use sidecar_adapter::SidecarEmbeddingAdapter;
 pub use sidecar_server::SidecarServer;
-pub use types::{ModelInfo, OllamaChatMessage, OllamaChatRequest, OllamaEmbedRequest};
+pub use types::{HardwareProfile, ModelInfo, OllamaChatMessage, OllamaChatRequest, OllamaEmbedRequest};

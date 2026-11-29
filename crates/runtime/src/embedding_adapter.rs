@@ -61,7 +61,7 @@ impl OllamaEmbeddingAdapter {
     pub fn new(base_url: String, model_tag: String) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(2))
-            .timeout(std::time::Duration::from_secs(12))
+            .timeout(std::time::Duration::from_secs(25))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {
@@ -127,11 +127,13 @@ impl OllamaEmbeddingAdapter {
             .map(|l| l.clone())
             .unwrap_or_else(|_| self.initial_tag.clone());
         let url = format!("{}/api/embed", self.base_url);
+        let embed_opts = serde_json::json!({ "num_ctx": 1024, "num_batch": 512 });
         let req = OllamaEmbedRequest {
             model: active.clone(),
             input: input_val.clone(),
             truncate: Some(true),
-            keep_alive: Some("10m".to_string()),
+            keep_alive: Some("30m".to_string()),
+            options: Some(embed_opts.clone()),
         };
         let res = self
             .client
@@ -153,7 +155,8 @@ impl OllamaEmbeddingAdapter {
                     model: fallback_model,
                     input: input_val,
                     truncate: Some(true),
-                    keep_alive: Some("10m".to_string()),
+                    keep_alive: Some("30m".to_string()),
+                    options: Some(embed_opts),
                 };
                 self.client
                     .post(&url)
@@ -209,8 +212,10 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
             return Err(RuntimeError::Inference("Media embedding unsupported".into()));
         }
         let payload = serde_json::json!([{ "image": to_base64(image_bytes) }]);
-        self.call_embed(payload).await.inspect_err(|_| {
-            self.media_unsupported.store(true, Ordering::Relaxed);
+        self.call_embed(payload).await.inspect_err(|e| {
+            if matches!(e, RuntimeError::Inference(_)) {
+                self.media_unsupported.store(true, Ordering::Relaxed);
+            }
         })
     }
 
@@ -223,8 +228,10 @@ impl EmbeddingAdapter for OllamaEmbeddingAdapter {
             return Err(RuntimeError::Inference("Media embedding unsupported".into()));
         }
         let payload = serde_json::json!([{ "audio": to_base64(audio_bytes) }]);
-        self.call_embed(payload).await.inspect_err(|_| {
-            self.media_unsupported.store(true, Ordering::Relaxed);
+        self.call_embed(payload).await.inspect_err(|e| {
+            if matches!(e, RuntimeError::Inference(_)) {
+                self.media_unsupported.store(true, Ordering::Relaxed);
+            }
         })
     }
 

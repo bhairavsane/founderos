@@ -20,6 +20,30 @@ pub struct OllamaModelEntry {
     pub modified_at: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum HardwareProfile {
+    Lite,
+    #[default]
+    Standard,
+    Performance,
+}
+
+impl HardwareProfile {
+    pub fn embed_batch_size(self) -> usize {
+        match self { Self::Lite => 16, Self::Standard => 32, Self::Performance => 64 }
+    }
+    pub fn parser_workers(self) -> usize {
+        match self { Self::Lite => 2, Self::Standard => 4, Self::Performance => 8 }
+    }
+    pub fn chat_num_ctx(self) -> usize {
+        match self { Self::Lite => 1536, Self::Standard => 2048, Self::Performance => 4096 }
+    }
+    pub fn chat_num_predict(self) -> usize {
+        match self { Self::Lite => 384, Self::Standard => 512, Self::Performance => 768 }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OllamaEmbedRequest {
     pub model: String,
@@ -28,6 +52,8 @@ pub struct OllamaEmbedRequest {
     pub truncate: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keep_alive: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,6 +69,8 @@ pub struct OllamaChatRequest {
     pub stream: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keep_alive: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub think: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub options: Option<serde_json::Value>,
 }
