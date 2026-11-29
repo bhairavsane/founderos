@@ -2,7 +2,7 @@ use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FolderSummary {
@@ -26,61 +26,27 @@ pub struct LibrarySummary {
 
 impl SqliteStorage {
     pub fn query_library_summary(&self) -> Result<LibrarySummary, StorageError> {
-        self.with_reader(|conn| {
-            let (total_assets, docs_count, media_count, attention_count) = query_counts(conn)?;
-            let bloat_count = count_bloat_rows(conn)?;
-            let folders = aggregate_root_folders(conn)?;
-            Ok(LibrarySummary {
-                total_assets,
-                docs_count,
-                media_count,
-                attention_count,
-                bloat_count,
-                folders,
-            })
-        })
+        self.with_reader(scan_library_summary_single_pass)
     }
 }
 
-fn query_counts(conn: &Connection) -> Result<(usize, usize, usize, usize), StorageError> {
-    let row = conn
-        .query_row(
-            "SELECT
-                COUNT(*),
-                COALESCE(SUM(CASE WHEN mime_type NOT LIKE 'image/%' AND mime_type NOT LIKE 'audio/%' AND mime_type NOT LIKE 'video/%' THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN mime_type LIKE 'image/%' OR mime_type LIKE 'audio/%' OR mime_type LIKE 'video/%' THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN status IN ('failed', 'pending') THEN 1 ELSE 0 END), 0)
-             FROM assets",
-            [],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?)),
+fn is_bloat_asset(path: &str, name: &str) -> bool {
+    let lp = path.to_ascii_lowercase();
+    let ln = name.to_ascii_lowercase();
+    lp.contains("\\venv\\")
+        || lp.contains("/venv/")
+        || lp.contains("\\.venv\\")
+        || lp.contains("/.venv/")
+        || lp.contains("\\site-packages\\")
+        || lp.contains("/site-packages/")
+        || lp.contains("\\node_modules\\")
+        || lp.contains("/node_modules/")
+        || ln.ends_with(".pyc")
+        || ln.ends_with(".pyo")
+        || matches!(
+            ln.as_str(),
+            "package-lock.json" | "yarn.lock" | "pnpm-lock.yaml" | "cargo.lock"
         )
-        .map_err(|e| StorageError::Database(e.to_string()))?;
-    Ok((
-        row.0.max(0) as usize,
-        row.1.max(0) as usize,
-        row.2.max(0) as usize,
-        row.3.max(0) as usize,
-    ))
-}
-
-fn count_bloat_rows(conn: &Connection) -> Result<usize, StorageError> {
-    let dups: i64 = conn
-        .query_row("SELECT COUNT(*) - COUNT(DISTINCT file_path) FROM assets", [], |r| r.get(0))
-        .unwrap_or(0);
-    let junk: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM assets WHERE
-                file_path LIKE '%\\venv\\%' OR file_path LIKE '%/.venv/%'
-                OR file_path LIKE '%\\.venv\\%' OR file_path LIKE '%/venv/%'
-                OR file_path LIKE '%\\site-packages\\%' OR file_path LIKE '%/site-packages/%'
-                OR file_path LIKE '%\\node_modules\\%' OR file_path LIKE '%/node_modules/%'
-                OR file_name LIKE '%.pyc' OR file_name LIKE '%.pyo'
-                OR file_name IN ('package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'Cargo.lock')",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
-    Ok((dups.max(0) + junk.max(0)) as usize)
 }
 
 fn extract_root_folder(file_path: &str) -> String {
@@ -97,31 +63,62 @@ fn extract_root_folder(file_path: &str) -> String {
     format!("/{}", parts[..take_n].join("/"))
 }
 
-fn aggregate_root_folders(conn: &Connection) -> Result<Vec<FolderSummary>, StorageError> {
+fn scan_library_summary_single_pass(conn: &Connection) -> Result<LibrarySummary, StorageError> {
     let mut stmt = conn
-        .prepare("SELECT file_path, file_size, COALESCE(indexed_at, modified_at) FROM assets")
+        .prepare(
+            "SELECT file_path, file_name, mime_type, file_size, status, COALESCE(indexed_at, modified_at)
+             FROM assets",
+        )
         .map_err(|e| StorageError::Database(e.to_string()))?;
     let rows = stmt
         .query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)?.max(0) as u64,
+                r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?.max(0) as u64,
+                r.get::<_, String>(4)?,
+                r.get::<_, String>(5)?,
             ))
         })
         .map_err(|e| StorageError::Database(e.to_string()))?;
-    let mut map: HashMap<String, (usize, u64, String)> = HashMap::new();
+
+    let mut total_assets = 0usize;
+    let mut docs_count = 0usize;
+    let mut media_count = 0usize;
+    let mut attention_count = 0usize;
+    let mut bloat_count = 0usize;
+    let mut seen_paths: HashSet<String> = HashSet::new();
+    let mut folder_map: HashMap<String, (usize, u64, String)> = HashMap::new();
+
     for r in rows {
-        let (path, size, ts) = r.map_err(|e| StorageError::Database(e.to_string()))?;
+        let (path, name, mime, size, status, ts) =
+            r.map_err(|e| StorageError::Database(e.to_string()))?;
+        total_assets += 1;
+        let is_media =
+            mime.starts_with("image/") || mime.starts_with("audio/") || mime.starts_with("video/");
+        if is_media {
+            media_count += 1;
+        } else {
+            docs_count += 1;
+        }
+        if status == "failed" || status == "pending" {
+            attention_count += 1;
+        }
+        let is_dup = !seen_paths.insert(path.clone());
+        if is_dup || is_bloat_asset(&path, &name) {
+            bloat_count += 1;
+        }
         let root = extract_root_folder(&path);
-        let entry = map.entry(root).or_insert((0, 0, ts.clone()));
+        let entry = folder_map.entry(root).or_insert((0, 0, ts.clone()));
         entry.0 += 1;
         entry.1 += size;
         if ts > entry.2 {
             entry.2 = ts;
         }
     }
-    let mut folders: Vec<FolderSummary> = map
+
+    let mut folders: Vec<FolderSummary> = folder_map
         .into_iter()
         .map(|(path, (file_count, total_size_bytes, last_indexed))| {
             let name = path
@@ -140,5 +137,13 @@ fn aggregate_root_folders(conn: &Connection) -> Result<Vec<FolderSummary>, Stora
         .collect();
     folders.sort_by_key(|a| std::cmp::Reverse(a.file_count));
     folders.truncate(24);
-    Ok(folders)
+
+    Ok(LibrarySummary {
+        total_assets,
+        docs_count,
+        media_count,
+        attention_count,
+        bloat_count,
+        folders,
+    })
 }

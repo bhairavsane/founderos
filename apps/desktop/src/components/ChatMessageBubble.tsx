@@ -80,7 +80,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       )}
 
       <div className="selectable-text" style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)' }}>
-        {!isUser && <FlashCardStrip flash={message.flash} />}
+        {!isUser && (message.isStreaming || message.usedFallback) && <FlashCardStrip flash={message.flash} />}
         {message.isStreaming && !message.text && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', padding: '6px 0' }}>
             <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', animation: 'pulse 1.2s infinite' }} />
@@ -102,7 +102,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         )}
       </div>
 
-      {!isUser && message.text && !message.isStreaming && (
+      {!isUser && message.text && !message.isStreaming && message.id !== 'welcome' && !message.routingPrompt && (
         <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={handleCopy}

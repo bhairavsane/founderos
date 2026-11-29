@@ -101,8 +101,8 @@ impl RAGService {
             return Ok(());
         }
 
-        let raw_chunks = crate::rag_context::build_source_chunks(self.retriever.storage(), &results);
-        let chunks = deduplicate_chunks(raw_chunks, 3, 6);
+        let raw_chunks = crate::rag_context::build_source_chunks(self.retriever.storage(), trimmed, &results);
+        let chunks = deduplicate_chunks(raw_chunks, 2, 4);
 
         match evaluate_ask_grounding(trimmed, &results, &chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {

@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { askStream, cancelAsk, openSourceFile } from '../services/api';
 import { SplitTokenBuffer } from '../services/citationParser.ts';
-import { classifyQueryIntent } from '../services/queryIntent.ts';
 import { buildAskHistory, listPinnedMemories, pinMemoryItem, unpinMemoryItem } from '../services/memoryApi';
 import { ClipboardItem, ModelConfigState } from '../types';
 import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
@@ -56,30 +55,9 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
     }
   }, [initialQuery]);
 
-  const handleSend = async (forceAsk = false, queryOverride?: string) => {
+  const handleSend = async (_forceAsk = false, queryOverride?: string) => {
     const trimmed = (queryOverride ?? input).trim();
     if (!trimmed || activeRequestId) return;
-
-    if (!forceAsk) {
-      const intent = classifyQueryIntent(trimmed);
-      if (!intent.isQuestion) {
-        const routeMsgId = `route-${Date.now()}`;
-        const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
-        const suggestionMsg: ChatMessage = {
-          id: routeMsgId,
-          sender: 'assistant',
-          text: `"${trimmed}" looks like a keyword query rather than a question. Would you like to view search results, or ask anyway?`,
-          routingPrompt: {
-            query: trimmed,
-            onSearch: () => onNavigateToSearch?.(trimmed),
-            onAskAnyway: () => handleSend(true, trimmed),
-          },
-        };
-        setMessages((prev) => [...prev, userMsg, suggestionMsg]);
-        setInput('');
-        return;
-      }
-    }
 
     const reqId = `req-${Date.now()}`;
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
@@ -187,6 +165,18 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {messages.length > 1 && onNavigateToSearch && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const lastUser = [...messages].reverse().find((m) => m.sender === 'user');
+                if (lastUser) onNavigateToSearch(lastUser.text);
+              }}
+            >
+              View in Search
+            </Button>
+          )}
           {messages.length > 1 && (
             <Button size="sm" variant="secondary" onClick={handleNewChat}>
               New chat

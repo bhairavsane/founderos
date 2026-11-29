@@ -1,3 +1,4 @@
+use crate::pdf_text_clean::clean_pdf_metadata_noise;
 use crate::rag_formatter::{format_chunk_context, normalize_whitespace, sanitize_snippet, strip_markup_and_control};
 use crate::rag_grounding::extract_meaningful_keywords;
 use crate::snippet_extract::is_corrupt_or_binary_text;
@@ -6,41 +7,60 @@ use founderos_storage::SqliteStorage;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
-const MAX_RAG_CHUNK_CHARS: usize = 1200;
+const MAX_RAG_CHUNK_CHARS: usize = 650;
 
-pub(crate) fn build_source_chunks(storage: &SqliteStorage, results: &[SearchResult]) -> Vec<SourceChunk> {
+pub(crate) fn build_source_chunks(
+    storage: &SqliteStorage,
+    question: &str,
+    results: &[SearchResult],
+) -> Vec<SourceChunk> {
     let chunk_ids: Vec<Uuid> = results.iter().map(|r| r.chunk_id).collect();
     let asset_ids: Vec<Uuid> = results.iter().map(|r| r.asset_id).collect();
     let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
-    results
+    let kws = extract_meaningful_keywords(question);
+
+    let scored: Vec<(usize, SourceChunk)> = results
         .iter()
         .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
         .map(|r| {
             let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
+            let full_txt = chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.as_deref()).unwrap_or(&r.snippet);
             let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default();
             let paginated = matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx");
-            SourceChunk {
-                chunk_id: r.chunk_id.to_string(),
-                asset_id: r.asset_id.to_string(),
-                file_path: r.file_path.clone(),
-                display_name: r.file_name.clone(),
-                modality: r.modality,
-                page_number: if paginated { loc.0 } else { None },
-                timestamp_start: loc.1,
-                timestamp_end: loc.2,
-                excerpt: sanitize_snippet(&r.snippet),
-                score: r.score,
-            }
+            let is_media = matches!(r.modality, founderos_domain::Modality::Audio | founderos_domain::Modality::Video);
+            let cleaned_excerpt = clean_pdf_metadata_noise(&sanitize_snippet(&r.snippet));
+            let hay = format!("{} {} {}", r.file_name, cleaned_excerpt, full_txt).to_ascii_lowercase();
+            let kw_hits = kws.iter().filter(|kw| {
+                let needle = if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() };
+                hay.contains(needle)
+            }).count();
+            (
+                kw_hits,
+                SourceChunk {
+                    chunk_id: r.chunk_id.to_string(),
+                    asset_id: r.asset_id.to_string(),
+                    file_path: r.file_path.clone(),
+                    display_name: r.file_name.clone(),
+                    modality: r.modality,
+                    page_number: if paginated { loc.0 } else { None },
+                    timestamp_start: if is_media { loc.1 } else { None },
+                    timestamp_end: if is_media { loc.2 } else { None },
+                    excerpt: cleaned_excerpt,
+                    score: r.score,
+                },
+            )
         })
-        .collect()
+        .collect();
+
+    let max_kw = scored.iter().map(|(h, _)| *h).max().unwrap_or(0);
+    let min_kw = if max_kw >= 2 { 1 } else { 0 };
+    scored.into_iter().filter(|(hits, _)| *hits >= min_kw).map(|(_, chunk)| chunk).collect()
 }
 
 /// Expands short pronoun-based follow-up questions with keywords from the previous user turn.
 pub fn contextualize_query(question: &str, history: &[(String, String)]) -> String {
     let trimmed = question.trim();
-    if history.is_empty() || trimmed.is_empty() {
-        return trimmed.to_string();
-    }
+    if history.is_empty() || trimmed.is_empty() { return trimmed.to_string(); }
     let words: Vec<&str> = trimmed.split_whitespace().collect();
     let has_ref = words.iter().any(|w| {
         matches!(
@@ -48,21 +68,17 @@ pub fn contextualize_query(question: &str, history: &[(String, String)]) -> Stri
             "it" | "its" | "that" | "this" | "those" | "they" | "them" | "their" | "more" | "else" | "above"
         )
     });
-    if words.len() > 7 && !has_ref {
-        return trimmed.to_string();
-    }
+    if words.len() > 7 && !has_ref { return trimmed.to_string(); }
     let Some((_, prev_user)) = history.iter().rev().find(|(role, _)| role == "user") else {
         return trimmed.to_string();
     };
     let prev_kw = extract_meaningful_keywords(prev_user);
-    if prev_kw.is_empty() {
-        return trimmed.to_string();
-    }
+    if prev_kw.is_empty() { return trimmed.to_string(); }
     let extra: Vec<String> = prev_kw.into_iter().take(4).collect();
     format!("{trimmed} {}", extra.join(" "))
 }
 
-/// Hydrates full chunk text (up to 1,200 chars) and appends matching Founder Memory pins.
+/// Hydrates chunk text (up to 650 chars) and appends matching Founder Memory pins.
 pub fn hydrate_rag_context(
     storage: &SqliteStorage,
     query: &str,
@@ -80,7 +96,7 @@ pub fn hydrate_rag_context(
                 .and_then(|id| chunk_map.get(&id))
                 .and_then(|(txt, _)| txt.as_deref())
                 .map(|raw| {
-                    let clean = normalize_whitespace(&strip_markup_and_control(raw));
+                    let clean = clean_pdf_metadata_noise(&normalize_whitespace(&strip_markup_and_control(raw)));
                     if clean.chars().count() > MAX_RAG_CHUNK_CHARS {
                         let s: String = clean.chars().take(MAX_RAG_CHUNK_CHARS).collect();
                         format!("{s}...")
@@ -101,14 +117,14 @@ pub fn hydrate_rag_context(
     if let Ok(pinned) = storage.list_pinned_memory_items(now, 2) {
         for item in pinned {
             if seen_mem.insert(item.id) {
-                out.push(format!("[Founder Memory - Pinned]: {}", item.content.chars().take(500).collect::<String>()));
+                out.push(format!("[Founder Memory - Pinned]: {}", item.content.chars().take(400).collect::<String>()));
             }
         }
     }
     if let Ok(mem_hits) = storage.search_memory_fts(query, now, 2) {
         for (item, _) in mem_hits {
             if seen_mem.insert(item.id) {
-                out.push(format!("[Founder Memory - {}]: {}", item.kind, item.content.chars().take(400).collect::<String>()));
+                out.push(format!("[Founder Memory - {}]: {}", item.kind, item.content.chars().take(350).collect::<String>()));
             }
         }
     }
@@ -116,13 +132,10 @@ pub fn hydrate_rag_context(
 }
 
 fn chunk_loc_tag(c: &SourceChunk) -> String {
-    if let Some(p) = c.page_number {
-        format!("Page {p}")
-    } else if let (Some(s), Some(e)) = (c.timestamp_start, c.timestamp_end) {
+    if let Some(p) = c.page_number { format!("Page {p}") }
+    else if let (Some(s), Some(e)) = (c.timestamp_start, c.timestamp_end) {
         format!("{:02}:{:02}-{:02}:{:02}", (s / 60.0) as u32, (s % 60.0) as u32, (e / 60.0) as u32, (e % 60.0) as u32)
-    } else {
-        "excerpt".to_string()
-    }
+    } else { "excerpt".to_string() }
 }
 
 /// Deterministic zero-LLM Instant Flash Card (<2ms): key metrics + best matching sentence + version radar.
@@ -141,9 +154,11 @@ pub fn extract_instant_flash(
     let mut seen_facts = HashSet::new();
 
     for txt in context_texts.iter().take(4) {
-        for raw_line in txt.split(['.', '\n']) {
+        let body = txt.split_once(": ").map(|(_, b)| b).unwrap_or(txt.as_str());
+        let cleaned_body = clean_pdf_metadata_noise(body);
+        for raw_line in cleaned_body.split(['.', '\n']) {
             let line = raw_line.trim();
-            if line.len() < 16 || line.len() > 220 { continue; }
+            if line.len() < 18 || line.len() > 200 { continue; }
             let low = line.to_ascii_lowercase();
             let hits = kws.iter().filter(|k| low.contains(k.as_str())).count();
             if hits > best_hits {
@@ -151,7 +166,7 @@ pub fn extract_instant_flash(
                 best_sent = line.to_string();
             }
         }
-        for tok in txt.split_whitespace() {
+        for tok in cleaned_body.split_whitespace() {
             let clean = tok.trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\''));
             let is_metric = (clean.starts_with('$') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()))
                 || (clean.ends_with('%') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()));
@@ -167,7 +182,7 @@ pub fn extract_instant_flash(
     let summary = if !best_sent.is_empty() {
         best_sent
     } else {
-        chunks[0].excerpt.chars().take(180).collect()
+        clean_pdf_metadata_noise(&chunks[0].excerpt).chars().take(180).collect()
     };
     (!summary.is_empty()).then_some((summary, facts))
 }

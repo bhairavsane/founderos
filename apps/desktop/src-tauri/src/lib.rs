@@ -49,40 +49,26 @@ fn spawn_background_init(
     storage: SqliteStorage,
     vector_repo: Arc<MmapVectorStore>,
     pipeline: Arc<founderos_pipeline::IngestionPipeline>,
-    watcher: Option<Arc<founderos_pipeline::WatcherService>>,
+    _watcher: Option<Arc<founderos_pipeline::WatcherService>>,
     engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>>,
     startup_status: SharedStartupStatus,
 ) {
     let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
-    let app_scope = app_vec.clone();
+    let (st_scope, app_scope) = (storage.clone(), app_vec.clone());
     tauri::async_runtime::spawn(async move {
         let t0 = std::time::Instant::now();
         let loaded = tokio::task::spawn_blocking(move || {
             if let Err(e) = storage.ensure_indexes() {
                 app_logger::log_event("ERROR", "startup", &format!("ensure_indexes failed: {e}"));
             }
-            if let Ok(purged) = storage.purge_sql_dump_assets() {
-                if !purged.is_empty() {
-                    app_logger::log_event("INFO", "cleanup", &format!("Purged {} SQL dump chunks from index", purged.len()));
-                    let _ = vector_repo.rebuild_from_storage(&storage);
-                }
-            }
-            if let Ok(cleaned_pdf) = storage.clean_corrupt_pdf_chunks() {
-                if cleaned_pdf > 0 {
-                    app_logger::log_event("INFO", "cleanup", &format!("Cleaned {cleaned_pdf} corrupt raw PDF syntax chunks"));
-                }
-            }
-            let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &storage);
-            if let Some(ref w) = watcher {
-                if let Ok(sum) = storage.query_library_summary() {
-                    for f in sum.folders { let _ = w.watch_root(std::path::Path::new(&f.path), None); }
-                }
-            }
             vector_repo.init_from_storage(&storage).unwrap_or(0)
         }).await.unwrap_or(0);
         app_logger::log_event("INFO", "startup", &format!("Loaded {loaded} vectors in {:.2}s", t0.elapsed().as_secs_f32()));
         if let Ok(mut g) = ss_vec.0.write() { g.vectors_loaded = true; g.vector_count = loaded; }
         if let Ok(snap) = ss_vec.0.read() { let _ = app_vec.emit("app-startup-status", &*snap); }
+        let _ = tokio::task::spawn_blocking(move || {
+            let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &st_scope);
+        }).await;
     });
 
     tauri::async_runtime::spawn(async move {

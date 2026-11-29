@@ -88,6 +88,19 @@ impl SqliteStorage {
 
     /// Removes indexed SQL database dumps/backups and returns deleted chunk UUIDs for vector tombstoning.
     pub fn purge_sql_dump_assets(&self) -> Result<Vec<uuid::Uuid>, StorageError> {
+        let has_candidates: bool = self.with_reader(|conn| {
+            let found: i64 = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM assets WHERE LOWER(file_name) LIKE '%.sql%' OR LOWER(file_name) LIKE '%.dump')",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            Ok(found != 0)
+        })?;
+        if !has_candidates {
+            return Ok(Vec::new());
+        }
         let mut conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
         let tx = conn.transaction().map_err(|e| StorageError::Database(e.to_string()))?;
         tx.execute_batch(

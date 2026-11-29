@@ -5,13 +5,21 @@ import { FileTypeBadge, getFileTypeMeta } from './ui/FileTypeBadge';
 import { PdfPreview } from './preview/PdfPreview';
 import { ImagePreview } from './preview/ImagePreview';
 import { MediaPreview } from './preview/MediaPreview';
+import { StructuredTextPreview } from './preview/StructuredTextPreview';
+import { cleanRowSnippet, formatShortParent } from './HUDResultRow';
 
 export const PREVIEW_SETTLE_DEBOUNCE_MS = 135;
-export type PreviewKind = 'pdf' | 'image' | 'video' | 'audio' | 'icon';
+export type PreviewKind = 'pdf' | 'image' | 'video' | 'audio' | 'text' | 'icon';
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
 const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'mkv']);
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a', 'flac']);
+const TEXT_EXTS = new Set([
+  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'rs', 'py', 'go', 'java', 'c', 'cpp', 'h', 'hpp',
+  'cs', 'rb', 'php', 'swift', 'kt', 'sql', 'sh', 'bash', 'ps1', 'toml', 'yaml', 'yml',
+  'json', 'md', 'mdx', 'markdown', 'txt', 'log', 'csv', 'tsv', 'env', 'ini', 'cfg', 'xml',
+  'html', 'css', 'scss',
+]);
 
 export function resolvePreviewKind(fileName: string): PreviewKind {
   const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
@@ -19,6 +27,7 @@ export function resolvePreviewKind(fileName: string): PreviewKind {
   if (IMAGE_EXTS.has(ext)) return 'image';
   if (VIDEO_EXTS.has(ext)) return 'video';
   if (AUDIO_EXTS.has(ext)) return 'audio';
+  if (TEXT_EXTS.has(ext)) return 'text';
   return 'icon';
 }
 
@@ -100,7 +109,10 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   }, []);
 
   useEffect(() => {
-    if (previewOverride || !item || !activeKey || previewKind !== 'pdf') { activeKeyRef.current = null; return; }
+    if (previewOverride || !item || !activeKey || (previewKind !== 'pdf' && previewKind !== 'text')) {
+      activeKeyRef.current = null;
+      return;
+    }
     const key = activeKey;
     activeKeyRef.current = key;
     let cancelled = false;
@@ -123,27 +135,6 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
     else void openSourceFile(item.filePath);
   };
 
-  if (previewKind === 'icon') {
-    const meta = getFileTypeMeta(item.fileName, '', 36);
-    return (
-      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <div
-          role="button" tabIndex={0} className="hud-icon-tile"
-          aria-label={`Open ${item.fileName}`} title={`Open ${item.fileName}`}
-          onClick={() => openTarget()}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTarget(); } }}
-          style={{
-            width: '68px', height: '68px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: meta.tint, color: meta.color, border: '1px solid rgba(255, 255, 255, 0.14)',
-            cursor: 'pointer', transition: 'transform 140ms ease, background 140ms ease, border-color 140ms ease',
-          }}
-        >
-          {meta.icon}
-        </div>
-      </div>
-    );
-  }
-
   const loadedPreview = previewOverride ?? (loadedState?.key === activeKey ? loadedState.data : null);
   const pageNum = loadedPreview?.page ?? effectivePage;
   const totalPages = loadedPreview?.totalPages ?? null;
@@ -164,6 +155,34 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
     );
   }
 
+  const cleanedSnippet = cleanRowSnippet(item.snippet);
+  const parentDir = formatShortParent(item.filePath);
+
+  if (previewKind === 'icon') {
+    const meta = getFileTypeMeta(item.fileName, '', 36);
+    return (
+      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+        <div
+          role="button" tabIndex={0} className="hud-icon-tile"
+          aria-label={`Open ${item.fileName}`} title={`Open ${item.fileName}`}
+          onClick={() => openTarget()}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTarget(); } }}
+          style={{
+            width: '68px', height: '68px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: meta.tint, color: meta.color, border: '1px solid rgba(255, 255, 255, 0.14)', cursor: 'pointer',
+          }}
+        >
+          {meta.icon}
+        </div>
+        {cleanedSnippet && (
+          <div style={{ maxWidth: '320px', fontSize: '12px', color: '#cbd5e1', textAlign: 'center', lineHeight: 1.5 }}>
+            {cleanedSnippet}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div style={{ ...paneBaseStyle, gap: '10px', overflowY: 'auto' }}>
       <div style={{ height: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
@@ -171,9 +190,16 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
           <button type="button" className="hud-preview-icon-btn" onClick={() => openTarget()} title="Open file" aria-label={`Open ${item.fileName}`}>
             <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={16} />
           </button>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {item.fileName}
-          </span>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {item.fileName}
+            </span>
+            {parentDir && (
+              <span style={{ fontSize: '10.5px', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {parentDir}
+              </span>
+            )}
+          </div>
           {duplicateCount > 1 && <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0 }}>+{duplicateCount - 1}</span>}
         </div>
         <button
@@ -183,6 +209,14 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
           Open
         </button>
       </div>
+      {previewKind === 'text' && (
+        <StructuredTextPreview
+          fileName={item.fileName}
+          query={query}
+          snippet={cleanedSnippet || item.snippet}
+          loadedPreview={loadedPreview}
+        />
+      )}
       {previewKind === 'image' && <ImagePreview filePath={item.filePath} fileName={item.fileName} onOpenExternal={() => openTarget()} />}
       {(previewKind === 'video' || previewKind === 'audio') && (
         <MediaPreview

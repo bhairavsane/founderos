@@ -2,6 +2,7 @@ import React from 'react';
 import { SourceChunk } from '../types';
 import { ExternalLink } from './Icons';
 import { FileTypeBadge } from './ui/FileTypeBadge';
+import { cleanRowSnippet, formatShortParent } from './HUDResultRow';
 
 interface SourceCardProps {
   index: number;
@@ -39,7 +40,13 @@ function formatLocation(chunk: SourceChunk, isCode: boolean): string | null {
   if (!isCode && typeof chunk.pageNumber === 'number' && chunk.pageNumber > 0) {
     return `Page ${chunk.pageNumber}`;
   }
-  if (chunk.timestampStart !== undefined && chunk.timestampEnd !== undefined) {
+  const isMedia = chunk.modality === 'audio' || chunk.modality === 'video';
+  if (
+    isMedia &&
+    typeof chunk.timestampStart === 'number' &&
+    typeof chunk.timestampEnd === 'number' &&
+    chunk.timestampEnd > 0
+  ) {
     const sMin = Math.floor(chunk.timestampStart / 60);
     const sSec = Math.floor(chunk.timestampStart % 60);
     const eMin = Math.floor(chunk.timestampEnd / 60);
@@ -53,6 +60,8 @@ function formatLocation(chunk: SourceChunk, isCode: boolean): string | null {
 export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) => {
   const { isCode, typeLabel, isDerived } = getFileTypeInfo(chunk);
   const location = formatLocation(chunk, isCode);
+  const shortDir = formatShortParent(chunk.filePath);
+  const cleanExcerpt = isCode ? chunk.excerpt : (cleanRowSnippet(chunk.excerpt) || chunk.excerpt);
 
   return (
     <div
@@ -72,6 +81,9 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
           <span style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '11px' }}>[{index}]</span>
           <FileTypeBadge fileName={chunk.displayName} showLabel={false} iconSize={13} />
           <span style={{ color: 'var(--color-text)', fontWeight: 500, fontSize: '12px' }}>{chunk.displayName}</span>
+          {shortDir && (
+            <span style={{ color: 'var(--color-muted)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>{shortDir}</span>
+          )}
           {location && (
             <span style={{ color: 'var(--color-secondary)', fontSize: '11px' }}>({location})</span>
           )}
@@ -123,7 +135,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
           borderRadius: '4px',
         }}
       >
-        {chunk.excerpt}
+        {cleanExcerpt}
       </div>
     </div>
   );

@@ -28,6 +28,8 @@ export function cleanRowSnippet(raw: string): string {
     .replace(/D:\d{8,}[+\-\dZ']*/g, ' ')
     .replace(/\\?\((?:unspecified|opensource)\\?\)?/gi, ' ')
     .replace(/ReportLab PDF Library(?:\s*-\s*)?/gi, ' ')
+    .replace(/\\\(/g, '(')
+    .replace(/\\\)/g, ')')
     .replace(/\\[()]/g, ' ')
     .replace(/\s+-\s+(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
@@ -106,6 +108,20 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
         >
           {item.fileName}
         </span>
+        {item.timestampOrPage && (
+          <span
+            style={{
+              fontSize: '10px',
+              padding: '1px 6px',
+              borderRadius: '4px',
+              background: selected ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)',
+              color: selected ? '#e2e8f0' : '#94a3b8',
+              flexShrink: 0,
+            }}
+          >
+            {item.timestampOrPage}
+          </span>
+        )}
       </div>
       <div
         style={{

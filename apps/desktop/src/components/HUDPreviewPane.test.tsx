@@ -40,10 +40,11 @@ const PDF_HIT: SearchResultItem = {
 
 describe('HUDPreviewPane strict routing, minimal icon stage, and stale cancellation', () => {
   test('strictly routes only PDF and media extensions; code/markdown stay icon-only even with stale Page badge', () => {
-    assert.equal(resolvePreviewKind('jobs.ts'), 'icon');
-    assert.equal(resolvePreviewKind('README.md'), 'icon');
-    assert.equal(resolvePreviewKind('app.py'), 'icon');
-    assert.equal(resolvePreviewKind('cfg.json'), 'icon');
+    assert.equal(resolvePreviewKind('jobs.ts'), 'text');
+    assert.equal(resolvePreviewKind('README.md'), 'text');
+    assert.equal(resolvePreviewKind('app.py'), 'text');
+    assert.equal(resolvePreviewKind('cfg.json'), 'text');
+    assert.equal(resolvePreviewKind('archive.bin'), 'icon');
     assert.equal(resolvePreviewKind('board_deck.pdf'), 'pdf');
     assert.equal(resolvePreviewKind('chart.webp'), 'image');
     assert.equal(resolvePreviewKind('demo.mkv'), 'video');
@@ -52,13 +53,11 @@ describe('HUDPreviewPane strict routing, minimal icon stage, and stale cancellat
 
     const html = renderToStaticMarkup(<HUDPreviewPane item={CODE_HIT} query="jobs" />);
     assert.match(html, /aria-label="Open jobs\.ts"/);
-    assert.match(html, /title="Open jobs\.ts"/);
+    assert.match(html, />Open</);
+    assert.match(html, /COMMON_JOB_ROLES/);
     assert.ok(!html.includes('<iframe'));
-    assert.ok(!html.includes('<button'));
     assert.ok(!html.includes('Prev'));
     assert.ok(!html.includes('Next'));
-    assert.ok(!html.includes('Open at Page'));
-    assert.ok(!html.includes('COMMON_JOB_ROLES'));
   });
 
   test('renders unified low-profile PDF bar with stepper when totalPages > 1, Open CTA, and zero excerpt strips', () => {

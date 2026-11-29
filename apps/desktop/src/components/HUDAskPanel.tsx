@@ -68,6 +68,12 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
     }
   }, [submitSeq]);
 
+  useEffect(() => {
+    if ((query.trim() || pinnedHit) && !answer && !activeReqRef.current) {
+      void handleAsk();
+    }
+  }, []);
+
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 20px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -114,7 +120,7 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
         </div>
       )}
 
-      {!isRefusalResponse(answer) && <FlashCardStrip flash={flash} compact />}
+      {Boolean(activeReqId) && !isRefusalResponse(answer) && <FlashCardStrip flash={flash} compact />}
 
       {answer ? (
         <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#e2e8f0' }}>
@@ -132,15 +138,18 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
       )}
 
       {!isRefusalResponse(answer) && sources.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '6px', borderTop: '1px solid #1e293b' }}>
-          {sources.slice(0, 5).map((src) => (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+          {sources.slice(0, 6).map((src, idx) => (
             <button
               key={src.chunkId}
               type="button"
+              title={src.excerpt}
               onClick={() => void openSourceFile(src.filePath)}
-              style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '4px', background: '#1e293b', color: '#93c5fd', border: 'none', cursor: 'pointer' }}
+              style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '5px', background: 'rgba(30, 41, 59, 0.85)', color: '#93c5fd', border: '1px solid rgba(148, 163, 184, 0.18)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              {src.displayName}
+              <span style={{ color: '#fbbf24', fontWeight: 600 }}>[{idx + 1}]</span>
+              <span>{src.displayName}</span>
+              {src.pageNumber ? <span style={{ color: '#94a3b8' }}>p.{src.pageNumber}</span> : null}
             </button>
           ))}
         </div>

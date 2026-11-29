@@ -7,7 +7,9 @@ pub fn clean_pdf_metadata_noise(input: &str) -> String {
         .replace("\\(opensource\\)", " ")
         .replace("\\(opensource\\", " ")
         .replace("(opensource)", " ")
-        .replace("ReportLab PDF Library", " ");
+        .replace("ReportLab PDF Library", " ")
+        .replace("\\(", "(")
+        .replace("\\)", ")");
     let stripped = strip_pdf_date_tokens(&s);
     stripped
         .split_whitespace()

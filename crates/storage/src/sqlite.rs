@@ -2,6 +2,7 @@ use crate::error::StorageError;
 use chrono::Utc;
 use founderos_domain::{Asset, AssetStatus, Chunk, Modality};
 use rusqlite::{params, Connection};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
@@ -10,7 +11,8 @@ pub type ChunkLocation = (Option<u32>, Option<f64>, Option<f64>);
 #[derive(Clone)]
 pub struct SqliteStorage {
     pub(crate) conn: Arc<Mutex<Connection>>,
-    pub(crate) reader: Option<Arc<Mutex<Connection>>>,
+    pub(crate) readers: Vec<Arc<Mutex<Connection>>>,
+    pub(crate) reader_seq: Arc<AtomicUsize>,
 }
 
 impl SqliteStorage {
@@ -18,7 +20,8 @@ impl SqliteStorage {
         let conn = Connection::open_in_memory().map_err(|e| StorageError::Database(e.to_string()))?;
         let storage = Self {
             conn: Arc::new(Mutex::new(conn)),
-            reader: None,
+            readers: Vec::new(),
+            reader_seq: Arc::new(AtomicUsize::new(0)),
         };
         storage.initialize_schema()?;
         Ok(storage)
@@ -28,28 +31,39 @@ impl SqliteStorage {
         let conn = Connection::open(path).map_err(|e| StorageError::Database(e.to_string()))?;
         let mut storage = Self {
             conn: Arc::new(Mutex::new(conn)),
-            reader: None,
+            readers: Vec::new(),
+            reader_seq: Arc::new(AtomicUsize::new(0)),
         };
         storage.initialize_schema()?;
         crate::clipboard_store::harden_sqlite_permissions(std::path::Path::new(path));
-        if let Ok(r_conn) = Connection::open(path) {
-            if Self::configure_reader(&r_conn).is_ok() {
-                storage.reader = Some(Arc::new(Mutex::new(r_conn)));
+        for _ in 0..4 {
+            if let Ok(r_conn) = Connection::open(path) {
+                if Self::configure_reader(&r_conn).is_ok() {
+                    storage.readers.push(Arc::new(Mutex::new(r_conn)));
+                }
             }
         }
         Ok(storage)
     }
 
-    /// Runs reads on the dedicated query-only WAL connection so writes never stall queries.
+    /// Runs reads on a pool of query-only WAL connections so concurrent reads never stall each other.
     pub(crate) fn with_reader<T>(
         &self,
         f: impl FnOnce(&Connection) -> Result<T, StorageError>,
     ) -> Result<T, StorageError> {
-        if let Some(ref reader_lock) = self.reader {
-            let reader = reader_lock
+        if !self.readers.is_empty() {
+            let start = self.reader_seq.fetch_add(1, Ordering::Relaxed);
+            for offset in 0..self.readers.len() {
+                let idx = (start + offset) % self.readers.len();
+                if let Ok(guard) = self.readers[idx].try_lock() {
+                    return f(&guard);
+                }
+            }
+            let idx = start % self.readers.len();
+            let guard = self.readers[idx]
                 .lock()
                 .map_err(|e| StorageError::Database(e.to_string()))?;
-            return f(&reader);
+            return f(&guard);
         }
         let conn = self
             .conn
@@ -92,9 +106,11 @@ impl SqliteStorage {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
         conn.execute_batch(
             "CREATE INDEX IF NOT EXISTS idx_vectors_signature ON vectors(signature);
+             CREATE INDEX IF NOT EXISTS idx_vectors_sig_meta ON vectors(signature, chunk_id, asset_id, modality);
              CREATE INDEX IF NOT EXISTS idx_vectors_asset_id ON vectors(asset_id);
              CREATE INDEX IF NOT EXISTS idx_assets_file_path ON assets(file_path);
              CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);
+             CREATE INDEX IF NOT EXISTS idx_assets_modified_at ON assets(modified_at DESC);
              CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON chunks(asset_id);
              CREATE INDEX IF NOT EXISTS idx_chunks_embed_status ON chunks(embed_status);",
         ).map_err(|e| StorageError::Database(e.to_string()))
@@ -199,22 +215,14 @@ impl SqliteStorage {
                 let meta_str: String = row.get(7)?;
                 Ok(Chunk {
                     id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
-                    asset_id,
-                    chunk_index: row.get(1)?,
+                    asset_id, chunk_index: row.get(1)?,
                     modality: Modality::from_mime_type(&format!("{modality_str}/plain")),
-                    text_content: row.get(3)?,
-                    page_number: row.get(4)?,
-                    timestamp_start: row.get(5)?,
-                    timestamp_end: row.get(6)?,
+                    text_content: row.get(3)?, page_number: row.get(4)?,
+                    timestamp_start: row.get(5)?, timestamp_end: row.get(6)?,
                     metadata: serde_json::from_str(&meta_str).unwrap_or(serde_json::json!({})),
                 })
             }).map_err(|e| StorageError::Database(e.to_string()))?;
-
-            let mut chunks = Vec::new();
-            for r in rows {
-                chunks.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-            }
-            Ok(chunks)
+            rows.collect::<Result<Vec<_>, _>>().map_err(|e| StorageError::Database(e.to_string()))
         })
     }
 
@@ -225,11 +233,7 @@ impl SqliteStorage {
                  FROM assets ORDER BY modified_at DESC",
             ).map_err(|e| StorageError::Database(e.to_string()))?;
             let rows = stmt.query_map([], Self::row_to_asset).map_err(|e| StorageError::Database(e.to_string()))?;
-            let mut assets = Vec::new();
-            for r in rows {
-                assets.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-            }
-            Ok(assets)
+            rows.collect::<Result<Vec<_>, _>>().map_err(|e| StorageError::Database(e.to_string()))
         })
     }
 
