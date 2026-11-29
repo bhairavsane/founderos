@@ -33,6 +33,9 @@ pub struct WatcherService {
 
 impl WatcherService {
     pub fn start(pipeline: Arc<IngestionPipeline>, queue: Arc<DebouncedWatchQueue>) -> Result<Arc<Self>, PipelineError> {
+        if tokio::runtime::Handle::try_current().is_err() {
+            return Err(PipelineError::Search("WatcherService requires an active Tokio runtime".into()));
+        }
         let watcher_slot = Arc::new(Mutex::new(None));
         let (meta_tx, meta_rx) = mpsc::unbounded_channel();
         let (write_tx, write_rx) = mpsc::channel(256);

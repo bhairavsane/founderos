@@ -1,4 +1,9 @@
-use founderos_pipeline::WatcherManager;
+use founderos_domain::VectorSignature;
+use founderos_pipeline::{DebouncedWatchQueue, IngestionPipeline, WatcherManager, WatcherService};
+use founderos_runtime::HybridInferenceProvider;
+use founderos_storage::{MmapVectorStore, SqliteStorage};
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::mpsc;
 
 #[tokio::test]
@@ -55,4 +60,19 @@ async fn test_watcher_starts_with_zero_handles_and_supports_opt_in() {
     );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn watcher_service_start_outside_tokio_returns_error_not_panic() {
+    let dir = std::env::temp_dir().join(format!("founderos_watch_no_rt_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let sig = VectorSignature::canonical("cpu", "canonical_v1");
+    let storage = SqliteStorage::open_in_memory().unwrap();
+    let vec_repo = Arc::new(MmapVectorStore::new(dir.join("idx.slab"), sig));
+    let provider = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:11434", "founderos-embed"));
+    let pipeline = Arc::new(IngestionPipeline::new(storage, vec_repo, provider));
+    let queue = Arc::new(DebouncedWatchQueue::new(Duration::from_millis(50), 32, 4));
+    let res = WatcherService::start(pipeline, queue);
+    assert!(res.is_err(), "WatcherService::start outside Tokio must return Err rather than panicking");
+    let _ = std::fs::remove_dir_all(&dir);
 }

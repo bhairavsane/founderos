@@ -135,14 +135,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let startup_status = SharedStartupStatus(Arc::new(std::sync::RwLock::new(StartupStatusPayload::default())));
     let cfg = shortcut_config::load_config();
     let hw_profile = memory_commands::parse_hardware_profile(&cfg.hardware_profile);
-    let watcher = founderos_pipeline::WatcherService::start(
-        pipeline.clone(),
-        Arc::new(founderos_pipeline::DebouncedWatchQueue::new(
-            std::time::Duration::from_millis(900),
-            1024,
-            16,
-        )),
-    ).ok();
+    let watcher = start_watcher_in_runtime(pipeline.clone());
 
     app.manage(retriever);
     app.manage(pipeline.clone());
@@ -172,6 +165,22 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
     spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, startup_status);
     Ok(())
+}
+
+pub fn start_watcher_in_runtime(
+    pipeline: Arc<founderos_pipeline::IngestionPipeline>,
+) -> Option<Arc<founderos_pipeline::WatcherService>> {
+    tauri::async_runtime::block_on(async move {
+        founderos_pipeline::WatcherService::start(
+            pipeline,
+            Arc::new(founderos_pipeline::DebouncedWatchQueue::new(
+                std::time::Duration::from_millis(900),
+                1024,
+                16,
+            )),
+        )
+        .ok()
+    })
 }
 
 pub fn run() {
@@ -214,4 +223,21 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| tray::handle_run_event(app, &event));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn watcher_starts_cleanly_inside_tauri_async_runtime_from_sync_thread() {
+        let dir = std::env::temp_dir().join(format!("founderos_tauri_w_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let sig = VectorSignature::canonical("cpu", "canonical_v1");
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let vec_repo = Arc::new(MmapVectorStore::new(dir.join("s.slab"), sig));
+        let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new("cpu", OLLAMA_BASE_URL, "founderos-embed"));
+        let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage, vec_repo, provider));
+        assert!(start_watcher_in_runtime(pipeline).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
