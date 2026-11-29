@@ -19,21 +19,25 @@ pub(crate) fn build_source_chunks(
     let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
     let kws = extract_meaningful_keywords(question);
 
-    let scored: Vec<(usize, SourceChunk)> = results
+    let mut scored: Vec<(usize, SourceChunk)> = results
         .iter()
         .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
         .map(|r| {
             let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
-            let full_txt = chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.as_deref()).unwrap_or(&r.snippet);
+            let db_txt = chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.as_deref()).unwrap_or(&r.snippet);
+            let live_pdf = crate::ranking::hydrate_live_pdf_text_if_sparse(&r.file_path, db_txt);
+            let full_txt = live_pdf.as_deref().unwrap_or(db_txt);
             let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default();
             let paginated = matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx");
             let is_media = matches!(r.modality, founderos_domain::Modality::Audio | founderos_domain::Modality::Video);
-            let cleaned_excerpt = clean_pdf_metadata_noise(&sanitize_snippet(&r.snippet));
+            let raw_snip = if live_pdf.is_some() { crate::snippet_extract::extract_readable_snippet(full_txt, question, 240) } else { r.snippet.clone() };
+            let cleaned_excerpt = clean_pdf_metadata_noise(&sanitize_snippet(&raw_snip));
             let hay = format!("{} {} {}", r.file_name, cleaned_excerpt, full_txt).to_ascii_lowercase();
             let kw_hits = kws.iter().filter(|kw| {
                 let needle = if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() };
                 hay.contains(needle)
             }).count();
+            let boost = crate::ranking::compute_authority_boost(question, &r.file_name, &r.file_path, full_txt);
             (
                 kw_hits,
                 SourceChunk {
@@ -42,16 +46,17 @@ pub(crate) fn build_source_chunks(
                     file_path: r.file_path.clone(),
                     display_name: r.file_name.clone(),
                     modality: r.modality,
-                    page_number: if paginated { loc.0 } else { None },
+                    page_number: if paginated { loc.0.map(|p| if live_pdf.is_some() { 1 } else { p }) } else { None },
                     timestamp_start: if is_media { loc.1 } else { None },
                     timestamp_end: if is_media { loc.2 } else { None },
                     excerpt: cleaned_excerpt,
-                    score: r.score,
+                    score: (r.score + boost).max(0.001),
                 },
             )
         })
         .collect();
 
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.score.partial_cmp(&a.1.score).unwrap_or(std::cmp::Ordering::Equal)));
     let max_kw = scored.iter().map(|(h, _)| *h).max().unwrap_or(0);
     let min_kw = if max_kw >= 2 { 1 } else { 0 };
     scored.into_iter().filter(|(hits, _)| *hits >= min_kw).map(|(_, chunk)| chunk).collect()
@@ -91,20 +96,22 @@ pub fn hydrate_rag_context(
     let mut out: Vec<String> = chunks
         .iter()
         .map(|c| {
-            let full_text = Uuid::parse_str(&c.chunk_id)
+            let db_raw = Uuid::parse_str(&c.chunk_id)
                 .ok()
                 .and_then(|id| chunk_map.get(&id))
                 .and_then(|(txt, _)| txt.as_deref())
-                .map(|raw| {
-                    let clean = clean_pdf_metadata_noise(&normalize_whitespace(&strip_markup_and_control(raw)));
-                    if clean.chars().count() > MAX_RAG_CHUNK_CHARS {
-                        let s: String = clean.chars().take(MAX_RAG_CHUNK_CHARS).collect();
-                        format!("{s}...")
-                    } else {
-                        clean
-                    }
-                })
-                .filter(|s| !s.is_empty());
+                .unwrap_or(&c.excerpt);
+            let live_pdf = crate::ranking::hydrate_live_pdf_text_if_sparse(&c.file_path, db_raw);
+            let raw = live_pdf.as_deref().unwrap_or(db_raw);
+            let clean = clean_pdf_metadata_noise(&normalize_whitespace(&strip_markup_and_control(raw)));
+            let full_text = (!clean.is_empty()).then(|| {
+                if clean.chars().count() > MAX_RAG_CHUNK_CHARS {
+                    let s: String = clean.chars().take(MAX_RAG_CHUNK_CHARS).collect();
+                    format!("{s}...")
+                } else {
+                    clean
+                }
+            });
             match full_text {
                 Some(t) => format!("{}, {}: {}", c.display_name, chunk_loc_tag(c), t),
                 None => format_chunk_context(c),
@@ -127,6 +134,9 @@ pub fn hydrate_rag_context(
                 out.push(format!("[Founder Memory - {}]: {}", item.kind, item.content.chars().take(350).collect::<String>()));
             }
         }
+    }
+    if let Some(hdr) = crate::ranking::build_corpus_inventory_header(chunks) {
+        out.push(hdr);
     }
     out
 }
@@ -193,15 +203,10 @@ fn detect_version_conflict(chunks: &[SourceChunk]) -> Option<String> {
         let stem = normalize_doc_stem(&c.display_name);
         if stem.len() >= 4 {
             let entry = by_stem.entry(stem).or_default();
-            if !entry.contains(&c.display_name.as_str()) {
-                entry.push(c.display_name.as_str());
-            }
+            if !entry.contains(&c.display_name.as_str()) { entry.push(c.display_name.as_str()); }
         }
     }
-    by_stem
-        .into_values()
-        .find(|names| names.len() >= 2)
-        .map(|names| format!("Multiple versions found: {}", names.join(" vs ")))
+    by_stem.into_values().find(|names| names.len() >= 2).map(|names| format!("Multiple versions found: {}", names.join(" vs ")))
 }
 
 fn normalize_doc_stem(name: &str) -> String {

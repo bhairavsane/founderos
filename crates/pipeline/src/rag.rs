@@ -88,8 +88,14 @@ impl RAGService {
         }
 
         let retrieval_query = crate::rag_context::contextualize_query(trimmed, history);
-        let query = SearchQuery::new_text(&retrieval_query);
-        let results = self.retriever.search(&query).await?;
+        let fast_lex = self.retriever.search_lexical_fast(&retrieval_query, 60).await.unwrap_or_default();
+        let results = if fast_lex.len() >= 3 {
+            fast_lex
+        } else {
+            let mut query = SearchQuery::new_text(&retrieval_query);
+            query.limit = 40;
+            self.retriever.search(&query).await?
+        };
         if results.is_empty() {
             on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
             let msg = format!(
@@ -102,7 +108,7 @@ impl RAGService {
         }
 
         let raw_chunks = crate::rag_context::build_source_chunks(self.retriever.storage(), trimmed, &results);
-        let chunks = deduplicate_chunks(raw_chunks, 2, 4);
+        let chunks = deduplicate_chunks(raw_chunks, 2, 6);
 
         match evaluate_ask_grounding(trimmed, &results, &chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {

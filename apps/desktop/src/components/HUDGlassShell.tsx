@@ -10,6 +10,7 @@ export interface HudCapabilitiesState {
 
 interface HUDGlassShellProps {
   onKeyDown: (e: React.KeyboardEvent) => void;
+  compact?: boolean;
   children: React.ReactNode;
 }
 
@@ -21,13 +22,21 @@ function detectInitialPlatform(): string {
   return 'win11';
 }
 
-export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, children }) => {
+export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, compact = false, children }) => {
   const [caps, setCaps] = useState<HudCapabilitiesState>(() => ({
     platform: detectInitialPlatform(),
     vibrancyActive: false,
     continuousCorners: false,
     reduceTransparency: false,
   }));
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      void import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke('set_hud_compact', { compact }))
+        .catch(() => {});
+    }
+  }, [compact]);
 
   useEffect(() => {
     document.documentElement.classList.add('hud-root');
@@ -80,6 +89,7 @@ export const HUDGlassShell: React.FC<HUDGlassShellProps> = ({ onKeyDown, childre
     <div
       className="hud-shell"
       data-platform={caps.platform}
+      data-compact={compact ? 'true' : 'false'}
       data-vibrancy={caps.vibrancyActive && !caps.reduceTransparency ? 'true' : 'false'}
       data-reduced-transparency={caps.reduceTransparency ? 'true' : 'false'}
       onKeyDown={onKeyDown}

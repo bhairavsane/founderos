@@ -22,6 +22,7 @@ pub mod rag_ask;
 pub mod rag_context;
 pub mod rag_formatter;
 pub mod rag_grounding;
+pub mod ranking;
 pub mod retrieval;
 pub mod retrieval_lexical;
 pub mod retrieval_semantic;

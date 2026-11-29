@@ -9,6 +9,21 @@ pub(crate) fn has_summon_flag(argv: &[String]) -> bool {
     argv.iter().any(|arg| arg == "--summon")
 }
 
+pub(crate) fn has_minimized_flag(argv: &[String]) -> bool {
+    argv.iter().any(|arg| arg == "--minimized" || arg == "--autostart")
+}
+
+#[tauri::command]
+pub fn set_hud_compact(app: tauri::AppHandle, compact: bool) -> Result<(), String> {
+    use tauri::{LogicalSize, Manager, Size};
+    let Some(w) = app.get_webview_window("hud") else {
+        return Ok(());
+    };
+    let height = if compact { 60.0 } else { 540.0 };
+    w.set_size(Size::Logical(LogicalSize::new(820.0, height)))
+        .map_err(|e| e.to_string())
+}
+
 pub(crate) fn toggle_hud_window(app: &tauri::AppHandle) -> Result<bool, String> {
     crate::hud_macos::toggle_hud(app)
 }

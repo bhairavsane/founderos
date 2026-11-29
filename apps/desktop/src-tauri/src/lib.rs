@@ -144,9 +144,12 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(asset_scope::AssetScopeRegistry::default());
     app.manage(hud_effects::HudEffectsState::default());
 
-    let summon_on_boot = hud_commands::has_summon_flag(&std::env::args().collect::<Vec<_>>());
+    let args: Vec<String> = std::env::args().collect();
+    let summon_on_boot = hud_commands::has_summon_flag(&args);
+    let minimized_on_boot = hud_commands::has_minimized_flag(&args);
     hud_macos::setup_hud_window(app)?;
-    tray::init_tray_and_lifecycle(app, !summon_on_boot)?;
+    tray::init_tray_and_lifecycle(app, !summon_on_boot && !minimized_on_boot)?;
+    tray::ensure_autostart_registered();
     let _ = shortcut_manager::init_shortcuts(app.handle());
     if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
     spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, startup_status);
@@ -188,7 +191,7 @@ pub fn run() {
         .setup(setup_app)
         .invoke_handler(tauri::generate_handler![
             search, search_stream, ask, ask_stream, cancel_ask,
-            toggle_hud, hide_hud, get_hud_platform_capabilities, set_hud_reduce_transparency,
+            toggle_hud, hide_hud, set_hud_compact, get_hud_platform_capabilities, set_hud_reduce_transparency,
             remove_watched_folder_scope, get_hud_shortcut_config, register_hud_shortcut,
             get_resident_mode, set_resident_mode, check_spotlight_conflict,
             open_keyboard_shortcuts_settings, begin_cmd_space_verification,

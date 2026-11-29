@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { IndexingStatusPill } from './components/IndexingStatusPill';
-import { Home } from './components/Home';
 import { UniversalSearch } from './components/UniversalSearch';
 import { AskFounderOS } from './components/AskFounderOS';
 import { Library } from './components/Library';
@@ -45,7 +44,8 @@ export const App: React.FC = () => {
     return new URLSearchParams(window.location.search);
   }, []);
 
-  const initialTab = (queryParams.get('tab') as NavTab) || 'search';
+  const rawTab = queryParams.get('tab') as NavTab | null;
+  const initialTab: NavTab = !rawTab || rawTab === 'home' ? 'search' : rawTab;
   const [currentTab, setCurrentTab] = useState<NavTab>(initialTab);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(queryParams.get('collapsed') === 'true');
   const [openAttentionInLibrary, setOpenAttentionInLibrary] = useState(
@@ -192,8 +192,7 @@ export const App: React.FC = () => {
           )}
         />
         <main style={{ flex: 1, overflowY: 'auto', background: 'var(--color-canvas)', position: 'relative' }}>
-          {currentTab === 'home' && <Home modelStatus={modelStatus} />}
-          {currentTab === 'search' && (
+          {(currentTab === 'search' || currentTab === 'home') && (
             <UniversalSearch
               initialQuery={searchInitialQuery}
               onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }}

@@ -60,18 +60,59 @@ fn wire_main_window(app: &tauri::App, show_main_on_startup: bool) {
         let _ = w.hide();
     }
     let main_win = w.clone();
-    w.on_window_event(move |event| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+    w.on_window_event(move |event| match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
             let app_handle = main_win.app_handle();
             if is_resident_mode(app_handle) {
                 api.prevent_close();
                 let _ = main_win.hide();
+                shrink_storage_memory(app_handle);
                 app_logger::log_event("INFO", "tray", "Main window hidden to resident tray mode");
             } else {
                 quit_application(app_handle);
             }
         }
+        tauri::WindowEvent::Resized(_) => {
+            let app_handle = main_win.app_handle();
+            if is_resident_mode(app_handle) && main_win.is_minimized().unwrap_or(false) {
+                let _ = main_win.hide();
+                shrink_storage_memory(app_handle);
+                app_logger::log_event("INFO", "tray", "Minimized main window hidden to system tray");
+            }
+        }
+        _ => {}
     });
+}
+
+fn shrink_storage_memory(app: &tauri::AppHandle) {
+    if let Some(st) = app.try_state::<founderos_storage::SqliteStorage>() {
+        st.shrink_memory();
+    }
+}
+
+pub fn ensure_autostart_registered() {
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        if let Ok(exe) = std::env::current_exe() {
+            let cmd_val = format!("\"{}\" --minimized", exe.to_string_lossy());
+            let _ = std::process::Command::new("reg")
+                .args([
+                    "add",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v",
+                    "FounderOS",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    &cmd_val,
+                    "/f",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
+    }
 }
 
 pub fn handle_run_event(app: &tauri::AppHandle, event: &RunEvent) {

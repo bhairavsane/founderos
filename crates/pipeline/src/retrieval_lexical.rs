@@ -91,10 +91,12 @@ pub(crate) fn hydrate_candidates(
         let snippet = if cleaned.is_empty() { asset.file_name.clone() } else { cleaned };
         let clone_key = build_clone_key(asset, &snippet);
         let loc_label = chunk_entry.and_then(|(_, loc)| format_location_tuple(*loc));
+        let boost = crate::ranking::compute_authority_boost(query_text, &asset.file_name, &asset.file_path, &snippet);
+        let boosted_score = (cand.score + boost).max(0.001);
         hydrated.push((clone_key, SearchResult {
             asset_id: cand.asset_id, chunk_id: cand.chunk_id, file_path: asset.file_path.clone(), file_name: asset.file_name.clone(),
             modality, snippet, timestamp_or_page: loc_label,
-            score: cand.score, semantic_score: cand.semantic_score, match_type: cand.match_type, duplicate_count: 1,
+            score: boosted_score, semantic_score: cand.semantic_score, match_type: cand.match_type, duplicate_count: 1,
         }));
     }
     Ok(collapse_duplicate_hits(hydrated, limit))

@@ -88,6 +88,11 @@ describe('HUDPreviewPane strict routing, minimal icon stage, and stale cancellat
     );
     assert.ok(!singlePage.includes('Previous page'));
     assert.ok(!singlePage.includes('Next page'));
+
+    const defaultPageOne = renderToStaticMarkup(
+      <HUDPreviewPane item={{ ...PDF_HIT, timestampOrPage: 'Page 2' }} previewOverride={{ ...multiPage, page: undefined, totalPages: 2 }} />
+    );
+    assert.match(defaultPageOne, /1 \/ 2/);
   });
 
   test('ignores stale async preview responses when rapid selection changes occur', () => {

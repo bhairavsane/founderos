@@ -5,6 +5,11 @@ import { ExternalLink } from './Icons';
 import { FileTypeBadge } from './ui/FileTypeBadge';
 import { readBoundedPreview } from '../services/api';
 import { StructuredTextPreview } from './preview/StructuredTextPreview';
+import { PdfPreview } from './preview/PdfPreview';
+import { ImagePreview } from './preview/ImagePreview';
+import { MediaPreview } from './preview/MediaPreview';
+import { resolvePreviewKind } from './HUDPreviewPane';
+import { cleanRowSnippet } from './HUDResultRow';
 
 interface SearchResultPreviewModalProps {
   item: SearchResultItem | null;
@@ -20,6 +25,11 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
   onOpenSource,
 }) => {
   const [loadedPreview, setLoadedPreview] = useState<BoundedPreviewResult | null>(null);
+  const [pdfPage, setPdfPage] = useState(1);
+
+  useEffect(() => {
+    setPdfPage(1);
+  }, [item?.id]);
 
   useEffect(() => {
     if (!item) {
@@ -32,6 +42,7 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
       assetId: item.assetId,
       query: highlightQuery,
       snippet: item.snippet,
+      page: pdfPage,
     })
       .then((res) => { if (!cancelled) setLoadedPreview(res); })
       .catch(() => { if (!cancelled) setLoadedPreview(null); });
@@ -43,11 +54,14 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
       cancelled = true;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [item, highlightQuery, onClose]);
+  }, [item, highlightQuery, pdfPage, onClose]);
 
   if (!item) return null;
 
+  const kind = resolvePreviewKind(item.fileName);
+  const isPdf = kind === 'pdf';
   const hasRichLines = Boolean(loadedPreview && !loadedPreview.isBinary && !loadedPreview.isPdf && loadedPreview.lines.length > 0);
+  const cleanSnippet = cleanRowSnippet(item.snippet) || item.snippet;
 
   return (
     <div
@@ -58,7 +72,7 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0, 0, 0, 0.65)',
+        background: 'rgba(0, 0, 0, 0.7)',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
@@ -77,7 +91,8 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
           boxShadow: 'var(--shadow-sheet)',
           padding: 'var(--space-6)',
           width: '100%',
-          maxWidth: '520px',
+          maxWidth: isPdf ? '780px' : '640px',
+          height: isPdf ? '620px' : undefined,
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--space-4)',
@@ -124,41 +139,46 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
 
         <div
           style={{
+            flex: isPdf ? 1 : undefined,
+            minHeight: isPdf ? 0 : undefined,
             background: 'var(--color-surface)',
             borderRadius: 'var(--radius-md)',
-            padding: '24px 20px',
+            padding: isPdf ? '12px' : '20px',
             border: '1px solid var(--color-hairline)',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-full)',
-                background: 'var(--color-hairline)',
-                color: 'var(--color-secondary)',
-                fontWeight: 'var(--font-medium)',
-                textTransform: 'capitalize',
-              }}
-            >
-              {item.modality}
-            </span>
-            {item.timestampOrPage && (
-              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-                {item.timestampOrPage}
-              </span>
-            )}
-          </div>
-          {hasRichLines ? (
-            <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+          {isPdf ? (
+            <PdfPreview
+              filePath={item.filePath}
+              fileName={item.fileName}
+              pageNum={pdfPage}
+              totalPages={loadedPreview?.totalPages ?? null}
+              embedReady={true}
+              onPrevPage={() => setPdfPage((p) => Math.max(1, p - 1))}
+              onNextPage={() => setPdfPage((p) => p + 1)}
+              onOpenExternal={() => onOpenSource(item.filePath)}
+            />
+          ) : kind === 'image' ? (
+            <ImagePreview filePath={item.filePath} fileName={item.fileName} onOpenExternal={() => onOpenSource(item.filePath)} />
+          ) : kind === 'video' || kind === 'audio' ? (
+            <MediaPreview
+              filePath={item.filePath}
+              fileName={item.fileName}
+              modality={kind}
+              timestampOrPage={item.timestampOrPage}
+              mediaActive={true}
+              embedReady={true}
+              onOpenExternal={() => onOpenSource(item.filePath)}
+            />
+          ) : hasRichLines || kind === 'text' ? (
+            <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
               <StructuredTextPreview
                 fileName={item.fileName}
                 query={highlightQuery}
-                snippet={item.snippet}
+                snippet={cleanSnippet}
                 loadedPreview={loadedPreview}
               />
             </div>
@@ -174,7 +194,7 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
                 overflowY: 'auto',
               }}
             >
-              {loadedPreview?.excerptText || item.snippet}
+              {cleanRowSnippet(loadedPreview?.excerptText || '') || cleanSnippet}
             </p>
           )}
         </div>

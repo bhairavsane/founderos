@@ -58,7 +58,8 @@ pub trait ChatAdapter: Send + Sync {
 
 pub const RAG_SYSTEM_PROMPT: &str = "\
 You are FounderOS, a concise private company intelligence assistant.\n\
-Summarize and answer using ONLY the numbered sources below.\n\
+Summarize and answer using ONLY the numbered sources [1]..[N] and the [Corpus Inventory] below.\n\
+When asked how many matching files or resumes exist, state the total count from [Corpus Inventory] and highlight the best matches.\n\
 Format cleanly with a crisp 1-sentence takeaway followed by 2-4 brief Markdown bullets when helpful.\n\
 Cite facts inline as [1], [2]. Never write a separate Sources or Bibliography section.\n\
 Never infer or invent locations, names, or facts not explicitly written in the cited source.\n\
@@ -115,7 +116,10 @@ impl OllamaChatAdapter {
 
     fn build_messages(&self, model: &str, query: &str, context_chunks: &[String], history: &[(String, String)], image_attachments: &[Vec<u8>]) -> Vec<OllamaChatMessage> {
         let is_mm = self.is_model_multimodal(model);
-        let prompt_content = Self::build_prompt(query, context_chunks);
+        let mut prompt_content = Self::build_prompt(query, context_chunks);
+        if model.to_ascii_lowercase().contains("qwen3") {
+            prompt_content.push_str("\n/no_think");
+        }
         let images = (is_mm && !image_attachments.is_empty()).then(|| image_attachments.iter().map(|b| to_base64(b)).collect());
         let mut msgs = vec![OllamaChatMessage { role: "system".to_string(), content: RAG_SYSTEM_PROMPT.to_string(), images: None }];
         for (role, text) in history.iter().rev().take(4).rev() {

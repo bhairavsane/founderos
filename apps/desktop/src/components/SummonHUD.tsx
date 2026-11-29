@@ -95,9 +95,11 @@ export const SummonHUD: React.FC = () => {
           : `${results.length} matches`
       : '';
 
+  const isCompact = effectiveMode === 'search' && !query.trim() && !pinnedHit;
+
   return (
-    <HUDGlassShell onKeyDown={handleKeyDown}>
-      <div style={{ height: '54px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 16px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', background: 'rgba(255, 255, 255, 0.03)', position: 'relative', zIndex: 2 }}>
+    <HUDGlassShell onKeyDown={handleKeyDown} compact={isCompact}>
+      <div style={{ height: '56px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 16px', borderBottom: isCompact ? 'none' : '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.03)', position: 'relative', zIndex: 2 }}>
         <Search size={17} />
         <input
           ref={inputRef}

@@ -46,29 +46,18 @@ impl SqliteStorage {
         Ok(storage)
     }
 
-    /// Runs reads on a pool of query-only WAL connections so concurrent reads never stall each other.
-    pub(crate) fn with_reader<T>(
-        &self,
-        f: impl FnOnce(&Connection) -> Result<T, StorageError>,
-    ) -> Result<T, StorageError> {
+    pub(crate) fn with_reader<T>(&self, f: impl FnOnce(&Connection) -> Result<T, StorageError>) -> Result<T, StorageError> {
         if !self.readers.is_empty() {
             let start = self.reader_seq.fetch_add(1, Ordering::Relaxed);
             for offset in 0..self.readers.len() {
-                let idx = (start + offset) % self.readers.len();
-                if let Ok(guard) = self.readers[idx].try_lock() {
+                if let Ok(guard) = self.readers[(start + offset) % self.readers.len()].try_lock() {
                     return f(&guard);
                 }
             }
-            let idx = start % self.readers.len();
-            let guard = self.readers[idx]
-                .lock()
-                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let guard = self.readers[start % self.readers.len()].lock().map_err(|e| StorageError::Database(e.to_string()))?;
             return f(&guard);
         }
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| StorageError::Database(e.to_string()))?;
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
         f(&conn)
     }
 
@@ -240,5 +229,12 @@ impl SqliteStorage {
     pub fn delete_asset(&self, id: &Uuid) -> Result<(), StorageError> {
         self.delete_assets_batch(std::slice::from_ref(id))?;
         Ok(())
+    }
+
+    pub fn shrink_memory(&self) {
+        if let Ok(c) = self.conn.try_lock() { let _ = c.execute_batch("PRAGMA shrink_memory;"); }
+        for r in &self.readers {
+            if let Ok(c) = r.try_lock() { let _ = c.execute_batch("PRAGMA shrink_memory;"); }
+        }
     }
 }

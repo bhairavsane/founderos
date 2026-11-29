@@ -21,27 +21,50 @@ pub fn parse_pdf_bytes(bytes: &[u8]) -> Result<Vec<ParsedPage>, PipelineError> {
     let content = String::from_utf8_lossy(bytes);
     let offsets = find_real_pdf_page_offsets(bytes);
     let real_total = count_pdf_pages_from_bytes(bytes).unwrap_or(1).max(1) as usize;
+    let flate_streams = crate::pdf_flate::extract_flate_streams_list(bytes);
+
     if offsets.is_empty() {
         let plain = extract_pdf_stream_text(&content);
-        let text = if plain.trim().len() >= 16 { plain } else { crate::pdf_flate::extract_flate_pdf_text(bytes) };
+        let flate = flate_streams.join(" ");
+        let text = match (plain.trim().is_empty(), flate.trim().is_empty()) {
+            (false, false) => format!("{flate} {plain}"),
+            (true, false) => flate,
+            _ => plain,
+        };
         return Ok(vec![ParsedPage { page_number: Some(1), text }]);
     }
+
     let capped = offsets.len().min(real_total);
     let mut pages = Vec::with_capacity(capped);
     for (idx, start) in offsets.iter().take(capped).enumerate() {
         let end = offsets.get(idx + 1).copied().unwrap_or(bytes.len()).min(bytes.len());
         let slice = String::from_utf8_lossy(&bytes[*start..end]);
+        let mut page_text = extract_pdf_stream_text(&slice);
+        if let Some(flate_page) = flate_streams.get(idx) {
+            if !flate_page.trim().is_empty() {
+                page_text = if page_text.trim().is_empty() {
+                    flate_page.clone()
+                } else {
+                    format!("{flate_page} {page_text}")
+                };
+            }
+        }
         pages.push(ParsedPage {
             page_number: Some((idx + 1) as u32),
-            text: extract_pdf_stream_text(&slice),
+            text: page_text,
         });
     }
-    let has_text = pages.iter().any(|p| p.text.trim().len() >= 16);
-    if !has_text {
-        let flate_text = crate::pdf_flate::extract_flate_pdf_text(bytes);
-        if !flate_text.is_empty() {
-            if let Some(first) = pages.first_mut() {
-                first.text = flate_text;
+
+    if flate_streams.len() > capped {
+        let extra = flate_streams[capped..].join(" ");
+        if let Some(first) = pages.first_mut() {
+            first.text = if first.text.trim().is_empty() { extra } else { format!("{} {extra}", first.text) };
+        }
+    } else if pages.first().is_some_and(|p| p.text.trim().len() < 32) && !flate_streams.is_empty() {
+        let all_flate = flate_streams.join(" ");
+        if let Some(first) = pages.first_mut() {
+            if !first.text.contains(&all_flate) {
+                first.text = if first.text.trim().is_empty() { all_flate } else { format!("{all_flate} {}", first.text) };
             }
         }
     }

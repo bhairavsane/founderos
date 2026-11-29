@@ -74,7 +74,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
 
   const previewKind = item ? resolvePreviewKind(item.fileName) : 'icon';
   const effectivePage = item
-    ? (pdfPageState?.itemId === item.id ? pdfPageState.page : (parsePageBadge(item.timestampOrPage) ?? 1))
+    ? (pdfPageState?.itemId === item.id ? pdfPageState.page : 1)
     : 1;
   const activeKey = item ? `${item.id}:${previewKind === 'pdf' ? effectivePage : 'file'}` : null;
 

@@ -16,14 +16,15 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({ mode, onChangeMode
   <div
     role="tablist"
     aria-label="HUD mode switch"
+    className="hud-corner-fade-border"
     style={{
+      position: 'relative',
       display: 'inline-flex',
       alignItems: 'center',
       gap: '2px',
       padding: '3px',
       borderRadius: '10px',
-      background: 'rgba(255, 255, 255, 0.05)',
-      border: '1px solid rgba(255, 255, 255, 0.08)',
+      background: 'rgba(255, 255, 255, 0.04)',
       flexShrink: 0,
     }}
   >
@@ -35,13 +36,15 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({ mode, onChangeMode
           type="button"
           role="tab"
           aria-selected={active}
+          className={active ? 'hud-corner-fade-border' : undefined}
           onClick={() => onChangeMode(m.id)}
           style={{
+            position: 'relative',
             height: '26px',
-            padding: '0 10px',
+            padding: '0 11px',
             borderRadius: '7px',
-            border: active ? '1px solid rgba(255, 255, 255, 0.18)' : '1px solid transparent',
-            background: active ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+            border: 'none',
+            background: active ? 'rgba(255, 255, 255, 0.13)' : 'transparent',
             color: active ? '#ffffff' : '#cbd5e1',
             fontSize: '12px',
             fontWeight: active ? 600 : 500,
