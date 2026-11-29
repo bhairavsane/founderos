@@ -84,6 +84,7 @@ impl SqliteStorage {
         ).map_err(|e| StorageError::Database(e.to_string()))?;
         crate::sqlite_pending::migrate_chunks_embed_status(&conn)?;
         crate::clipboard_store::init_memory_schema(&conn)?;
+        crate::sqlite_embed_cache::init_embed_cache_schema(&conn)?;
         Ok(())
     }
 

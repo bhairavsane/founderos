@@ -147,3 +147,38 @@ fn vector_ann_corrupt_header_and_model_mismatch_rebuild_from_sqlite() {
     drop(storage);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn vector_ann_upsert_batch_and_sqlite_hydrate_cache() {
+    let dir = std::env::temp_dir().join(format!("founderos_vann_batch_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let slab = dir.join("batch.slab");
+    let mut idx = MmapFlatIndex::create_fresh(&slab, "gemma:v1", 256, 768).unwrap();
+    let v1 = make_unit_dir(768, 12);
+    let v2 = make_unit_dir(768, 44);
+    idx.upsert_batch(&[(101, v1.as_slice()), (102, v2.as_slice())]).unwrap();
+    idx.flush().unwrap();
+    assert_eq!(idx.len(), 2);
+    assert_eq!(idx.search(&v2, 2).unwrap()[0].id, 102);
+    drop(idx);
+
+    let storage = SqliteStorage::open_in_memory().unwrap();
+    let sig = VectorSignature::canonical("cpu", "canonical_v1");
+    let asset = Asset::new("/b.txt".into(), "b.txt".into(), "text/plain".into(), 10, "h".into());
+    let chunk = Chunk::new_text(asset.id, 0, "Batch hydration text".into(), Some(2));
+    storage.save_asset_bundles(&[(&asset, std::slice::from_ref(&chunk), &[])]).unwrap();
+
+    let (assets, chunks) = storage.get_hydration_batch(&[chunk.id], &[asset.id]).unwrap();
+    assert_eq!(assets.get(&asset.id).unwrap().file_name, "b.txt");
+    assert_eq!(chunks.get(&chunk.id).unwrap().1 .0, Some(2));
+
+    let h = founderos_storage::hash_chunk_text("Batch hydration text");
+    let mut cached_vec = vec![0.0f32; 768];
+    cached_vec[0] = 1.0;
+    storage.store_embed_cache(&[(h.clone(), cached_vec.as_slice())], &sig).unwrap();
+    let found = storage.lookup_embed_cache(std::slice::from_ref(&h), &sig).unwrap();
+    assert_eq!(found.get(&h).unwrap()[0], 1.0);
+
+    let _ = fs::remove_dir_all(&dir);
+}

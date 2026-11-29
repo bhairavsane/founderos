@@ -30,6 +30,12 @@ impl From<std::io::Error> for IndexError {
 
 pub trait VectorIndex: Send + Sync {
     fn upsert(&mut self, id: u64, full_vec: &[f32]) -> Result<(), IndexError>;
+    fn upsert_batch(&mut self, entries: &[(u64, &[f32])]) -> Result<(), IndexError> {
+        for &(id, vec) in entries {
+            self.upsert(id, vec)?;
+        }
+        Ok(())
+    }
     fn remove(&mut self, id: u64) -> Result<bool, IndexError>;
     fn search(&self, query_full_vec: &[f32], top_k: usize) -> Result<Vec<SearchHit>, IndexError>;
     fn len(&self) -> usize;

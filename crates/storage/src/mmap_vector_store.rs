@@ -66,9 +66,8 @@ impl MmapVectorStore {
     pub fn upsert_raw_vectors(&self, entries: &[(u64, &[f32])]) -> Result<(), StorageError> {
         if entries.is_empty() { return Ok(()); }
         let mut idx_guard = self.index.write().map_err(|e| StorageError::Vector(e.to_string()))?;
-        self.ensure_index_mut(&mut idx_guard)?;
-        let idx = idx_guard.as_mut().expect("index initialized");
-        for (id, vec) in entries { idx.upsert(*id, vec).map_err(|e| StorageError::Vector(e.to_string()))?; }
+        let idx = self.ensure_index_mut(&mut idx_guard)?;
+        idx.upsert_batch(entries).map_err(|e| StorageError::Vector(e.to_string()))?;
         idx.flush().map_err(|e| StorageError::Vector(e.to_string()))
     }
 
@@ -89,13 +88,13 @@ impl MmapVectorStore {
         idx.search(query, top_k).map_err(|e| StorageError::Vector(e.to_string()))
     }
 
-    fn ensure_index_mut(&self, guard: &mut Option<MmapFlatIndex>) -> Result<(), StorageError> {
+    fn ensure_index_mut<'a>(&self, guard: &'a mut Option<MmapFlatIndex>) -> Result<&'a mut MmapFlatIndex, StorageError> {
         if guard.is_none() {
             let idx = MmapFlatIndex::create_fresh(&self.slab_path, &self.signature.model_tag, VectorRecord::MRL_TRUNCATED_DIM as u16, self.signature.dimension as u16)
                 .map_err(|e| StorageError::Vector(e.to_string()))?;
             *guard = Some(idx);
         }
-        Ok(())
+        guard.as_mut().ok_or_else(|| StorageError::Vector("Vector index unavailable".into()))
     }
 }
 
@@ -111,14 +110,15 @@ impl VectorRepository for MmapVectorStore {
             }
         }
         let mut idx_guard = self.index.write().map_err(|e| StorageError::Vector(e.to_string()))?;
-        self.ensure_index_mut(&mut idx_guard)?;
-        let idx = idx_guard.as_mut().expect("index initialized");
+        let idx = self.ensure_index_mut(&mut idx_guard)?;
         let mut meta_guard = self.meta.write().map_err(|e| StorageError::Vector(e.to_string()))?;
+        let mut batch = Vec::with_capacity(records.len());
         for rec in records {
             let key = chunk_uuid_to_u64(&rec.chunk_id);
-            idx.upsert(key, &rec.embedding).map_err(|e| StorageError::Vector(e.to_string()))?;
+            batch.push((key, rec.embedding.as_slice()));
             meta_guard.insert(key, ChunkMeta { chunk_id: rec.chunk_id, asset_id: rec.asset_id, modality: rec.modality });
         }
+        idx.upsert_batch(&batch).map_err(|e| StorageError::Vector(e.to_string()))?;
         idx.flush().map_err(|e| StorageError::Vector(e.to_string()))
     }
 

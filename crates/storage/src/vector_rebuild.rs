@@ -53,19 +53,23 @@ impl SqliteStorage {
 
         let mut builder = MmapFlatIndex::create_fresh(&tmp_slab, &target_sig.model_tag, mrl_dim, full_dim)
             .map_err(|e| StorageError::Vector(e.to_string()))?;
-        for rec in &vectors {
-            if rec.embedding.len() != full_dim as usize {
-                continue;
-            }
-            builder
-                .upsert(chunk_uuid_to_u64(&rec.chunk_id), &rec.embedding)
-                .map_err(|e| StorageError::Vector(e.to_string()))?;
+        let vec_entries: Vec<(u64, &[f32])> = vectors
+            .iter()
+            .filter(|rec| rec.embedding.len() == full_dim as usize)
+            .map(|rec| (chunk_uuid_to_u64(&rec.chunk_id), rec.embedding.as_slice()))
+            .collect();
+        for batch in vec_entries.chunks(256) {
+            builder.upsert_batch(batch).map_err(|e| StorageError::Vector(e.to_string()))?;
         }
         let now_epoch = chrono::Utc::now().timestamp();
-        for (mem_id, vec) in self.load_active_memory_vectors(target_sig, now_epoch)? {
-            if vec.len() == full_dim as usize {
-                builder.upsert(mem_id, &vec).map_err(|e| StorageError::Vector(e.to_string()))?;
-            }
+        let mem_vecs = self.load_active_memory_vectors(target_sig, now_epoch)?;
+        let mem_entries: Vec<(u64, &[f32])> = mem_vecs
+            .iter()
+            .filter(|(_, vec)| vec.len() == full_dim as usize)
+            .map(|(mem_id, vec)| (*mem_id, vec.as_slice()))
+            .collect();
+        for batch in mem_entries.chunks(256) {
+            builder.upsert_batch(batch).map_err(|e| StorageError::Vector(e.to_string()))?;
         }
         builder.flush().map_err(|e| StorageError::Vector(e.to_string()))?;
         drop(builder);

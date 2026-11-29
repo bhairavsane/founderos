@@ -125,28 +125,39 @@ impl MmapFlatIndex {
 
 impl VectorIndex for MmapFlatIndex {
     fn upsert(&mut self, id: u64, full_vec: &[f32]) -> Result<(), IndexError> {
-        if full_vec.len() != self.full_dim as usize {
-            return Err(IndexError::DimensionMismatch { expected: self.full_dim as usize, actual: full_vec.len() });
+        self.upsert_batch(&[(id, full_vec)])?;
+        self.rescore.flush_header(self.record_count)
+    }
+
+    fn upsert_batch(&mut self, entries: &[(u64, &[f32])]) -> Result<(), IndexError> {
+        if entries.is_empty() { return Ok(()); }
+        for &(_, v) in entries {
+            if v.len() != self.full_dim as usize {
+                return Err(IndexError::DimensionMismatch { expected: self.full_dim as usize, actual: v.len() });
+            }
         }
-        let mrl = truncate_and_normalize(full_vec, self.mrl_dim as usize);
-        let (q_vec, scale) = quantize_int8(&mrl);
-        let slot = match self.id_to_slot.get(&id).copied() {
-            Some(s) => s,
-            None => { let s = self.record_count; self.record_count += 1; self.active_count += 1; self.id_to_slot.insert(id, s); s }
-        };
-        bit_set(&mut self.tombstones, slot, false);
         if let Ok(mut g) = self.mmap.write() { *g = None; }
+        let mut rescore_batch = Vec::with_capacity(entries.len());
         let mut rec = Vec::with_capacity(self.stride);
-        rec.extend_from_slice(&id.to_le_bytes());
-        rec.extend_from_slice(&scale.to_le_bytes());
-        rec.extend_from_slice(&0u32.to_le_bytes());
-        rec.extend(q_vec.iter().map(|&b| b as u8));
-        self.file.seek(SeekFrom::Start(INDEX_HEADER_SIZE as u64 + slot * self.stride as u64))?;
-        self.file.write_all(&rec)?;
+        for &(id, full_vec) in entries {
+            let (q_vec, scale) = quantize_int8(&truncate_and_normalize(full_vec, self.mrl_dim as usize));
+            let slot = match self.id_to_slot.get(&id).copied() {
+                Some(s) => s,
+                None => { let s = self.record_count; self.record_count += 1; self.active_count += 1; self.id_to_slot.insert(id, s); s }
+            };
+            bit_set(&mut self.tombstones, slot, false);
+            rec.clear();
+            rec.extend_from_slice(&id.to_le_bytes());
+            rec.extend_from_slice(&scale.to_le_bytes());
+            rec.extend_from_slice(&0u32.to_le_bytes());
+            rec.extend(q_vec.iter().map(|&b| b as u8));
+            self.file.seek(SeekFrom::Start(INDEX_HEADER_SIZE as u64 + slot * self.stride as u64))?;
+            self.file.write_all(&rec)?;
+            rescore_batch.push((slot, full_vec));
+        }
         self.file.seek(SeekFrom::Start(0))?;
         self.file.write_all(&IndexHeader::new(self.model_id_hash, self.mrl_dim, self.full_dim, self.record_count).encode())?;
-        self.rescore.write_slot(slot, full_vec)?;
-        self.rescore.flush_header(self.record_count)
+        self.rescore.write_slots_batch(&rescore_batch)
     }
 
     fn remove(&mut self, id: u64) -> Result<bool, IndexError> {

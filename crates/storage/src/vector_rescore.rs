@@ -73,18 +73,30 @@ impl VectorRescoreSlab {
     }
 
     pub fn write_slot(&self, slot_idx: u64, full_vec: &[f32]) -> Result<(), IndexError> {
-        if full_vec.len() != self.full_dim as usize {
-            return Err(IndexError::DimensionMismatch {
-                expected: self.full_dim as usize,
-                actual: full_vec.len(),
-            });
+        self.write_slots_batch(&[(slot_idx, full_vec)])
+    }
+
+    pub fn write_slots_batch(&self, entries: &[(u64, &[f32])]) -> Result<(), IndexError> {
+        if entries.is_empty() {
+            return Ok(());
         }
-        let unit = normalize_unit_safe(full_vec);
-        let bytes = encode_f16(&unit);
-        let offset = INDEX_HEADER_SIZE as u64 + slot_idx * (self.stride as u64);
+        let mut encoded = Vec::with_capacity(entries.len());
+        for &(slot_idx, full_vec) in entries {
+            if full_vec.len() != self.full_dim as usize {
+                return Err(IndexError::DimensionMismatch {
+                    expected: self.full_dim as usize,
+                    actual: full_vec.len(),
+                });
+            }
+            let unit = normalize_unit_safe(full_vec);
+            encoded.push((slot_idx, encode_f16(&unit)));
+        }
         let mut f = self.file.lock().map_err(|_| IndexError::Io("Rescore lock poisoned".into()))?;
-        f.seek(SeekFrom::Start(offset))?;
-        f.write_all(&bytes)?;
+        for (slot_idx, bytes) in encoded {
+            let offset = INDEX_HEADER_SIZE as u64 + slot_idx * (self.stride as u64);
+            f.seek(SeekFrom::Start(offset))?;
+            f.write_all(&bytes)?;
+        }
         Ok(())
     }
 

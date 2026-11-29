@@ -8,7 +8,9 @@ pub mod rss_probe;
 pub mod sqlite;
 pub mod sqlite_batch;
 pub mod sqlite_cleanup;
+pub mod sqlite_embed_cache;
 pub mod sqlite_folders;
+pub mod sqlite_hydrate;
 pub mod sqlite_library;
 pub mod sqlite_pdf_cleanup;
 pub mod sqlite_pending;
@@ -26,13 +28,15 @@ pub use clipboard_store::{
     compute_content_hash, harden_sqlite_permissions, truncate_utf8_bytes, MemoryItem,
     MAX_CLIPBOARD_TEXT_BYTES, MEMORY_ID_NAMESPACE_BIT,
 };
-pub use rss_probe::current_rss_bytes;
 pub use error::StorageError;
 pub use mmap_vector_store::MmapVectorStore;
 pub use repository::{VectorRepository, VectorSearchResult};
+pub use rss_probe::current_rss_bytes;
 pub use sqlite::{ChunkLocation, SqliteStorage};
 pub use sqlite_batch::IndexedAssetState;
+pub use sqlite_embed_cache::hash_chunk_text;
 pub use sqlite_folders::{FolderSummary, LibrarySummary};
+pub use sqlite_hydrate::ChunkHydrationMap;
 pub use sqlite_library::{AssetPage, CleanupReport};
 pub use sqlite_pending::PendingEmbedChunk;
 pub use storage_budget::{StorageBudgetManager, StorageUsage, DEFAULT_STORAGE_BUDGET_BYTES};
