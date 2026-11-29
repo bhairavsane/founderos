@@ -1,4 +1,5 @@
 import React from 'react';
+import { Pin } from 'lucide-react';
 import { SearchResultItem } from '../types';
 import { ExternalLink } from './Icons';
 import { openSourceFile } from '../services/api';
@@ -11,6 +12,7 @@ export interface ResultCardProps {
   highlightQuery?: string;
   onSelect: () => void;
   onPreview: () => void;
+  onPin?: () => void;
 }
 
 function getMatchLabel(matchType: string): string {
@@ -75,6 +77,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   highlightQuery,
   onSelect,
   onPreview,
+  onPin,
 }) => {
   const matchPct = getCalibratedMatchPct(item, maxScore);
 
@@ -152,6 +155,29 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             <ExternalLink size={12} />
             Open
           </button>
+          {onPin && (
+            <button
+              type="button"
+              title="Pin snippet to memory"
+              onClick={(e) => { e.stopPropagation(); onPin(); }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: 'transparent',
+                border: '1px solid var(--color-hairline)',
+                color: 'var(--color-secondary)',
+                fontSize: 'var(--text-xs)',
+                padding: '4px 8px',
+                borderRadius: 'var(--radius-sm)',
+                cursor: 'pointer',
+                fontFamily: 'var(--font-sans)',
+              }}
+            >
+              <Pin size={12} />
+              Pin
+            </button>
+          )}
         </div>
       </div>
 

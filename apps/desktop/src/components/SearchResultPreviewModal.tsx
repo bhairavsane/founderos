@@ -1,30 +1,53 @@
-import React, { useEffect } from 'react';
-import { SearchResultItem } from '../types';
+import React, { useEffect, useState } from 'react';
+import { BoundedPreviewResult, SearchResultItem } from '../types';
 import { Button } from './ui/Button';
 import { ExternalLink } from './Icons';
 import { FileTypeBadge } from './ui/FileTypeBadge';
+import { readBoundedPreview } from '../services/api';
+import { StructuredTextPreview } from './preview/StructuredTextPreview';
 
 interface SearchResultPreviewModalProps {
   item: SearchResultItem | null;
+  highlightQuery?: string;
   onClose: () => void;
   onOpenSource: (filePath: string) => void;
 }
 
 export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> = ({
   item,
+  highlightQuery = '',
   onClose,
   onOpenSource,
 }) => {
+  const [loadedPreview, setLoadedPreview] = useState<BoundedPreviewResult | null>(null);
+
   useEffect(() => {
-    if (!item) return;
+    if (!item) {
+      setLoadedPreview(null);
+      return;
+    }
+    let cancelled = false;
+    readBoundedPreview({
+      filePath: item.filePath,
+      assetId: item.assetId,
+      query: highlightQuery,
+      snippet: item.snippet,
+    })
+      .then((res) => { if (!cancelled) setLoadedPreview(res); })
+      .catch(() => { if (!cancelled) setLoadedPreview(null); });
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [item, onClose]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [item, highlightQuery, onClose]);
 
   if (!item) return null;
+
+  const hasRichLines = Boolean(loadedPreview && !loadedPreview.isBinary && !loadedPreview.isPdf && loadedPreview.lines.length > 0);
 
   return (
     <div
@@ -130,17 +153,30 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
               </span>
             )}
           </div>
-          <p
-            style={{
-              fontSize: 'var(--text-sm)',
-              color: 'var(--color-text)',
-              lineHeight: 1.6,
-              margin: 0,
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {item.snippet}
-          </p>
+          {hasRichLines ? (
+            <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+              <StructuredTextPreview
+                fileName={item.fileName}
+                query={highlightQuery}
+                snippet={item.snippet}
+                loadedPreview={loadedPreview}
+              />
+            </div>
+          ) : (
+            <p
+              style={{
+                fontSize: 'var(--text-sm)',
+                color: 'var(--color-text)',
+                lineHeight: 1.6,
+                margin: 0,
+                whiteSpace: 'pre-wrap',
+                maxHeight: '300px',
+                overflowY: 'auto',
+              }}
+            >
+              {loadedPreview?.excerptText || item.snippet}
+            </p>
+          )}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>

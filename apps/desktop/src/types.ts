@@ -104,6 +104,7 @@ export interface SourceChunk {
 export type AskStreamEvent =
   | { type: 'sources'; chunks: SourceChunk[] }
   | { type: 'status'; model: string; usedFallback: boolean; warning?: string | null }
+  | { type: 'flash'; summary: string; facts: string[] }
   | { type: 'token'; text: string }
   | { type: 'done'; cancelled: boolean }
   | { type: 'error'; code: string; message: string };

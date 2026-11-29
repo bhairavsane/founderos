@@ -6,8 +6,7 @@ import { openSourceFile, indexDirectory, isTauri } from '../services/api';
 import {
   pickFolder, fetchAssetsPage, fetchLibrarySummary, fetchAttentionAssets, cleanIndexBloat, LibrarySummaryResponse,
 } from '../services/libraryApi';
-import { standardAssets } from '../fixtures/library';
-import { SAMPLE_SOURCES } from './library/sampleSources';
+import { getWatcherStatus } from '../services/memoryApi';
 import { ConnectedSourcesSection } from './library/ConnectedSourcesSection';
 import { LibraryTableSection, LIBRARY_PAGE_SIZE } from './library/LibraryTableSection';
 import { NeedsAttentionSheet, FileAttentionIssue } from './library/NeedsAttentionSheet';
@@ -35,6 +34,7 @@ export const Library: React.FC<LibraryProps> = ({
   const [attentionAssets, setAttentionAssets] = useState<AssetItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [localCleaning, setLocalCleaning] = useState(false);
+  const [watcherCount, setWatcherCount] = useState(0);
   const isCleaning = Boolean(cleanupStatus?.isCleaning || localCleaning);
   const wasCleaningRef = useRef(isCleaning);
   const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
@@ -61,26 +61,24 @@ export const Library: React.FC<LibraryProps> = ({
   }, [searchFilter]);
 
   const loadSummaryAndIssues = useCallback(async () => {
-    if (queryParams.get('empty') === 'true') {
+    if (queryParams.get('empty') === 'true' || !isTauri()) {
       setSummary({ totalAssets: 0, docsCount: 0, mediaCount: 0, attentionCount: 0, bloatCount: 0, folders: [] });
       setAttentionAssets([]);
       return;
     }
-    if (!isTauri()) {
-      setSummary({ totalAssets: standardAssets.length, docsCount: standardAssets.length, mediaCount: 0, attentionCount: 0, bloatCount: 0, folders: SAMPLE_SOURCES });
-      return;
-    }
-    const [sumRes, attRes] = await Promise.all([fetchLibrarySummary(), fetchAttentionAssets()]);
+    const [sumRes, attRes, watches] = await Promise.all([
+      fetchLibrarySummary(),
+      fetchAttentionAssets(),
+      getWatcherStatus().catch(() => 0),
+    ]);
     if (sumRes) setSummary(sumRes);
     setAttentionAssets(attRes);
+    setWatcherCount(watches);
   }, [queryParams]);
 
   const loadPage = useCallback(async () => {
-    if (queryParams.get('empty') === 'true') {
+    if (queryParams.get('empty') === 'true' || !isTauri()) {
       setAssets([]); setTotalAssets(0); setIsLoading(false); return;
-    }
-    if (!isTauri()) {
-      setAssets(standardAssets); setTotalAssets(standardAssets.length); setIsLoading(false); return;
     }
     try {
       const res = await fetchAssetsPage(page * LIBRARY_PAGE_SIZE, LIBRARY_PAGE_SIZE, debouncedSearch, segmentFilter, scopedFolder);
@@ -160,7 +158,9 @@ export const Library: React.FC<LibraryProps> = ({
         <div>
           <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>Library</h1>
           <p style={{ margin: '4px 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-secondary)' }}>
-            {isLoading ? 'Loading indexed records...' : `${overallCount.toLocaleString()} indexed files across ${sources.length} source folders`}
+            {isLoading
+              ? 'Loading indexed records...'
+              : `${overallCount.toLocaleString()} indexed files across ${sources.length} source folders${watcherCount > 0 ? ` · watching ${watcherCount}` : ''}`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>

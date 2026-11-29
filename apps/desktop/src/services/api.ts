@@ -130,7 +130,8 @@ export async function askStream(
   requestId: string,
   question: string,
   onEvent: (event: AskStreamEvent) => void,
-  modelName?: string | null
+  modelName?: string | null,
+  history?: [string, string][] | null
 ): Promise<void> {
   if (!isTauri()) {
     onEvent({ type: 'sources', chunks: [] });
@@ -146,6 +147,7 @@ export async function askStream(
       requestId,
       question,
       modelName: modelName ?? null,
+      history: history && history.length > 0 ? history : null,
       onEvent: channel,
     });
   } catch (err: unknown) {

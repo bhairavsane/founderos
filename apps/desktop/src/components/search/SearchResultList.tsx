@@ -10,6 +10,7 @@ interface SearchResultListProps {
   onSelect: (id: string) => void;
   onHover?: () => void;
   onPreview: (item: SearchResultItem) => void;
+  onPin?: (item: SearchResultItem) => void;
 }
 
 export const SearchResultList: React.FC<SearchResultListProps> = ({
@@ -20,6 +21,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
   onSelect,
   onHover,
   onPreview,
+  onPin,
 }) => {
   const maxScore = Math.max(
     ...primaryResults.map((r) => r.score),
@@ -38,6 +40,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
           highlightQuery={highlightQuery}
           onSelect={() => onSelect(r.id)}
           onPreview={() => onPreview(r)}
+          onPin={onPin ? () => onPin(r) : undefined}
         />
       ))}
       {relatedResults.length > 0 && (
@@ -64,6 +67,7 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
                 highlightQuery={highlightQuery}
                 onSelect={() => onSelect(r.id)}
                 onPreview={() => onPreview(r)}
+                onPin={onPin ? () => onPin(r) : undefined}
               />
             ))}
           </div>

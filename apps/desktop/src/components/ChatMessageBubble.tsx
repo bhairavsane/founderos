@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { Pin } from 'lucide-react';
 import { SourceChunk } from '../types.ts';
 import { isRefusalResponse, stripOrphanCitations } from '../services/citationParser.ts';
 import { SourceCard } from './SourceCard';
 import { Button } from './ui/Button';
 import { MarkdownContent } from '../utils/markdownLines';
+import { FlashCardData, FlashCardStrip } from './ask/FlashCardStrip';
 
 export interface RoutingPrompt {
   query: string;
@@ -16,6 +18,7 @@ export interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   sources?: SourceChunk[];
+  flash?: FlashCardData | null;
   isStreaming?: boolean;
   modelUsed?: string;
   usedFallback?: boolean;
@@ -26,14 +29,17 @@ export interface ChatMessage {
 interface ChatMessageBubbleProps {
   message: ChatMessage;
   onOpenSource: (filePath: string) => void;
+  onPinAnswer?: (message: ChatMessage) => void;
 }
 
 export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   message,
   onOpenSource,
+  onPinAnswer,
 }) => {
   const [hoveredChunk, setHoveredChunk] = useState<SourceChunk | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const isUser = message.sender === 'user';
 
   const handleCopy = () => {
@@ -74,6 +80,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       )}
 
       <div className="selectable-text" style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)' }}>
+        {!isUser && <FlashCardStrip flash={message.flash} />}
         {message.isStreaming && !message.text && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', padding: '6px 0' }}>
             <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-accent)', animation: 'pulse 1.2s infinite' }} />
@@ -111,6 +118,31 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           >
             {copied ? 'Copied' : 'Copy answer'}
           </button>
+          {onPinAnswer && !isRefusalResponse(message.text) && (
+            <button
+              type="button"
+              onClick={() => {
+                onPinAnswer(message);
+                setPinned(true);
+                setTimeout(() => setPinned(false), 2000);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: 'transparent',
+                border: 'none',
+                color: pinned ? '#93c5fd' : 'var(--color-secondary)',
+                fontSize: 'var(--text-xs)',
+                cursor: 'pointer',
+                padding: '4px 8px',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              <Pin size={12} />
+              {pinned ? 'Pinned' : 'Pin'}
+            </button>
+          )}
           {message.modelUsed && (
             <span style={{ fontSize: '11px', color: message.usedFallback ? 'var(--color-warning)' : '#94a3b8', fontFamily: 'var(--font-mono)' }}>
               {message.usedFallback ? `Fallback (${message.modelUsed})` : `Model: ${message.modelUsed}`}

@@ -9,6 +9,8 @@ import { SearchResultList } from './search/SearchResultList';
 import { SearchModalityTabs } from './search/SearchModalityTabs';
 import { formatShortcut, isMac } from '../utils/platform';
 import { useTwoPhaseSearch } from '../hooks/useTwoPhaseSearch';
+import { pinMemoryItem } from '../services/memoryApi';
+import { Toast } from './ui';
 
 const RECENT_KEY = 'founderos:recent-searches';
 
@@ -24,6 +26,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   const [query, setQuery] = useState(initialQuery);
   const [activeModality, setActiveModality] = useState<Modality | 'all'>('all');
   const [previewItem, setPreviewItem] = useState<SearchResultItem | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [recents, setRecents] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
   });
@@ -164,10 +167,15 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
           onSelect={(id) => setSelectedId(id, true)}
           onHover={lockCursor}
           onPreview={setPreviewItem}
+          onPin={async (item) => {
+            const saved = await pinMemoryItem(`${item.fileName}: ${item.snippet}`, item.fileName);
+            if (saved) setToastMsg({ text: `Pinned "${item.fileName}" to memory.`, variant: 'success' });
+          }}
         />
       )}
 
-      <SearchResultPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} onOpenSource={openSourceFile} />
+      <SearchResultPreviewModal item={previewItem} highlightQuery={query} onClose={() => setPreviewItem(null)} onOpenSource={openSourceFile} />
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

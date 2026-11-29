@@ -1,7 +1,9 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { HomeUnifiedInput, UnifiedMode } from './home/HomeUnifiedInput';
 import { classifyQueryIntent } from '../services/queryIntent';
-import { searchFounderOS, askStream, cancelAsk, openSourceFile } from '../services/api';
+import { askStream, cancelAsk, openSourceFile } from '../services/api';
+import { pinMemoryItem } from '../services/memoryApi';
+import { useTwoPhaseSearch } from '../hooks/useTwoPhaseSearch';
 import { Modality, ModelConfigState, SearchResultItem } from '../types';
 import { SearchModalityTabs } from './search/SearchModalityTabs';
 import { SearchResultList } from './search/SearchResultList';
@@ -11,6 +13,7 @@ import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { SplitTokenBuffer } from '../services/citationParser';
 import { FounderOSMark, Sparkles } from './Icons';
 import { ChatHealthPill } from './ui/ChatHealthPill';
+import { Toast } from './ui';
 
 interface HomeProps {
   modelStatus?: ModelConfigState | null;
@@ -18,35 +21,28 @@ interface HomeProps {
 
 export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
   const [query, setQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [mode, setMode] = useState<UnifiedMode>('auto');
   const [activeView, setActiveView] = useState<'idle' | 'search' | 'ask'>('idle');
   const [activeModality, setActiveModality] = useState<Modality | 'all'>('all');
-  const [primaryResults, setPrimaryResults] = useState<SearchResultItem[]>([]);
-  const [relatedResults, setRelatedResults] = useState<SearchResultItem[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<SearchResultItem | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
 
   const [askMessage, setAskMessage] = useState<ChatMessage | null>(null);
   const [activeReqId, setActiveReqId] = useState<string | null>(null);
   const tokenBufferRef = useRef<SplitTokenBuffer | null>(null);
 
+  const { results, selectedId, setSelectedId, lockCursor, isSemanticPending } = useTwoPhaseSearch({
+    query: activeView === 'search' ? searchQuery : '',
+    modality: activeModality,
+  });
+  const primaryResults = results.filter((r) => r.matchType !== 'vector_semantic');
+  const relatedResults = results.filter((r) => r.matchType === 'vector_semantic');
+
   const runSearch = useCallback((q: string, mod: Modality | 'all') => {
     setActiveView('search');
-    searchFounderOS(q, mod).then((res) => {
-      const filtered = res.filter((r) => mod === 'all' || r.modality === mod);
-      const primary: SearchResultItem[] = [];
-      const related: SearchResultItem[] = [];
-      filtered.forEach((r) => {
-        if (r.matchType === 'vector_semantic') related.push(r);
-        else primary.push(r);
-      });
-      setPrimaryResults(primary);
-      setRelatedResults(related);
-      setSelectedId(filtered[0]?.id ?? null);
-    }).catch(() => {
-      setPrimaryResults([]);
-      setRelatedResults([]);
-    });
+    setActiveModality(mod);
+    setSearchQuery(q);
   }, []);
 
   const runAsk = useCallback(async (q: string) => {
@@ -67,6 +63,7 @@ export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
       setAskMessage((prev) => {
         if (!prev || prev.id !== reqId) return prev;
         if (event.type === 'sources') return { ...prev, sources: event.chunks };
+        if (event.type === 'flash') return { ...prev, flash: { summary: event.summary, facts: event.facts } };
         if (event.type === 'status') {
           return {
             ...prev,
@@ -126,7 +123,18 @@ export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
 
       <HomeUnifiedInput
         query={query}
-        onChangeQuery={setQuery}
+        onChangeQuery={(next) => {
+          setQuery(next);
+          if (mode === 'search') {
+            if (next.trim()) {
+              setActiveView('search');
+              setSearchQuery(next);
+            } else {
+              setActiveView('idle');
+              setSearchQuery('');
+            }
+          }
+        }}
         onSubmit={handleSubmit}
         mode={mode}
         onChangeMode={(m) => {
@@ -149,7 +157,12 @@ export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
       {activeView === 'search' && (
         <div style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <SearchModalityTabs activeModality={activeModality} onChange={(m) => { setActiveModality(m); runSearch(query, m); }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <SearchModalityTabs activeModality={activeModality} onChange={(m) => { setActiveModality(m); runSearch(query, m); }} />
+              {isSemanticPending && (
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>Refining semantic matches…</span>
+              )}
+            </div>
             <button
               onClick={() => runAsk(query)}
               style={{
@@ -173,20 +186,33 @@ export const Home: React.FC<HomeProps> = ({ modelStatus = null }) => {
             primaryResults={primaryResults}
             relatedResults={relatedResults}
             selectedId={selectedId}
-            highlightQuery={query}
-            onSelect={setSelectedId}
+            highlightQuery={searchQuery}
+            onSelect={(id) => setSelectedId(id, true)}
+            onHover={lockCursor}
             onPreview={setPreviewItem}
+            onPin={async (item) => {
+              const saved = await pinMemoryItem(`${item.fileName}: ${item.snippet}`, item.fileName);
+              if (saved) setToastMsg({ text: `Pinned "${item.fileName}" to memory.`, variant: 'success' });
+            }}
           />
         </div>
       )}
 
       {activeView === 'ask' && askMessage && (
         <div style={{ marginTop: '32px' }}>
-          <ChatMessageBubble message={askMessage} onOpenSource={openSourceFile} />
+          <ChatMessageBubble
+            message={askMessage}
+            onOpenSource={openSourceFile}
+            onPinAnswer={async (msg) => {
+              const saved = await pinMemoryItem(msg.text.slice(0, 800), 'Home Ask');
+              if (saved) setToastMsg({ text: 'Pinned answer to memory.', variant: 'success' });
+            }}
+          />
         </div>
       )}
 
-      <SearchResultPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} onOpenSource={openSourceFile} />
+      <SearchResultPreviewModal item={previewItem} highlightQuery={searchQuery} onClose={() => setPreviewItem(null)} onOpenSource={openSourceFile} />
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

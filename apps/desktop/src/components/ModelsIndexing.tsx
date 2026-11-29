@@ -9,6 +9,7 @@ import {
   InstalledModelInfo,
 } from '../services/api';
 import { fetchProjectorStatus, pickModelFile, ProjectorInfo } from '../services/libraryApi';
+import { getHardwareProfile, setHardwareProfile } from '../services/memoryApi';
 import { ModelConfigState } from '../types';
 import { EngineStatusCard } from './models/EngineStatusCard';
 import { ModelWeightsCard } from './models/ModelWeightsCard';
@@ -33,19 +34,24 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
     is_installed: false,
     expected_path: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
   });
-  const [profile, setProfileState] = useState<HardwareProfile>(() => {
-    return (localStorage.getItem('founderos_profile') as HardwareProfile) || 'standard';
-  });
+  const [profile, setProfileState] = useState<HardwareProfile>('standard');
 
-  const setProfile = (p: HardwareProfile) => {
+  const setProfile = async (p: HardwareProfile) => {
     setProfileState(p);
-    localStorage.setItem('founderos_profile', p);
+    try {
+      const saved = await setHardwareProfile(p);
+      setProfileState(saved);
+      setToastMsg({ text: `Performance profile set to ${saved}.`, variant: 'success' });
+    } catch (e) {
+      setToastMsg({ text: `Failed to update profile: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
+    }
   };
 
   const refreshAll = useCallback(() => {
     listInstalledModels().then(setModels).catch(() => {});
     fetchModelStatus().then(setModelStatus).catch(() => {});
     fetchProjectorStatus().then(setProjector).catch(() => {});
+    getHardwareProfile().then(setProfileState).catch(() => {});
     onModelConfigChanged?.();
   }, [onModelConfigChanged]);
 
