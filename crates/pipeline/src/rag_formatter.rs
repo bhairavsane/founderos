@@ -158,11 +158,22 @@ pub fn deduplicate_chunks(
     max_total: usize,
 ) -> Vec<SourceChunk> {
     let mut file_counts = std::collections::HashMap::new();
+    let mut seen_fps = std::collections::HashSet::new();
     let mut accepted: Vec<SourceChunk> = Vec::new();
 
     for chunk in chunks {
         if accepted.len() >= max_total {
             break;
+        }
+        let fp: String = chunk
+            .excerpt
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| c.to_ascii_lowercase())
+            .take(96)
+            .collect();
+        if fp.len() >= 32 && !seen_fps.insert(fp) {
+            continue;
         }
         let count = file_counts.entry(chunk.file_path.clone()).or_insert(0);
         if *count >= max_per_file {
@@ -172,12 +183,9 @@ pub fn deduplicate_chunks(
             if existing.file_path != chunk.file_path {
                 return false;
             }
-            if existing.excerpt == chunk.excerpt {
-                return true;
-            }
             let e1 = existing.excerpt.trim();
             let e2 = chunk.excerpt.trim();
-            !e1.is_empty() && !e2.is_empty() && (e1.contains(e2) || e2.contains(e1))
+            e1 == e2 || (!e1.is_empty() && !e2.is_empty() && (e1.contains(e2) || e2.contains(e1)))
         });
         if !is_dup {
             *count += 1;

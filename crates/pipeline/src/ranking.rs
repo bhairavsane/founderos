@@ -28,6 +28,20 @@ pub fn is_resume_query(query: &str) -> bool {
     })
 }
 
+/// Returns true only when the question explicitly references prior conversation turns.
+pub fn should_carry_history(question: &str, history: &[(String, String)]) -> bool {
+    if history.is_empty() {
+        return false;
+    }
+    question.split_whitespace().any(|w| {
+        matches!(
+            w.trim_matches(|c: char| !c.is_alphanumeric()).to_ascii_lowercase().as_str(),
+            "it" | "its" | "that" | "this" | "those" | "they" | "them" | "their" | "his"
+                | "her" | "more" | "else" | "above" | "also" | "same" | "both" | "first" | "second"
+        )
+    })
+}
+
 pub fn is_code_or_infra_file(file_name: &str) -> bool {
     let ext = Path::new(file_name)
         .extension()
@@ -139,6 +153,7 @@ pub fn scan_resume_corpus(storage: &SqliteStorage, question: &str) -> Option<(us
         .collect();
 
     let mut seen_names = HashSet::new();
+    let mut seen_fps = HashSet::new();
     let mut total_resumes = 0usize;
     let mut matched_chunks = Vec::new();
 
@@ -147,13 +162,16 @@ pub fn scan_resume_corpus(storage: &SqliteStorage, question: &str) -> Option<(us
         let ext = Path::new(&asset.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
         if !matches!(ext.as_str(), "pdf" | "docx" | "doc" | "rtf" | "txt" | "md") { continue; }
         if !seen_names.insert(asset.file_name.to_ascii_lowercase()) { continue; }
-        total_resumes += 1;
 
         let chunks = storage.list_chunks_for_asset(asset.id).unwrap_or_default();
         let db_txt: String = chunks.iter().filter_map(|c| c.text_content.as_deref()).collect::<Vec<_>>().join(" ");
         let full_txt = hydrate_live_pdf_text_if_sparse(&asset.file_path, &db_txt).unwrap_or_else(|| clean_pdf_metadata_noise(&db_txt));
-        let hay = format!("{} {}", asset.file_name, full_txt).to_ascii_lowercase();
+        if full_txt.trim().len() < 40 { continue; }
+        let fp: String = full_txt.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).take(80).collect();
+        if fp.len() >= 30 && !seen_fps.insert(fp) { continue; }
+        total_resumes += 1;
 
+        let hay = format!("{} {}", asset.file_name, full_txt).to_ascii_lowercase();
         let required = if !role_kws.is_empty() { &role_kws } else { &all_kws };
         let hits = required.iter().filter(|kw| {
             let stem = if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() };
@@ -161,7 +179,9 @@ pub fn scan_resume_corpus(storage: &SqliteStorage, question: &str) -> Option<(us
         }).count();
 
         if required.is_empty() || hits == required.len() {
-            let excerpt = crate::snippet_extract::extract_readable_snippet(&full_txt, question, 240);
+            let head: String = full_txt.chars().take(240).collect();
+            let tail = crate::snippet_extract::extract_readable_snippet(&full_txt, question, 260);
+            let combined = if tail.is_empty() || head.contains(&tail) { head } else { format!("{head} ... {tail}") };
             matched_chunks.push(SourceChunk {
                 chunk_id: chunks.first().map(|c| c.id.to_string()).unwrap_or_else(|| asset.id.to_string()),
                 asset_id: asset.id.to_string(),
@@ -171,7 +191,7 @@ pub fn scan_resume_corpus(storage: &SqliteStorage, question: &str) -> Option<(us
                 page_number: Some(1),
                 timestamp_start: None,
                 timestamp_end: None,
-                excerpt: if excerpt.is_empty() { full_txt.chars().take(200).collect() } else { excerpt },
+                excerpt: combined,
                 score: 0.95 + (hits as f32 * 0.02),
             });
         }

@@ -87,7 +87,12 @@ impl RAGService {
             return Ok(());
         }
 
-        let retrieval_query = crate::rag_context::contextualize_query(trimmed, history);
+        let active_history: &[(String, String)] = if crate::ranking::should_carry_history(trimmed, history) {
+            history
+        } else {
+            &[]
+        };
+        let retrieval_query = crate::rag_context::contextualize_query(trimmed, active_history);
         let fast_lex = self.retriever.search_lexical_fast(&retrieval_query, 60).await.unwrap_or_default();
         let results = if fast_lex.len() >= 3 {
             fast_lex
@@ -151,7 +156,7 @@ impl RAGService {
             EvidenceSufficiency::Sufficient => {}
         }
 
-        self.stream_answer_tokens(trimmed, model, history, &chunks, &is_cancelled, &mut on_event)
+        self.stream_answer_tokens(trimmed, model, active_history, &chunks, &is_cancelled, &mut on_event)
             .await?;
 
         let cancelled = is_cancelled.load(Ordering::Relaxed);

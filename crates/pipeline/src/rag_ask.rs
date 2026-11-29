@@ -1,7 +1,7 @@
 use crate::error::PipelineError;
 use crate::rag::RAGService;
 use crate::rag_formatter::{
-    build_citations, escape_injection, synthesize_answer, synthesize_stream_text, tokenize_text,
+    build_citations, escape_injection, synthesize_answer, synthesize_stream_text,
 };
 use founderos_domain::{AskStreamEvent, Citation, SearchQuery, SourceChunk};
 use serde::{Deserialize, Serialize};
@@ -72,14 +72,11 @@ pub(crate) async fn emit_fallback_tokens<F>(
 where
     F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
 {
-    let text = synthesize_stream_text(question, chunks);
-    for token in tokenize_text(&text) {
-        if is_cancelled.load(Ordering::Relaxed) {
-            on_event(AskStreamEvent::Done { cancelled: true })?;
-            return Ok(());
-        }
-        on_event(AskStreamEvent::Token { text: token })?;
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    if is_cancelled.load(Ordering::Relaxed) {
+        on_event(AskStreamEvent::Done { cancelled: true })?;
+        return Ok(());
     }
+    let text = synthesize_stream_text(question, chunks);
+    on_event(AskStreamEvent::Token { text })?;
     Ok(())
 }

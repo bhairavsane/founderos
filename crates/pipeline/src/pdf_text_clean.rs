@@ -1,4 +1,4 @@
-/// Strips raw PDF `/Info` dictionary timestamps, generator tags, and orphaned escaped parens.
+/// Strips raw PDF `/Info` dictionary timestamps, generator tags, ICC color profiles, and orphaned parens.
 pub fn clean_pdf_metadata_noise(input: &str) -> String {
     let s = input
         .replace("\\(unspecified\\)", " ")
@@ -8,6 +8,12 @@ pub fn clean_pdf_metadata_noise(input: &str) -> String {
         .replace("\\(opensource\\", " ")
         .replace("(opensource)", " ")
         .replace("ReportLab PDF Library", " ")
+        .replace("IEC 61966-2.1 Default RGB colour space - sRGB", " ")
+        .replace("Reference Viewing Condition in IEC61966-2.1", " ")
+        .replace("sRGB IEC61966-2.1", " ")
+        .replace("IEC61966-2.1", " ")
+        .replace("acspMSFT", " ")
+        .replace("CRT desc", " ")
         .replace("\\(", "(")
         .replace("\\)", ")");
     let stripped = strip_pdf_date_tokens(&s);

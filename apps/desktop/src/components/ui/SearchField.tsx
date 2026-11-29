@@ -29,19 +29,19 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
         alignItems: 'center',
         gap: isLarge ? '12px' : '8px',
         background: 'var(--color-surface)',
-        border: isFocused ? '1px solid var(--color-accent)' : '1px solid var(--color-hairline)',
-        boxShadow: isFocused ? 'var(--color-focus-ring)' : 'none',
+        border: isFocused ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid var(--color-hairline)',
+        boxShadow: 'none',
         borderRadius: isLarge ? 'var(--radius-xl)' : 'var(--radius-md)',
         padding: isLarge ? '0 20px' : '0 12px',
         height: isLarge ? '52px' : '38px',
         width: '100%',
-        transition: 'border-color var(--duration-micro), box-shadow var(--duration-micro), background var(--duration-micro)',
+        transition: 'border-color var(--duration-micro), background var(--duration-micro)',
       }}
     >
       <Search
         size={isLarge ? 20 : 16}
         strokeWidth={1.5}
-        style={{ color: isFocused ? 'var(--color-accent)' : 'var(--color-secondary)', flexShrink: 0 }}
+        style={{ color: isFocused ? 'var(--color-text)' : 'var(--color-secondary)', flexShrink: 0 }}
       />
       <input
         ref={ref}

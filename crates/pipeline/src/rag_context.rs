@@ -7,7 +7,7 @@ use founderos_storage::SqliteStorage;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
-const MAX_RAG_CHUNK_CHARS: usize = 650;
+const MAX_RAG_CHUNK_CHARS: usize = 820;
 
 pub(crate) fn build_source_chunks(
     storage: &SqliteStorage,
@@ -18,37 +18,48 @@ pub(crate) fn build_source_chunks(
         if !resume_matches.is_empty() {
             return resume_matches;
         }
-        if crate::ranking::is_resume_query(question) {
-            return Vec::new();
-        }
     }
     let chunk_ids: Vec<Uuid> = results.iter().map(|r| r.chunk_id).collect();
     let asset_ids: Vec<Uuid> = results.iter().map(|r| r.asset_id).collect();
     let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
     let kws = extract_meaningful_keywords(question);
+    let spec_kws: Vec<&String> = kws.iter().filter(|k| !matches!(k.as_str(), "resume" | "resumes" | "cv" | "candidate" | "candidates" | "file" | "files" | "document" | "documents")).collect();
     let resume_mode = crate::ranking::is_resume_query(question);
 
-    let mut scored: Vec<(usize, SourceChunk)> = results
+    let mut scored: Vec<(usize, usize, SourceChunk)> = results
         .iter()
         .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
         .filter(|r| !resume_mode || !crate::ranking::is_code_or_infra_file(&r.file_name))
-        .map(|r| {
+        .filter_map(|r| {
             let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
-            let db_txt = chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.as_deref()).unwrap_or(&r.snippet);
-            let live_pdf = crate::ranking::hydrate_live_pdf_text_if_sparse(&r.file_path, db_txt);
-            let full_txt = live_pdf.as_deref().unwrap_or(db_txt);
-            let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default();
-            let paginated = matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx");
+            let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+            let paginated = matches!(ext.as_str(), "pdf" | "docx" | "pptx");
             let is_media = matches!(r.modality, founderos_domain::Modality::Audio | founderos_domain::Modality::Video);
-            let raw_snip = if live_pdf.is_some() { crate::snippet_extract::extract_readable_snippet(full_txt, question, 240) } else { r.snippet.clone() };
+            let db_txt = if paginated {
+                let all = storage.list_chunks_for_asset(r.asset_id).unwrap_or_default();
+                let joined: String = all.iter().filter_map(|c| c.text_content.as_deref()).collect::<Vec<_>>().join(" ");
+                if joined.trim().is_empty() { r.snippet.clone() } else { joined }
+            } else {
+                chunk_map.get(&r.chunk_id).and_then(|(t, _)| t.clone()).unwrap_or_else(|| r.snippet.clone())
+            };
+            let live_pdf = crate::ranking::hydrate_live_pdf_text_if_sparse(&r.file_path, &db_txt);
+            let full_txt = clean_pdf_metadata_noise(live_pdf.as_deref().unwrap_or(&db_txt));
+            if paginated && full_txt.trim().len() < 32 { return None; }
+            let raw_snip = if paginated {
+                let head: String = full_txt.chars().take(220).collect();
+                let tail = crate::snippet_extract::extract_readable_snippet(&full_txt, question, 240);
+                if tail.is_empty() || head.contains(&tail) { head } else { format!("{head} ... {tail}") }
+            } else {
+                r.snippet.clone()
+            };
             let cleaned_excerpt = clean_pdf_metadata_noise(&sanitize_snippet(&raw_snip));
+            if cleaned_excerpt.trim().len() < 20 { return None; }
             let hay = format!("{} {} {}", r.file_name, cleaned_excerpt, full_txt).to_ascii_lowercase();
-            let kw_hits = kws.iter().filter(|kw| {
-                let needle = if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() };
-                hay.contains(needle)
-            }).count();
-            let boost = crate::ranking::compute_authority_boost(question, &r.file_name, &r.file_path, full_txt);
-            (
+            let kw_hits = kws.iter().filter(|kw| hay.contains(if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() })).count();
+            let spec_hits = spec_kws.iter().filter(|kw| hay.contains(if kw.len() >= 5 { &kw[..kw.len() - 1] } else { kw.as_str() })).count();
+            let boost = crate::ranking::compute_authority_boost(question, &r.file_name, &r.file_path, &full_txt);
+            Some((
+                spec_hits,
                 kw_hits,
                 SourceChunk {
                     chunk_id: r.chunk_id.to_string(),
@@ -62,28 +73,24 @@ pub(crate) fn build_source_chunks(
                     excerpt: cleaned_excerpt,
                     score: (r.score + boost).max(0.001),
                 },
-            )
+            ))
         })
         .collect();
 
-    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.score.partial_cmp(&a.1.score).unwrap_or(std::cmp::Ordering::Equal)));
-    let max_kw = scored.iter().map(|(h, _)| *h).max().unwrap_or(0);
-    let min_kw = if max_kw >= 2 { 1 } else { 0 };
-    scored.into_iter().filter(|(hits, _)| *hits >= min_kw).map(|(_, chunk)| chunk).collect()
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| b.2.score.partial_cmp(&a.2.score).unwrap_or(std::cmp::Ordering::Equal)));
+    let max_spec = scored.iter().map(|(s, _, _)| *s).max().unwrap_or(0);
+    let max_kw = scored.iter().map(|(_, h, _)| *h).max().unwrap_or(0);
+    let min_spec = if resume_mode && !spec_kws.is_empty() { spec_kws.len().min(max_spec.max(1)) } else { usize::from(max_spec >= 1) };
+    let min_kw = usize::from(max_kw >= 1);
+    scored.into_iter().filter(|(s, h, _)| *s >= min_spec && *h >= min_kw).map(|(_, _, chunk)| chunk).collect()
 }
 
 /// Expands short pronoun-based follow-up questions with keywords from the previous user turn.
 pub fn contextualize_query(question: &str, history: &[(String, String)]) -> String {
     let trimmed = question.trim();
-    if history.is_empty() || trimmed.is_empty() { return trimmed.to_string(); }
-    let words: Vec<&str> = trimmed.split_whitespace().collect();
-    let has_ref = words.iter().any(|w| {
-        matches!(
-            w.trim_matches(|c: char| !c.is_alphanumeric()).to_ascii_lowercase().as_str(),
-            "it" | "its" | "that" | "this" | "those" | "they" | "them" | "their" | "more" | "else" | "above"
-        )
-    });
-    if words.len() > 7 && !has_ref { return trimmed.to_string(); }
+    if trimmed.is_empty() || !crate::ranking::should_carry_history(trimmed, history) {
+        return trimmed.to_string();
+    }
     let Some((_, prev_user)) = history.iter().rev().find(|(role, _)| role == "user") else {
         return trimmed.to_string();
     };
@@ -93,7 +100,7 @@ pub fn contextualize_query(question: &str, history: &[(String, String)]) -> Stri
     format!("{trimmed} {}", extra.join(" "))
 }
 
-/// Hydrates chunk text (up to 650 chars) and appends matching Founder Memory pins.
+/// Hydrates chunk text (up to 820 chars) and appends matching Founder Memory pins.
 pub fn hydrate_rag_context(
     storage: &SqliteStorage,
     query: &str,
@@ -106,11 +113,14 @@ pub fn hydrate_rag_context(
     let mut out: Vec<String> = chunks
         .iter()
         .map(|c| {
-            let db_raw = Uuid::parse_str(&c.chunk_id)
-                .ok()
-                .and_then(|id| chunk_map.get(&id))
-                .and_then(|(txt, _)| txt.as_deref())
-                .unwrap_or(&c.excerpt);
+            let multi_doc = Uuid::parse_str(&c.asset_id).ok().and_then(|aid| {
+                let all = storage.list_chunks_for_asset(aid).ok()?;
+                let joined: String = all.iter().take(4).filter_map(|ch| ch.text_content.as_deref()).collect::<Vec<_>>().join(" ");
+                (!joined.trim().is_empty()).then_some(joined)
+            });
+            let db_raw = multi_doc.as_deref().or_else(|| {
+                Uuid::parse_str(&c.chunk_id).ok().and_then(|id| chunk_map.get(&id)).and_then(|(txt, _)| txt.as_deref())
+            }).unwrap_or(&c.excerpt);
             let live_pdf = crate::ranking::hydrate_live_pdf_text_if_sparse(&c.file_path, db_raw);
             let raw = live_pdf.as_deref().unwrap_or(db_raw);
             let clean = clean_pdf_metadata_noise(&normalize_whitespace(&strip_markup_and_control(raw)));

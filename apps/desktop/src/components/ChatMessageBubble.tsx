@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pin } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pin } from 'lucide-react';
 import { SourceChunk } from '../types.ts';
 import { isRefusalResponse, stripOrphanCitations } from '../services/citationParser.ts';
 import { SourceCard } from './SourceCard';
@@ -44,6 +44,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   const [hoveredChunk, setHoveredChunk] = useState<SourceChunk | null>(null);
   const [copied, setCopied] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const isUser = message.sender === 'user';
 
   const handleCopy = () => {
@@ -119,9 +120,6 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           onOpenSource={onOpenSource}
           onHoverChunk={setHoveredChunk}
         />
-        {message.isStreaming && message.text && (
-          <span style={{ display: 'inline-block', width: '7px', height: '14px', background: 'var(--color-accent)', marginLeft: '4px', verticalAlign: 'baseline', borderRadius: '1px', animation: 'pulse 1s infinite' }} />
-        )}
       </div>
 
       {!isUser && message.text && !message.isStreaming && message.id !== 'welcome' && !message.routingPrompt && (
@@ -210,15 +208,35 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       )}
 
       {!isUser && !message.isStreaming && message.text && !isRefusalResponse(message.text) && message.sources && message.sources.length > 0 && (
-        <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--color-hairline)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Verified sources ({message.sources.length})
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {message.sources.map((c, idx) => (
-              <SourceCard key={idx} index={idx + 1} chunk={c} onOpen={onOpenSource} />
-            ))}
-          </div>
+        <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--color-hairline)' }}>
+          <button
+            type="button"
+            onClick={() => setSourcesOpen((prev) => !prev)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'transparent',
+              border: 'none',
+              padding: '4px 0',
+              fontSize: '11px',
+              fontWeight: 600,
+              color: '#94a3b8',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              cursor: 'pointer',
+            }}
+          >
+            {sourcesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            <span>Verified sources ({message.sources.length})</span>
+          </button>
+          {sourcesOpen && (
+            <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {message.sources.map((c, idx) => (
+                <SourceCard key={idx} index={idx + 1} chunk={c} onOpen={onOpenSource} />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -90,7 +90,8 @@ pub(crate) fn hydrate_candidates(
         let cleaned = if asset.file_name.to_ascii_lowercase().ends_with(".pdf") { crate::pdf_text_clean::clean_pdf_metadata_noise(&cleaned) } else { cleaned };
         let snippet = if cleaned.is_empty() { asset.file_name.clone() } else { cleaned };
         let clone_key = build_clone_key(asset, &snippet);
-        let loc_label = chunk_entry.and_then(|(_, loc)| format_location_tuple(*loc));
+        let is_paginated = matches!(asset.file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref(), Some("pdf" | "docx" | "pptx"));
+        let loc_label = chunk_entry.and_then(|(_, loc)| format_location_tuple((if is_paginated { loc.0 } else { None }, loc.1, loc.2)));
         let boost = crate::ranking::compute_authority_boost(query_text, &asset.file_name, &asset.file_path, &snippet);
         let boosted_score = (cand.score + boost).max(0.001);
         hydrated.push((clone_key, SearchResult {

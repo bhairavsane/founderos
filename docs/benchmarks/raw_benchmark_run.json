@@ -1,10 +1,10 @@
 {
   "indexed_vectors": 220,
-  "indexing_time_ms": 36.0456,
+  "indexing_time_ms": 35.186099999999996,
   "query_evaluations": [
     {
       "hits_count": 1,
-      "latency_ms": 6.7078,
+      "latency_ms": 4.249499999999999,
       "modality": "text",
       "query_id": "Q01",
       "query_text": "Founding Cap Table Convertible",
@@ -14,7 +14,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 7.6446,
+      "latency_ms": 3.3898,
       "modality": "text",
       "query_id": "Q02",
       "query_text": "SOC2 Offline Privacy Compliance",
@@ -24,7 +24,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 4.677899999999999,
+      "latency_ms": 4.3507,
       "modality": "text",
       "query_id": "Q03",
       "query_text": "Product Launch Roadmap Beta",
@@ -34,7 +34,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 5.0569,
+      "latency_ms": 3.7220999999999997,
       "modality": "text",
       "query_id": "Q04",
       "query_text": "Deep Tech AI Vector Search Engine",
@@ -44,7 +44,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 5.2528999999999995,
+      "latency_ms": 4.1205,
       "modality": "image",
       "query_id": "Q05",
       "query_text": "Blue navigation sidebar dashboard",
@@ -54,7 +54,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 4.5997,
+      "latency_ms": 3.3454,
       "modality": "image",
       "query_id": "Q06",
       "query_text": "architecture flowchart showing SQLite",
@@ -64,7 +64,7 @@
     },
     {
       "hits_count": 2,
-      "latency_ms": 3.7657,
+      "latency_ms": 3.6542,
       "modality": "image",
       "query_id": "Q07",
       "query_text": "Financial growth quarterly revenue chart",
@@ -74,7 +74,7 @@
     },
     {
       "hits_count": 1,
-      "latency_ms": 5.0799,
+      "latency_ms": 3.3537,
       "modality": "audio",
       "query_id": "Q08",
       "query_text": "Xerophylla pricing",
@@ -84,7 +84,7 @@
     },
     {
       "hits_count": 1,
-      "latency_ms": 3.9702,
+      "latency_ms": 3.5786,
       "modality": "audio",
       "query_id": "Q09",
       "query_text": "Action items finalized next week",
@@ -94,7 +94,7 @@
     },
     {
       "hits_count": 3,
-      "latency_ms": 4.344200000000001,
+      "latency_ms": 4.596699999999999,
       "modality": "video",
       "query_id": "Q10",
       "query_text": "Keyframe scene change analytics dashboard",
@@ -104,6 +104,6 @@
     }
   ],
   "refusal_verified": true,
-  "timestamp": "2026-11-29T01:22:13.025199400+00:00",
+  "timestamp": "2026-11-29T04:20:07.853499100+00:00",
   "total_corpus_items": 50
 }

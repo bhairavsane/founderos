@@ -41,8 +41,8 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
   }, [refreshPins]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+  }, [messages.length]);
 
   useEffect(() => {
     if (initialQuery && initialQuery !== input) {
