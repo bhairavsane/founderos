@@ -1,16 +1,10 @@
-use crate::chunking::TextChunker;
-use crate::document_parser::DocumentParser;
-use crate::error::PipelineError;
-use crate::file_discovery::DiscoveredFile;
-use crate::ingestion::IngestionPipeline;
 use crate::progress::{FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState};
+use crate::file_discovery::DiscoveredFile;
 use founderos_domain::{Asset, AssetStatus, Chunk, Modality};
 use founderos_storage::IndexedAssetState;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
 use uuid::Uuid;
 
 pub(crate) struct WorkFile {
@@ -134,60 +128,6 @@ pub(crate) fn filter_work_items(
     work
 }
 
-pub(crate) async fn produce_prepared(
-    work_items: Vec<WorkFile>,
-    tx: mpsc::Sender<PreparedItem>,
-    paused: Arc<AtomicBool>,
-    cancelled: Arc<AtomicBool>,
-) {
-    for item in work_items {
-        if wait_paused_or_cancelled(&paused, &cancelled).await {
-            break;
-        }
-        let prepared = tokio::task::spawn_blocking(move || prepare_single(item)).await;
-        let msg = prepared.unwrap_or_else(|e| PreparedItem::Failed {
-            file: DiscoveredFile {
-                path: std::path::PathBuf::new(),
-                name: "task".into(),
-                mime_type: "text/plain".into(),
-                modality: Modality::Text,
-                size_bytes: 0,
-            },
-            error: e.to_string(),
-        });
-        if tx.send(msg).await.is_err() {
-            break;
-        }
-    }
-}
-
-fn prepare_single(work: WorkFile) -> PreparedItem {
-    let file = work.file;
-    if file.modality != Modality::Text {
-        return PreparedItem::MediaFile { file, replace_old_id: work.replace_old_id };
-    }
-    let path_str = file.path.to_string_lossy().to_string();
-    let pages = match DocumentParser.parse_file(&file.path) {
-        Ok(doc) => doc.pages,
-        Err(e) => return PreparedItem::Failed { file, error: e.to_string() },
-    };
-    if pages.is_empty() {
-        return PreparedItem::EmptyAsset { file, replace_old_id: work.replace_old_id };
-    }
-    let total_len: usize = pages.iter().map(|p| p.text.len()).sum();
-    let mut asset = Asset::new(path_str, file.name.clone(), file.mime_type.clone(), file.size_bytes, format!("{total_len:x}"));
-    asset.mark_indexed();
-    let chunker = TextChunker::default();
-    let mut chunks = Vec::new();
-    for page in &pages {
-        chunks.extend(chunker.chunk_text(asset.id, &page.text, page.page_number));
-    }
-    if chunks.is_empty() {
-        return PreparedItem::EmptyAsset { file, replace_old_id: work.replace_old_id };
-    }
-    PreparedItem::TextAsset { file, asset: Box::new(asset), chunks, replace_old_id: work.replace_old_id }
-}
-
 pub(crate) async fn wait_paused_or_cancelled(paused: &AtomicBool, cancelled: &AtomicBool) -> bool {
     if cancelled.load(Ordering::SeqCst) {
         return true;
@@ -199,37 +139,4 @@ pub(crate) async fn wait_paused_or_cancelled(paused: &AtomicBool, cancelled: &At
         }
     }
     false
-}
-
-pub(crate) async fn handle_media_item(
-    pipeline: &Arc<IngestionPipeline>,
-    file: DiscoveredFile,
-    replace_old_id: Option<Uuid>,
-    state: &mut BatchProgressState,
-) {
-    if let Some(old_id) = replace_old_id {
-        let _ = pipeline.delete_asset(&old_id).await;
-    }
-    let path_str = file.path.to_string_lossy().to_string();
-    let res = match file.modality {
-        Modality::Image => match tokio::fs::read(&file.path).await {
-            Ok(b) => pipeline.ingest_image_asset(path_str, file.name.clone(), &b, Some(file.name.clone())).await,
-            Err(e) => Err(PipelineError::Extraction(e.to_string())),
-        },
-        Modality::Audio => match tokio::fs::read(&file.path).await {
-            Ok(b) => pipeline.ingest_audio_recording(path_str, file.name.clone(), 30.0, &b, &[]).await,
-            Err(e) => Err(PipelineError::Extraction(e.to_string())),
-        },
-        Modality::Video => {
-            let kf = vec![(0.0, vec![0u8; 128])];
-            pipeline.ingest_video_asset(path_str, file.name.clone(), &kf, None).await
-        }
-        Modality::Text => unreachable!(),
-    };
-    if let Err(e) = res {
-        state.record_failure(&file, format!("Corrupt or unsupported: {e}"));
-    } else {
-        state.completed += 1;
-        state.bytes_done += file.size_bytes;
-    }
 }

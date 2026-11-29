@@ -1,13 +1,18 @@
 pub mod batch_ingest;
 pub mod batch_prep;
+pub mod batch_workers;
 pub mod chunking;
 pub mod document_parser;
+pub mod embed_batch;
 pub mod error;
 pub mod file_discovery;
 pub mod file_watcher;
 pub mod indexing_queue;
+pub mod ingest_media;
 pub mod ingestion;
 pub mod media_processor;
+pub mod ocria_hook;
+pub mod pdf_flate;
 pub mod pdf_parser;
 pub mod pdf_text_clean;
 pub mod pending_backfill;
@@ -25,6 +30,7 @@ pub mod watcher_filter;
 pub mod watcher_ingest;
 pub mod watcher_queue;
 pub mod watcher_service;
+pub mod zip_office;
 
 pub use chunking::{AudioChunker, TextChunker};
 pub use document_parser::{DocumentParser, ParsedDocument, ParsedPage};

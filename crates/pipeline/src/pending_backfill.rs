@@ -61,7 +61,7 @@ pub(crate) async fn backfill_pending_batch(
         }
         let batch_len = pending.len();
         let texts: Vec<String> = pending.iter().map(|p| p.text_content.clone()).collect();
-        let batch_done = match pipeline.provider().embed_text_batch(&texts, TaskType::DocumentChunk).await {
+        let batch_done = match crate::embed_batch::embed_texts_cached_bucketed(pipeline, &texts, TaskType::DocumentChunk, limit).await {
             Ok(vecs) if vecs.len() == pending.len() => {
                 let sig = pipeline.vector_repo().active_signature();
                 let mut recs = Vec::with_capacity(pending.len());

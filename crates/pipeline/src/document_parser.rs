@@ -1,6 +1,5 @@
 use crate::error::PipelineError;
 use std::path::Path;
-use std::process::Command;
 
 #[derive(Debug, Clone)]
 pub struct ParsedPage {
@@ -56,80 +55,15 @@ impl DocumentParser {
     }
 
     pub fn parse_docx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
-        let p_str = path.to_str().unwrap_or_default();
-        let output = Command::new("unzip")
-            .args(["-p", p_str, "word/document.xml"])
-            .output()
-            .or_else(|_| Command::new("tar").args(["-xf", p_str, "word/document.xml", "-O"]).output())
-            .map_err(|e| PipelineError::Extraction(format!("Failed to extract docx: {e}")))?;
-
-        if !output.status.success() {
-            let bytes = std::fs::read(path).unwrap_or_default();
-            let s = String::from_utf8_lossy(&bytes);
-            let text = extract_text_from_xml(&s);
-            return Ok(vec![ParsedPage { page_number: Some(1), text }]);
-        }
-
-        let raw_xml = String::from_utf8_lossy(&output.stdout);
-        let text = extract_text_from_xml(&raw_xml);
-
-        Ok(vec![ParsedPage {
-            page_number: Some(1),
-            text,
-        }])
+        let bytes = std::fs::read(path)
+            .map_err(|e| PipelineError::Extraction(format!("Failed to read docx: {e}")))?;
+        crate::zip_office::extract_docx_pages(&bytes)
     }
 
     pub fn parse_pptx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
-        let p_str = path.to_str().unwrap_or_default();
-        let list_output = Command::new("unzip")
-            .args(["-l", p_str])
-            .output()
-            .or_else(|_| Command::new("tar").args(["-tf", p_str]).output())
+        let bytes = std::fs::read(path)
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pptx: {e}")))?;
-
-        if !list_output.status.success() {
-            let bytes = std::fs::read(path).unwrap_or_default();
-            let s = String::from_utf8_lossy(&bytes);
-            let text = extract_text_from_xml(&s);
-            return Ok(vec![ParsedPage { page_number: Some(1), text }]);
-        }
-
-        let list_str = String::from_utf8_lossy(&list_output.stdout);
-        let mut slide_files: Vec<String> = list_str
-            .lines()
-            .filter_map(|l| {
-                let parts: Vec<&str> = l.split_whitespace().collect();
-                parts
-                    .last()
-                    .filter(|p| p.starts_with("ppt/slides/slide") && p.ends_with(".xml"))
-                    .map(|p| p.to_string())
-            })
-            .collect();
-        slide_files.sort();
-
-        let mut pages = Vec::new();
-        for (idx, slide) in slide_files.iter().enumerate() {
-            let out = Command::new("unzip")
-                .args(["-p", p_str, slide])
-                .output()
-                .or_else(|_| Command::new("tar").args(["-xf", p_str, slide, "-O"]).output());
-            if let Ok(out) = out {
-                if out.status.success() {
-                    let xml = String::from_utf8_lossy(&out.stdout);
-                    let text = extract_text_from_xml(&xml);
-                    pages.push(ParsedPage {
-                        page_number: Some((idx + 1) as u32),
-                        text,
-                    });
-                }
-            }
-        }
-
-        if pages.is_empty() {
-            pages.push(ParsedPage { page_number: Some(1), text: String::new() });
-        }
-
-        Ok(pages)
+        crate::zip_office::extract_pptx_pages(&bytes)
     }
 
     pub fn parse_pdf(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
@@ -151,30 +85,12 @@ fn is_minified_blob(bytes: &[u8]) -> bool {
     bytes.len() > 32 * 1024 && !bytes[..4096.min(bytes.len())].contains(&b'\n')
 }
 
-fn extract_text_from_xml(xml: &str) -> String {
-    let mut text = String::new();
-    let mut in_tag = false;
-
-    for ch in xml.chars() {
-        if ch == '<' {
-            in_tag = true;
-        } else if ch == '>' {
-            in_tag = false;
-        } else if !in_tag {
-            text.push(ch);
-        }
-    }
-    text.split_whitespace().collect::<Vec<&str>>().join(" ")
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_extract_text_from_xml() {
         let xml = "<w:p><w:r><w:t>Hello FounderOS Team!</w:t></w:r></w:p>";
-        let text = extract_text_from_xml(xml);
+        let text = crate::zip_office::extract_text_from_xml(xml);
         assert_eq!(text, "Hello FounderOS Team!");
     }
 

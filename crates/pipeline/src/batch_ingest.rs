@@ -1,7 +1,7 @@
 use crate::batch_prep::{
-    filter_work_items, handle_media_item, produce_prepared, wait_paused_or_cancelled,
-    BatchProgressState, PreparedItem,
+    filter_work_items, wait_paused_or_cancelled, BatchProgressState, PreparedItem,
 };
+use crate::batch_workers::{handle_media_item, produce_prepared};
 use crate::error::PipelineError;
 use crate::file_discovery::DiscoveredFile;
 use crate::ingestion::IngestionPipeline;
@@ -163,7 +163,7 @@ async fn flush_pending_texts(ctx: &mut EmbedCtx<'_>, acc: &mut BatchAccumulator)
         .iter()
         .flat_map(|(_, chunks, _, _)| chunks.iter().map(|c| c.text_content.as_deref().unwrap_or_default().to_string()))
         .collect();
-    match ctx.pipeline.provider().embed_text_batch(&all_texts, TaskType::DocumentChunk).await {
+    match crate::embed_batch::embed_texts_cached_bucketed(ctx.pipeline, &all_texts, TaskType::DocumentChunk, EMBED_BATCH_MAX_CHUNKS).await {
         Ok(vecs) if !ctx.cancelled.load(Ordering::SeqCst) => {
             commit_embedded_items(ctx, items, vecs).await;
             ctx.state.emit(ctx.publisher, RunState::Running, None, Some(Modality::Text));
@@ -226,7 +226,7 @@ async fn embed_large_asset(
     for batch in chunks.chunks(EMBED_BATCH_MAX_CHUNKS) {
         if ctx.cancelled.load(Ordering::SeqCst) { return; }
         let texts: Vec<String> = batch.iter().map(|c| c.text_content.as_deref().unwrap_or_default().to_string()).collect();
-        match ctx.pipeline.provider().embed_text_batch(&texts, TaskType::DocumentChunk).await {
+        match crate::embed_batch::embed_texts_cached_bucketed(ctx.pipeline, &texts, TaskType::DocumentChunk, EMBED_BATCH_MAX_CHUNKS).await {
             Ok(v) => vecs.extend(v),
             Err(e) => {
                 commit_pending_items(ctx, vec![(asset, chunks, replace_old_id, file)], &e.to_string()).await;

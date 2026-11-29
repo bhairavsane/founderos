@@ -22,10 +22,9 @@ pub fn parse_pdf_bytes(bytes: &[u8]) -> Result<Vec<ParsedPage>, PipelineError> {
     let offsets = find_real_pdf_page_offsets(bytes);
     let real_total = count_pdf_pages_from_bytes(bytes).unwrap_or(1).max(1) as usize;
     if offsets.is_empty() {
-        return Ok(vec![ParsedPage {
-            page_number: Some(1),
-            text: extract_pdf_stream_text(&content),
-        }]);
+        let plain = extract_pdf_stream_text(&content);
+        let text = if plain.trim().len() >= 16 { plain } else { crate::pdf_flate::extract_flate_pdf_text(bytes) };
+        return Ok(vec![ParsedPage { page_number: Some(1), text }]);
     }
     let capped = offsets.len().min(real_total);
     let mut pages = Vec::with_capacity(capped);
@@ -36,6 +35,15 @@ pub fn parse_pdf_bytes(bytes: &[u8]) -> Result<Vec<ParsedPage>, PipelineError> {
             page_number: Some((idx + 1) as u32),
             text: extract_pdf_stream_text(&slice),
         });
+    }
+    let has_text = pages.iter().any(|p| p.text.trim().len() >= 16);
+    if !has_text {
+        let flate_text = crate::pdf_flate::extract_flate_pdf_text(bytes);
+        if !flate_text.is_empty() {
+            if let Some(first) = pages.first_mut() {
+                first.text = flate_text;
+            }
+        }
     }
     Ok(pages)
 }

@@ -57,9 +57,18 @@ pub(crate) fn hydrate_candidates(
     target_modalities: &[Modality],
     limit: usize,
 ) -> Result<Vec<SearchResult>, PipelineError> {
+    if candidates.is_empty() {
+        return Ok(Vec::new());
+    }
+    let chunk_ids: Vec<Uuid> = candidates.iter().map(|c| c.chunk_id).collect();
+    let asset_ids: Vec<Uuid> = candidates.iter().map(|c| c.asset_id).collect();
+    let (assets_map, chunks_map) = storage
+        .get_hydration_batch(&chunk_ids, &asset_ids)
+        .map_err(|e| PipelineError::Search(e.to_string()))?;
+
     let mut hydrated = Vec::with_capacity(candidates.len());
     for cand in candidates {
-        let Some(asset) = storage.get_asset(&cand.asset_id).map_err(|e| PipelineError::Search(e.to_string()))? else {
+        let Some(asset) = assets_map.get(&cand.asset_id) else {
             continue;
         };
         if is_bloat_asset_name(&asset.file_name, &asset.file_path) {
@@ -69,9 +78,10 @@ pub(crate) fn hydrate_candidates(
         if !target_modalities.is_empty() && !target_modalities.contains(&modality) {
             continue;
         }
+        let chunk_entry = chunks_map.get(&cand.chunk_id);
         let raw_snippet = match cand.raw_snippet {
             Some(s) => s,
-            None => storage.get_chunk_text(&cand.chunk_id).ok().flatten().unwrap_or_else(|| format!("{}: matching segment", asset.file_name)),
+            None => chunk_entry.and_then(|(t, _)| t.clone()).unwrap_or_else(|| format!("{}: matching segment", asset.file_name)),
         };
         if is_corrupt_or_binary_text(&raw_snippet) {
             continue;
@@ -79,10 +89,11 @@ pub(crate) fn hydrate_candidates(
         let cleaned = extract_readable_snippet(&raw_snippet, query_text, 240);
         let cleaned = if asset.file_name.to_ascii_lowercase().ends_with(".pdf") { crate::pdf_text_clean::clean_pdf_metadata_noise(&cleaned) } else { cleaned };
         let snippet = if cleaned.is_empty() { asset.file_name.clone() } else { cleaned };
-        let clone_key = build_clone_key(&asset, &snippet);
+        let clone_key = build_clone_key(asset, &snippet);
+        let loc_label = chunk_entry.and_then(|(_, loc)| format_location_tuple(*loc));
         hydrated.push((clone_key, SearchResult {
-            asset_id: cand.asset_id, chunk_id: cand.chunk_id, file_path: asset.file_path, file_name: asset.file_name,
-            modality, snippet, timestamp_or_page: format_chunk_location(storage, &cand.chunk_id),
+            asset_id: cand.asset_id, chunk_id: cand.chunk_id, file_path: asset.file_path.clone(), file_name: asset.file_name.clone(),
+            modality, snippet, timestamp_or_page: loc_label,
             score: cand.score, semantic_score: cand.semantic_score, match_type: cand.match_type, duplicate_count: 1,
         }));
     }
@@ -140,15 +151,15 @@ fn collapse_duplicate_hits(hydrated: Vec<(String, SearchResult)>, limit: usize) 
     results
 }
 
-fn format_chunk_location(storage: &SqliteStorage, chunk_id: &Uuid) -> Option<String> {
-    match storage.get_chunk_location(chunk_id) {
-        Ok((Some(page), _, _)) => Some(format!("Page {page}")),
-        Ok((_, Some(start), Some(end))) => Some(format!(
+fn format_location_tuple(loc: founderos_storage::ChunkLocation) -> Option<String> {
+    match loc {
+        (Some(page), _, _) => Some(format!("Page {page}")),
+        (_, Some(start), Some(end)) => Some(format!(
             "{:02}:{:02} - {:02}:{:02}",
             (start / 60.0).floor() as u32, (start % 60.0).floor() as u32,
             (end / 60.0).floor() as u32, (end % 60.0).floor() as u32
         )),
-        Ok((_, Some(start), None)) => Some(format!("{:02}:{:02}", (start / 60.0).floor() as u32, (start % 60.0).floor() as u32)),
+        (_, Some(start), None) => Some(format!("{:02}:{:02}", (start / 60.0).floor() as u32, (start % 60.0).floor() as u32)),
         _ => None,
     }
 }
