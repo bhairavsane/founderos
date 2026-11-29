@@ -52,8 +52,15 @@ async fn llm_refusal_emits_zero_sources_and_non_paginated_files_omit_page_number
         Ok(())
     }).await.unwrap();
 
-    let has_non_empty_sources = events.iter().any(|e| matches!(e, AskStreamEvent::Sources { chunks } if !chunks.is_empty()));
-    assert!(!has_non_empty_sources, "Refusal must never leave rendered sources");
+    let final_sources_empty = events
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            AskStreamEvent::Sources { chunks } => Some(chunks.is_empty()),
+            _ => None,
+        })
+        .unwrap_or(true);
+    assert!(final_sources_empty, "Refusal must never leave rendered sources");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

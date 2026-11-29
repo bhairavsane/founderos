@@ -1,0 +1,230 @@
+use crate::rag_formatter::{format_chunk_context, normalize_whitespace, sanitize_snippet, strip_markup_and_control};
+use crate::rag_grounding::extract_meaningful_keywords;
+use crate::snippet_extract::is_corrupt_or_binary_text;
+use founderos_domain::{SearchResult, SourceChunk};
+use founderos_storage::SqliteStorage;
+use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
+
+const MAX_RAG_CHUNK_CHARS: usize = 1200;
+
+pub(crate) fn build_source_chunks(storage: &SqliteStorage, results: &[SearchResult]) -> Vec<SourceChunk> {
+    let chunk_ids: Vec<Uuid> = results.iter().map(|r| r.chunk_id).collect();
+    let asset_ids: Vec<Uuid> = results.iter().map(|r| r.asset_id).collect();
+    let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
+    results
+        .iter()
+        .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
+        .map(|r| {
+            let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
+            let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default();
+            let paginated = matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx");
+            SourceChunk {
+                chunk_id: r.chunk_id.to_string(),
+                asset_id: r.asset_id.to_string(),
+                file_path: r.file_path.clone(),
+                display_name: r.file_name.clone(),
+                modality: r.modality,
+                page_number: if paginated { loc.0 } else { None },
+                timestamp_start: loc.1,
+                timestamp_end: loc.2,
+                excerpt: sanitize_snippet(&r.snippet),
+                score: r.score,
+            }
+        })
+        .collect()
+}
+
+/// Expands short pronoun-based follow-up questions with keywords from the previous user turn.
+pub fn contextualize_query(question: &str, history: &[(String, String)]) -> String {
+    let trimmed = question.trim();
+    if history.is_empty() || trimmed.is_empty() {
+        return trimmed.to_string();
+    }
+    let words: Vec<&str> = trimmed.split_whitespace().collect();
+    let has_ref = words.iter().any(|w| {
+        matches!(
+            w.trim_matches(|c: char| !c.is_alphanumeric()).to_ascii_lowercase().as_str(),
+            "it" | "its" | "that" | "this" | "those" | "they" | "them" | "their" | "more" | "else" | "above"
+        )
+    });
+    if words.len() > 7 && !has_ref {
+        return trimmed.to_string();
+    }
+    let Some((_, prev_user)) = history.iter().rev().find(|(role, _)| role == "user") else {
+        return trimmed.to_string();
+    };
+    let prev_kw = extract_meaningful_keywords(prev_user);
+    if prev_kw.is_empty() {
+        return trimmed.to_string();
+    }
+    let extra: Vec<String> = prev_kw.into_iter().take(4).collect();
+    format!("{trimmed} {}", extra.join(" "))
+}
+
+/// Hydrates full chunk text (up to 1,200 chars) and appends matching Founder Memory pins.
+pub fn hydrate_rag_context(
+    storage: &SqliteStorage,
+    query: &str,
+    chunks: &[SourceChunk],
+) -> Vec<String> {
+    let chunk_ids: Vec<Uuid> = chunks.iter().filter_map(|c| Uuid::parse_str(&c.chunk_id).ok()).collect();
+    let asset_ids: Vec<Uuid> = chunks.iter().filter_map(|c| Uuid::parse_str(&c.asset_id).ok()).collect();
+    let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
+
+    let mut out: Vec<String> = chunks
+        .iter()
+        .map(|c| {
+            let full_text = Uuid::parse_str(&c.chunk_id)
+                .ok()
+                .and_then(|id| chunk_map.get(&id))
+                .and_then(|(txt, _)| txt.as_deref())
+                .map(|raw| {
+                    let clean = normalize_whitespace(&strip_markup_and_control(raw));
+                    if clean.chars().count() > MAX_RAG_CHUNK_CHARS {
+                        let s: String = clean.chars().take(MAX_RAG_CHUNK_CHARS).collect();
+                        format!("{s}...")
+                    } else {
+                        clean
+                    }
+                })
+                .filter(|s| !s.is_empty());
+            match full_text {
+                Some(t) => format!("{}, {}: {}", c.display_name, chunk_loc_tag(c), t),
+                None => format_chunk_context(c),
+            }
+        })
+        .collect();
+
+    let now = chrono::Utc::now().timestamp();
+    let mut seen_mem = HashSet::new();
+    if let Ok(pinned) = storage.list_pinned_memory_items(now, 2) {
+        for item in pinned {
+            if seen_mem.insert(item.id) {
+                out.push(format!("[Founder Memory - Pinned]: {}", item.content.chars().take(500).collect::<String>()));
+            }
+        }
+    }
+    if let Ok(mem_hits) = storage.search_memory_fts(query, now, 2) {
+        for (item, _) in mem_hits {
+            if seen_mem.insert(item.id) {
+                out.push(format!("[Founder Memory - {}]: {}", item.kind, item.content.chars().take(400).collect::<String>()));
+            }
+        }
+    }
+    out
+}
+
+fn chunk_loc_tag(c: &SourceChunk) -> String {
+    if let Some(p) = c.page_number {
+        format!("Page {p}")
+    } else if let (Some(s), Some(e)) = (c.timestamp_start, c.timestamp_end) {
+        format!("{:02}:{:02}-{:02}:{:02}", (s / 60.0) as u32, (s % 60.0) as u32, (e / 60.0) as u32, (e % 60.0) as u32)
+    } else {
+        "excerpt".to_string()
+    }
+}
+
+/// Deterministic zero-LLM Instant Flash Card (<2ms): key metrics + best matching sentence + version radar.
+pub fn extract_instant_flash(
+    question: &str,
+    chunks: &[SourceChunk],
+    context_texts: &[String],
+) -> Option<(String, Vec<String>)> {
+    if chunks.is_empty() || context_texts.is_empty() {
+        return None;
+    }
+    let kws = extract_meaningful_keywords(question);
+    let mut best_sent = String::new();
+    let mut best_hits = 0usize;
+    let mut facts: Vec<String> = Vec::new();
+    let mut seen_facts = HashSet::new();
+
+    for txt in context_texts.iter().take(4) {
+        for raw_line in txt.split(['.', '\n']) {
+            let line = raw_line.trim();
+            if line.len() < 16 || line.len() > 220 { continue; }
+            let low = line.to_ascii_lowercase();
+            let hits = kws.iter().filter(|k| low.contains(k.as_str())).count();
+            if hits > best_hits {
+                best_hits = hits;
+                best_sent = line.to_string();
+            }
+        }
+        for tok in txt.split_whitespace() {
+            let clean = tok.trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '"' | '\''));
+            let is_metric = (clean.starts_with('$') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()))
+                || (clean.ends_with('%') && clean.len() >= 2 && clean.chars().any(|c| c.is_ascii_digit()));
+            if is_metric && facts.len() < 4 && seen_facts.insert(clean.to_string()) {
+                facts.push(clean.to_string());
+            }
+        }
+    }
+
+    if let Some(conflict) = detect_version_conflict(chunks) {
+        facts.push(conflict);
+    }
+    let summary = if !best_sent.is_empty() {
+        best_sent
+    } else {
+        chunks[0].excerpt.chars().take(180).collect()
+    };
+    (!summary.is_empty()).then_some((summary, facts))
+}
+
+fn detect_version_conflict(chunks: &[SourceChunk]) -> Option<String> {
+    let mut by_stem: HashMap<String, Vec<&str>> = HashMap::new();
+    for c in chunks {
+        let stem = normalize_doc_stem(&c.display_name);
+        if stem.len() >= 4 {
+            let entry = by_stem.entry(stem).or_default();
+            if !entry.contains(&c.display_name.as_str()) {
+                entry.push(c.display_name.as_str());
+            }
+        }
+    }
+    by_stem
+        .into_values()
+        .find(|names| names.len() >= 2)
+        .map(|names| format!("Multiple versions found: {}", names.join(" vs ")))
+}
+
+fn normalize_doc_stem(name: &str) -> String {
+    let base = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name).to_ascii_lowercase();
+    base.split(['_', '-', ' '])
+        .filter(|seg| !seg.starts_with('v') && !seg.chars().all(|c| c.is_ascii_digit()) && !matches!(*seg, "final" | "draft" | "copy" | "old" | "new"))
+        .collect::<Vec<_>>()
+        .join("_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use founderos_domain::Modality;
+
+    #[test]
+    fn contextualize_follow_up_and_extract_flash_with_version_radar() {
+        let hist = vec![("user".into(), "What was Acme Q4 revenue?".into())];
+        let q = contextualize_query("How about its margin?", &hist);
+        assert!(q.contains("acme") && q.contains("revenue"));
+
+        let c1 = SourceChunk {
+            chunk_id: "1".into(), asset_id: "a1".into(), file_path: "/d/deck_v1.pdf".into(),
+            display_name: "deck_v1.pdf".into(), modality: Modality::Text, page_number: Some(1),
+            timestamp_start: None, timestamp_end: None, excerpt: "Revenue $4.2M".into(), score: 0.9,
+        };
+        let c2 = SourceChunk {
+            chunk_id: "2".into(), asset_id: "a2".into(), file_path: "/d/deck_v3.pdf".into(),
+            display_name: "deck_v3.pdf".into(), modality: Modality::Text, page_number: Some(1),
+            timestamp_start: None, timestamp_end: None, excerpt: "Revenue $5.1M at 78% margin".into(), score: 0.95,
+        };
+        let (summary, facts) = extract_instant_flash("revenue margin", &[c1, c2], &[
+            "deck_v1.pdf, Page 1: Acme Q4 revenue reached $4.2M.".into(),
+            "deck_v3.pdf, Page 1: Updated Acme Q4 revenue reached $5.1M with 78% gross margin.".into(),
+        ]).unwrap();
+        assert!(summary.contains("revenue"));
+        assert!(facts.iter().any(|f| f.contains("$5.1M")));
+        assert!(facts.iter().any(|f| f.contains("78%")));
+        assert!(facts.iter().any(|f| f.contains("Multiple versions found")));
+    }
+}

@@ -26,6 +26,11 @@ pub enum AskStreamEvent {
         used_fallback: bool,
         warning: Option<String>,
     },
+    #[serde(rename_all = "camelCase")]
+    Flash {
+        summary: String,
+        facts: Vec<String>,
+    },
     Token { text: String },
     Done { cancelled: bool },
     Error { code: String, message: String },

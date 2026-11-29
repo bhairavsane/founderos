@@ -21,6 +21,38 @@ impl SqliteStorage {
             Ok((assets, chunks))
         })
     }
+
+    pub fn list_pinned_memory_items(
+        &self,
+        now_epoch: i64,
+        limit: usize,
+    ) -> Result<Vec<crate::clipboard_store::MemoryItem>, StorageError> {
+        self.with_reader(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, kind, content, content_hash, source_app, source_domain, embed_status, created_at, updated_at, expires_at
+                     FROM memory_items WHERE kind = 'pin' AND expires_at > ?1 ORDER BY updated_at DESC LIMIT ?2",
+                )
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt
+                .query_map(rusqlite::params![now_epoch, limit as i64], |row| {
+                    Ok(crate::clipboard_store::MemoryItem {
+                        id: row.get::<_, i64>(0)? as u64,
+                        kind: row.get(1)?,
+                        content: row.get(2)?,
+                        content_hash: row.get(3)?,
+                        source_app: row.get(4)?,
+                        source_domain: row.get(5)?,
+                        embed_status: row.get(6)?,
+                        created_at: row.get(7)?,
+                        updated_at: row.get(8)?,
+                        expires_at: row.get(9)?,
+                    })
+                })
+                .map_err(|e| StorageError::Database(e.to_string()))?;
+            Ok(rows.filter_map(Result::ok).collect())
+        })
+    }
 }
 
 fn fetch_assets_in(conn: &Connection, ids: &[Uuid]) -> Result<HashMap<Uuid, Asset>, StorageError> {

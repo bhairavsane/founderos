@@ -3,7 +3,6 @@ use crate::rag_ask::emit_fallback_tokens;
 use crate::rag_formatter::*;
 use crate::rag_grounding::{evaluate_ask_grounding, looks_like_refusal};
 use crate::retrieval::HybridRetriever;
-use crate::snippet_extract::is_corrupt_or_binary_text;
 use founderos_domain::{AskStreamEvent, SearchQuery, SourceChunk};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -57,6 +56,21 @@ impl RAGService {
         question: &str,
         model: &str,
         is_cancelled: Arc<AtomicBool>,
+        on_event: F,
+    ) -> Result<(), PipelineError>
+    where
+        F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
+    {
+        self.ask_stream_with_context(question, model, &[], is_cancelled, on_event)
+            .await
+    }
+
+    pub async fn ask_stream_with_context<F>(
+        &self,
+        question: &str,
+        model: &str,
+        history: &[(String, String)],
+        is_cancelled: Arc<AtomicBool>,
         mut on_event: F,
     ) -> Result<(), PipelineError>
     where
@@ -73,7 +87,8 @@ impl RAGService {
             return Ok(());
         }
 
-        let query = SearchQuery::new_text(trimmed);
+        let retrieval_query = crate::rag_context::contextualize_query(trimmed, history);
+        let query = SearchQuery::new_text(&retrieval_query);
         let results = self.retriever.search(&query).await?;
         if results.is_empty() {
             on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
@@ -86,30 +101,8 @@ impl RAGService {
             return Ok(());
         }
 
-        let raw_chunks: Vec<SourceChunk> = results
-            .iter()
-            .filter(|r| !is_corrupt_or_binary_text(&r.snippet))
-            .map(|r| {
-                let loc = self
-                    .retriever
-                    .storage()
-                    .get_chunk_location(&r.chunk_id)
-                    .unwrap_or((None, None, None));
-                SourceChunk {
-                    chunk_id: r.chunk_id.to_string(),
-                    asset_id: r.asset_id.to_string(),
-                    file_path: r.file_path.clone(),
-                    display_name: r.file_name.clone(),
-                    modality: r.modality,
-                    page_number: if is_paginated_file(&r.file_name) { loc.0 } else { None },
-                    timestamp_start: loc.1,
-                    timestamp_end: loc.2,
-                    excerpt: sanitize_snippet(&r.snippet),
-                    score: r.score,
-                }
-            })
-            .collect();
-        let chunks = deduplicate_chunks(raw_chunks, 1, 6);
+        let raw_chunks = crate::rag_context::build_source_chunks(self.retriever.storage(), &results);
+        let chunks = deduplicate_chunks(raw_chunks, 3, 6);
 
         match evaluate_ask_grounding(trimmed, &results, &chunks) {
             EvidenceSufficiency::MediaOnlyNoText { count, names } => {
@@ -143,7 +136,7 @@ impl RAGService {
             EvidenceSufficiency::Sufficient => {}
         }
 
-        self.stream_answer_tokens(trimmed, model, &chunks, &is_cancelled, &mut on_event)
+        self.stream_answer_tokens(trimmed, model, history, &chunks, &is_cancelled, &mut on_event)
             .await?;
 
         let cancelled = is_cancelled.load(Ordering::Relaxed);
@@ -155,6 +148,7 @@ impl RAGService {
         &self,
         question: &str,
         model: &str,
+        history: &[(String, String)],
         chunks: &[SourceChunk],
         is_cancelled: &Arc<AtomicBool>,
         on_event: &mut F,
@@ -162,14 +156,22 @@ impl RAGService {
     where
         F: FnMut(AskStreamEvent) -> Result<(), PipelineError> + Send,
     {
+        let context_chunks = crate::rag_context::hydrate_rag_context(
+            self.retriever.storage(),
+            question,
+            chunks,
+        );
+        on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
         if let Some(ref adapter) = self.chat_adapter {
             let chosen_model = adapter.resolve_model(model).await;
-            let context_chunks: Vec<String> = chunks.iter().map(format_chunk_context).collect();
             on_event(AskStreamEvent::Status {
                 model: chosen_model.clone(),
                 used_fallback: false,
                 warning: None,
             })?;
+            if let Some((summary, facts)) = crate::rag_context::extract_instant_flash(question, chunks, &context_chunks) {
+                on_event(AskStreamEvent::Flash { summary, facts })?;
+            }
 
             let mut forward_err: Option<PipelineError> = None;
             let mut generated = String::new();
@@ -182,11 +184,11 @@ impl RAGService {
                 }
             };
             let stream_res = adapter
-                .generate_answer_stream(
+                .generate_answer_stream_with_history(
                     &chosen_model,
                     question,
                     &context_chunks,
-                    &[],
+                    history,
                     is_cancelled,
                     &mut emit_tok,
                 )
@@ -198,7 +200,6 @@ impl RAGService {
                 return Ok(());
             }
             if let Err(err) = stream_res {
-                on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
                 on_event(AskStreamEvent::Status {
                     model: chosen_model,
                     used_fallback: true,
@@ -207,26 +208,18 @@ impl RAGService {
                 emit_fallback_tokens(on_event, is_cancelled, question, chunks).await?;
             } else if looks_like_refusal(&generated) {
                 on_event(AskStreamEvent::Sources { chunks: Vec::new() })?;
-            } else {
-                on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
             }
         } else {
-            on_event(AskStreamEvent::Sources { chunks: chunks.to_vec() })?;
             on_event(AskStreamEvent::Status {
                 model: "Direct Citation".to_string(),
                 used_fallback: true,
                 warning: Some("Local chat engine offline; showing direct citation excerpts.".to_string()),
             })?;
+            if let Some((summary, facts)) = crate::rag_context::extract_instant_flash(question, chunks, &context_chunks) {
+                on_event(AskStreamEvent::Flash { summary, facts })?;
+            }
             emit_fallback_tokens(on_event, is_cancelled, question, chunks).await?;
         }
         Ok(())
     }
-}
-
-fn is_paginated_file(file_name: &str) -> bool {
-    let ext = std::path::Path::new(file_name)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or_default();
-    matches!(ext.to_ascii_lowercase().as_str(), "pdf" | "docx" | "pptx")
 }

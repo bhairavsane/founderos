@@ -19,6 +19,7 @@ pub mod pending_backfill;
 pub mod progress;
 pub mod rag;
 pub mod rag_ask;
+pub mod rag_context;
 pub mod rag_formatter;
 pub mod rag_grounding;
 pub mod retrieval;
