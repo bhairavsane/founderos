@@ -150,6 +150,7 @@ fn collapse_duplicate_hits(hydrated: Vec<(String, SearchResult)>, limit: usize) 
         b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal)
             .then_with(|| path_cleanliness_key(&a.file_path).cmp(&path_cleanliness_key(&b.file_path)))
     });
+    crate::version_lineage::apply_version_lineage_rerank(&mut results);
     results.truncate(limit);
     results
 }

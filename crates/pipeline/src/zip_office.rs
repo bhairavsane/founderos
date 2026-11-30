@@ -57,7 +57,7 @@ fn slide_sort_key(name: &str) -> u32 {
 }
 
 /// Reads matching entries from a ZIP archive using Central Directory offsets (supports stored & deflate).
-fn read_zip_entries<F>(bytes: &[u8], filter: F) -> Result<Vec<(String, Vec<u8>)>, PipelineError>
+pub(crate) fn read_zip_entries<F>(bytes: &[u8], filter: F) -> Result<Vec<(String, Vec<u8>)>, PipelineError>
 where
     F: Fn(&str) -> bool,
 {
@@ -125,12 +125,12 @@ fn read_u32(b: &[u8], off: usize) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use flate2::{write::DeflateEncoder, Compression};
     use std::io::Write;
 
-    fn build_test_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    pub(crate) fn build_test_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Vec::new();
         let mut cd = Vec::new();
         for (name, raw) in entries {

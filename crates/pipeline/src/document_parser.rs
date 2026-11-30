@@ -33,6 +33,18 @@ impl DocumentParser {
         let pages = match ext.as_str() {
             "docx" => self.parse_docx(path)?,
             "pptx" => self.parse_pptx(path)?,
+            "xlsx" => crate::zip_xlsx::extract_xlsx_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "ods" => crate::zip_xlsx::extract_ods_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "odt" => crate::zip_xlsx::extract_odt_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "key" | "pages" | "numbers" => crate::zip_containers::extract_iwork_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "fig" => crate::zip_containers::extract_fig_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "vtt" | "srt" => crate::structured_formats::parse_vtt_srt(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "ics" => crate::structured_formats::parse_ics(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "ipynb" => crate::structured_formats::parse_ipynb(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "excalidraw" => crate::structured_formats::parse_excalidraw(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "drawio" => crate::structured_formats::parse_drawio(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "eml" => crate::mail_parser::parse_eml(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "mbox" => crate::mail_parser::parse_mbox(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
             "pdf" => self.parse_pdf(path)?,
             _ => {
                 if has_binary_header(path)? {

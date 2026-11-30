@@ -10,10 +10,13 @@ pub const WIN_FILE_ATTRIBUTE_OFFLINE: u32 = 0x0000_1000;
 const IGNORED_DIRS: &[&str] = &[
     "node_modules", ".git", "target", "dist", "build", ".venv", "venv",
     "__pycache__", ".turbo", ".next", ".nuxt", "coverage", ".founderos",
+    "whatsapp", "instagram", "facebook", "messenger", "telegram", "signal", "imessage",
 ];
 
 const SUPPORTED_EXTS: &[&str] = &[
-    "txt", "md", "markdown", "mdx", "pdf", "json", "csv", "tsv", "docx",
+    "txt", "md", "markdown", "mdx", "pdf", "json", "csv", "tsv", "docx", "pptx",
+    "xlsx", "ods", "odt", "vtt", "srt", "eml", "mbox", "ics", "ipynb", "excalidraw",
+    "drawio", "key", "pages", "numbers", "fig",
     "rs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "go", "html",
     "css", "xml", "yaml", "yml", "toml", "sql", "sh", "bat", "ps1",
     "png", "jpg", "jpeg", "webp", "gif", "wav", "mp3", "m4a", "flac",
@@ -52,15 +55,33 @@ pub fn is_hardcoded_ignored_path(path: &Path) -> bool {
         return true;
     }
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
-    matches!(name.as_str(), ".ds_store" | "thumbs.db" | "desktop.ini" | ".env" | "id_rsa")
+    matches!(name.as_str(), ".ds_store" | "thumbs.db" | "desktop.ini" | ".env" | "id_rsa"
+        | "wpndatabase.db" | "cookies" | "login data" | "web data" | "local state")
         || name.starts_with(".env.") || name.starts_with(".#")
+        || ["whatsapp", "instagram", "facebook", "telegram", "signal"].iter().any(|p| name.contains(p))
         || [".lock", ".tmp", ".part", ".crdownload", ".swp", "~", ".pem", ".key", ".p12"].iter().any(|s| name.ends_with(s))
         || name.contains("id_rsa") || name.contains("credential") || name.contains("secret")
         || crate::file_discovery::is_sql_dump_or_backup(path)
 }
 
+/// Allows SVGs > 5KB (<= 512KB) containing `<text` nodes (architecture diagrams) while ignoring tiny UI icons.
+pub fn is_searchable_svg(path: &Path) -> bool {
+    if is_cloud_stub_path(path) {
+        return false;
+    }
+    let Ok(meta) = std::fs::metadata(path) else { return false; };
+    if meta.len() <= 5 * 1024 || meta.len() > 512 * 1024 {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(path) else { return false; };
+    let low = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+    low.contains("<text")
+}
+
 pub fn is_supported_watch_file(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|e| SUPPORTED_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else { return false; };
+    let low = ext.to_ascii_lowercase();
+    SUPPORTED_EXTS.contains(&low.as_str()) || (low == "svg" && is_searchable_svg(path))
 }
 
 pub fn is_macos_dataless_flags(st_flags: u32) -> bool {
@@ -146,7 +167,6 @@ pub fn discover_watch_tree(root: &Path) -> WalkedWatchTargets {
             out.watch_dirs.push(path);
         } else if entry.file_type().is_some_and(|ft| ft.is_file())
             && is_supported_watch_file(&path)
-            && entry.metadata().map(|m| !is_cloud_stub_metadata(&m)).unwrap_or(false)
         {
             out.files.push(path);
         }
@@ -175,7 +195,13 @@ mod tests {
         assert!(is_hardcoded_ignored_path(&internal));
         assert!(is_hardcoded_ignored_path(Path::new("/repo/.venv/bin/python")));
         assert!(is_hardcoded_ignored_path(Path::new("/repo/node_modules/x/a.js")));
+        assert!(is_hardcoded_ignored_path(Path::new("/Users/me/WhatsApp/chat.txt")));
+        assert!(is_hardcoded_ignored_path(Path::new("/Users/me/wpndatabase.db")));
+        assert!(is_hardcoded_ignored_path(Path::new("/Chrome/User Data/Default/Login Data")));
         assert!(is_supported_watch_file(Path::new("notes.md")));
         assert!(!is_supported_watch_file(Path::new("archive.zip")));
+        for ext in ["pptx", "xlsx", "ods", "odt", "vtt", "srt", "eml", "mbox", "ics", "ipynb", "excalidraw", "key", "pages", "fig"] {
+            assert!(is_supported_watch_file(Path::new(&format!("sample.{ext}"))), "missing ext {ext}");
+        }
     }
 }

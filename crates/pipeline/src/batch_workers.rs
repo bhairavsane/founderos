@@ -74,6 +74,11 @@ fn sha256_file_hex(path: &Path) -> String {
 
 fn prepare_single(work: WorkFile) -> PreparedItem {
     let file = work.file;
+    if crate::watcher_filter::is_cloud_stub_path(&file.path) {
+        let (mut asset, chunks) = crate::watcher_ingest::build_cloud_stub_bundle(&file.path, file.size_bytes, file.mime_type.clone());
+        asset.mark_indexed();
+        return PreparedItem::TextAsset { file, asset: Box::new(asset), chunks, replace_old_id: work.replace_old_id };
+    }
     if file.modality != Modality::Text {
         return PreparedItem::MediaFile { file, replace_old_id: work.replace_old_id };
     }

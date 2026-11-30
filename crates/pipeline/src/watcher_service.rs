@@ -1,7 +1,7 @@
 use crate::error::PipelineError;
 use crate::ingestion::IngestionPipeline;
 use crate::watcher_filter::{
-    discover_watch_tree, is_cloud_stub_path, is_founderos_internal_path,
+    discover_watch_tree, is_founderos_internal_path,
     is_hardcoded_ignored_path, is_ignored_by_ancestors, is_supported_watch_file,
     normalize_watch_path,
 };
@@ -154,7 +154,7 @@ impl WatcherService {
         let is_dir = std::fs::symlink_metadata(&norm).map(|m| m.is_dir()).unwrap_or(false);
         if is_ignored_by_ancestors(roots, &norm, is_dir) { return; }
         if is_dir { let _ = self.meta_tx.send(norm); return; }
-        if is_supported_watch_file(&norm) && !is_cloud_stub_path(&norm) {
+        if is_supported_watch_file(&norm) {
             self.queue.record(norm.clone(), WatchOpKind::Upsert, self.priority_for(&norm), now);
         }
     }

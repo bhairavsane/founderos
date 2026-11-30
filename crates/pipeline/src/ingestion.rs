@@ -1,7 +1,8 @@
+use crate::archive_export::VirtualBundle;
 use crate::chunking::{AudioChunker, TextChunker};
 use crate::document_parser::{ParsedDocument, ParsedPage};
 use crate::error::PipelineError;
-use founderos_domain::{Asset, Chunk, Modality, VectorRecord};
+use founderos_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord};
 use founderos_runtime::{InferenceProvider, TaskType};
 use founderos_storage::{SqliteStorage, VectorRepository};
 use sha2::{Digest, Sha256};
@@ -161,5 +162,31 @@ impl IngestionPipeline {
 
     pub async fn backfill_pending_embeddings(&self, batch_limit: usize) -> Result<usize, PipelineError> {
         crate::pending_backfill::backfill_pending_batch(self, batch_limit).await
+    }
+
+    /// Ingests virtual work-app bundles (Slack, Notion, Loopback Tap) with deep-link metadata; offline-safe.
+    pub async fn ingest_virtual_bundles(&self, bundles: &[VirtualBundle]) -> Result<usize, PipelineError> {
+        let existing = self.storage.list_asset_index_state().unwrap_or_default();
+        let mut to_commit = Vec::new();
+        let mut delete_ids = Vec::new();
+        for b in bundles {
+            if b.text.trim().is_empty() { continue; }
+            let sha = format!("{:x}", Sha256::digest(b.text.as_bytes()));
+            let mut asset = Asset::new(b.virtual_uri.clone(), b.display_name.clone(), "text/plain".into(), b.text.len() as u64, sha);
+            asset.metadata["deep_link"] = serde_json::json!(b.deep_link);
+            asset.metadata["trust_tier"] = serde_json::json!(b.trust_tier);
+            let chunks = self.text_chunker.chunk_text(asset.id, &b.text, Some(1));
+            if chunks.is_empty() { continue; }
+            if let Some(prev) = existing.get(&b.virtual_uri) { delete_ids.push(prev.id); }
+            let texts: Vec<String> = chunks.iter().map(|c| c.text_content.clone().unwrap_or_default()).collect();
+            let recs = match self.provider.embed_text_batch(&texts, TaskType::DocumentChunk).await {
+                Ok(vecs) => self.persist_bundle_sync_prep(&mut asset, &chunks, vecs, Modality::Text)?,
+                Err(_) => { asset.status = AssetStatus::Pending; asset.indexed_at = None; Vec::new() }
+            };
+            to_commit.push((asset, chunks, recs));
+        }
+        let count = to_commit.len();
+        self.replace_asset_bundles(&delete_ids, to_commit).await?;
+        Ok(count)
     }
 }

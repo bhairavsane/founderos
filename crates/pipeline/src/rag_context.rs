@@ -108,7 +108,7 @@ pub fn hydrate_rag_context(
 ) -> Vec<String> {
     let chunk_ids: Vec<Uuid> = chunks.iter().filter_map(|c| Uuid::parse_str(&c.chunk_id).ok()).collect();
     let asset_ids: Vec<Uuid> = chunks.iter().filter_map(|c| Uuid::parse_str(&c.asset_id).ok()).collect();
-    let (_, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
+    let (asset_map, chunk_map) = storage.get_hydration_batch(&chunk_ids, &asset_ids).unwrap_or_default();
 
     let mut out: Vec<String> = chunks
         .iter()
@@ -132,10 +132,13 @@ pub fn hydrate_rag_context(
                     clean
                 }
             });
-            match full_text {
+            let formatted = match full_text {
                 Some(t) => format!("{}, {}: {}", c.display_name, chunk_loc_tag(c), t),
                 None => format_chunk_context(c),
-            }
+            };
+            let asset_opt = Uuid::parse_str(&c.asset_id).ok().and_then(|id| asset_map.get(&id));
+            let is_ext = crate::mail_parser::is_external_untrusted_source(&c.file_path, asset_opt.map(|a| a.mime_type.as_str()).unwrap_or(""), asset_opt.map(|a| &a.metadata));
+            crate::mail_parser::wrap_untrusted_context(formatted, is_ext)
         })
         .collect();
 
@@ -197,21 +200,13 @@ pub fn extract_instant_flash(question: &str, chunks: &[SourceChunk], context_tex
 fn detect_version_conflict(chunks: &[SourceChunk]) -> Option<String> {
     let mut by_stem: HashMap<String, Vec<&str>> = HashMap::new();
     for c in chunks {
-        let stem = normalize_doc_stem(&c.display_name);
+        let stem = crate::version_lineage::normalize_doc_stem(&c.display_name);
         if stem.len() >= 4 {
             let entry = by_stem.entry(stem).or_default();
             if !entry.contains(&c.display_name.as_str()) { entry.push(c.display_name.as_str()); }
         }
     }
     by_stem.into_values().find(|names| names.len() >= 2).map(|names| format!("Multiple versions found: {}", names.join(" vs ")))
-}
-
-fn normalize_doc_stem(name: &str) -> String {
-    let base = name.rsplit_once('.').map(|(a, _)| a).unwrap_or(name).to_ascii_lowercase();
-    base.split(['_', '-', ' '])
-        .filter(|seg| !seg.starts_with('v') && !seg.chars().all(|c| c.is_ascii_digit()) && !matches!(*seg, "final" | "draft" | "copy" | "old" | "new"))
-        .collect::<Vec<_>>()
-        .join("_")
 }
 
 #[cfg(test)]

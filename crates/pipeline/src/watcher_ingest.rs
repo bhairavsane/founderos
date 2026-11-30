@@ -28,16 +28,32 @@ pub(crate) fn spawn_writer_task(
     });
 }
 
+pub(crate) fn build_cloud_stub_bundle(path: &Path, size: u64, mime: String) -> (Asset, Vec<Chunk>) {
+    let norm = normalize_watch_path(path);
+    let path_str = norm.to_string_lossy().to_string();
+    let name = norm.file_name().and_then(|n| n.to_str()).unwrap_or("cloud-file").to_string();
+    let mut asset = Asset::new(path_str.clone(), name.clone(), mime, size, format!("stub:{size:x}"));
+    asset.status = AssetStatus::Pending;
+    asset.indexed_at = None;
+    asset.metadata["cloud_stub"] = serde_json::json!(true);
+    let summary = format!("Cloud file (evicted — click to hydrate): {name} | {path_str}");
+    let chunk = Chunk::new_text(asset.id, 0, summary, None);
+    (asset, vec![chunk])
+}
+
 async fn upsert_pending_fts(pipeline: &Arc<IngestionPipeline>, path: PathBuf) {
-    if !path.is_file() || is_cloud_stub_path(&path) {
+    if !path.is_file() {
         return;
     }
     let norm = normalize_watch_path(&path);
     let path_str = norm.to_string_lossy().to_string();
     let parsed = tokio::task::spawn_blocking(move || {
-        let doc = DocumentParser.parse_file(&norm).ok()?;
-        let size = std::fs::metadata(&norm).map(|m| m.len()).unwrap_or(0);
+        let size = std::fs::symlink_metadata(&norm).map(|m| m.len()).unwrap_or(0);
         let mime = detect_mime_type(&norm);
+        if is_cloud_stub_path(&norm) {
+            return Some(build_cloud_stub_bundle(&norm, size, mime));
+        }
+        let doc = DocumentParser.parse_file(&norm).ok()?;
         let mut asset = Asset::new(path_str, doc.file_name, mime, size, format!("{size:x}"));
         asset.status = AssetStatus::Pending;
         asset.indexed_at = None;
@@ -82,4 +98,18 @@ fn find_matching_ids(
             matched.then_some(v.id)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cloud_stub_bundle_records_metadata_without_reading_bytes() {
+        let missing = Path::new("/nonexistent/OneDrive/2024_Seed_Term_Sheet.pdf");
+        let (asset, chunks) = build_cloud_stub_bundle(missing, 4096, "application/pdf".into());
+        assert_eq!(asset.metadata["cloud_stub"], serde_json::json!(true));
+        assert_eq!(chunks.len(), 1);
+        assert!(chunks[0].text_content.as_deref().unwrap().contains("2024_Seed_Term_Sheet.pdf"));
+    }
 }

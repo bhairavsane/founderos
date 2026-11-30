@@ -194,7 +194,7 @@ async fn commit_embedded_items(ctx: &mut EmbedCtx<'_>, items: Vec<PendingItem>, 
     let mut bundles = Vec::with_capacity(items.len());
     let mut delete_ids = Vec::new();
     let sig = ctx.pipeline.vector_repo().active_signature();
-    for (asset, chunks, old_id, file) in items {
+    for (mut asset, chunks, old_id, file) in items {
         let end = offset + chunks.len();
         let recs: Result<Vec<VectorRecord>, _> = chunks
             .iter()
@@ -204,6 +204,7 @@ async fn commit_embedded_items(ctx: &mut EmbedCtx<'_>, items: Vec<PendingItem>, 
         offset = end;
         match recs {
             Ok(v) => {
+                crate::meeting_claims::annotate_doc_contradictions(ctx.pipeline, &mut asset, &chunks).await;
                 if let Some(id) = old_id { delete_ids.push(id); }
                 bundles.push((asset, chunks, v));
                 ctx.state.completed += 1;

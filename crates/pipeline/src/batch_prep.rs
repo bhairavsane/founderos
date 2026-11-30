@@ -99,7 +99,7 @@ pub(crate) fn filter_work_items(
 ) -> Vec<WorkFile> {
     let mut work = Vec::with_capacity(files.len());
     for file in files {
-        if file.size_bytes == 0 {
+        if file.size_bytes == 0 && !crate::watcher_filter::is_cloud_stub_path(&file.path) {
             state.skipped += 1;
             state.issues.push(FileIssue {
                 file_name: file.name,
