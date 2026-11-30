@@ -3,6 +3,14 @@ pub const DEFAULT_EXCLUDED_APPS: &[&str] = &[
     "lastpass", "dashlane", "proton pass", "enpass", "secretservice",
 ];
 
+pub const DEFAULT_PERSONAL_CHAT_APPS: &[&str] = &[
+    "whatsapp", "instagram", "facebook", "messenger", "telegram", "signal", "imessage", "messages",
+];
+
+pub const DEFAULT_PERSONAL_CHAT_DOMAINS: &[&str] = &[
+    "whatsapp.com", "instagram.com", "facebook.com", "messenger.com", "telegram.org", "t.me",
+];
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ClipboardMarkers {
     pub concealed: bool,
@@ -46,6 +54,9 @@ pub fn evaluate_clipboard_policy(
     }
     if let Some(app) = source_app.map(str::trim).filter(|s| !s.is_empty()) {
         let low = app.to_ascii_lowercase();
+        if DEFAULT_PERSONAL_CHAT_APPS.iter().any(|p| low.contains(p)) {
+            return CaptureDecision::Skip("excluded_personal_app");
+        }
         if DEFAULT_EXCLUDED_APPS.iter().copied().chain(excluded_apps.iter().map(String::as_str)).any(|ex| low.contains(&ex.to_ascii_lowercase())) {
             return CaptureDecision::Skip("excluded_app");
         }
@@ -54,6 +65,9 @@ pub fn evaluate_clipboard_policy(
     if trimmed.is_empty() && !markers.is_image_only { return CaptureDecision::Skip("empty"); }
     let domain = extract_url_domain(trimmed);
     if let Some(ref d) = domain {
+        if DEFAULT_PERSONAL_CHAT_DOMAINS.iter().any(|p| d == p || d.ends_with(&format!(".{p}"))) {
+            return CaptureDecision::Skip("excluded_personal_app");
+        }
         if excluded_domains.iter().any(|ex| {
             let ex_l = ex.trim().to_ascii_lowercase();
             !ex_l.is_empty() && (d == &ex_l || d.ends_with(&format!(".{ex_l}")))
@@ -82,5 +96,8 @@ mod tests {
         assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("Chrome"), &[], &["internal.bank.com".into()], "https://app.internal.bank.com/auth"), CaptureDecision::Skip("excluded_domain"));
         assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("Notes"), &[], &[], "https://docs.rs/tauri"), CaptureDecision::Allow { kind: "link", domain: Some("docs.rs".into()) });
         assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("Notes"), &[], &[], "Quarterly OKR plan"), CaptureDecision::Allow { kind: "text", domain: None });
+        assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("WhatsApp"), &[], &[], "hey"), CaptureDecision::Skip("excluded_personal_app"));
+        assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("Instagram"), &[], &[], "dm"), CaptureDecision::Skip("excluded_personal_app"));
+        assert_eq!(evaluate_clipboard_policy(&ClipboardMarkers::default(), Some("Chrome"), &[], &[], "https://web.whatsapp.com/chat"), CaptureDecision::Skip("excluded_personal_app"));
     }
 }

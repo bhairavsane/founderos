@@ -8,3 +8,4 @@
 - In RAG pipelines, sanitize snippets (strip SVG XML/control chars) and gate media matches to prevent LLM hallucinations from bare file names.
 - Consume `PRAGMA journal_mode = WAL` via `query_row` in rusqlite, use batched WAL transactions instead of per-chunk autocommits, and exclude `-wal`/`-shm` sidecar files in `FileScanner`.
 - Acoustic/prosodic subtext signals must be surfaced strictly as soft advisory recommendations ("check alignment?"), never decisive psychological verdicts.
+- Never ingest consumer personal chat apps (WhatsApp, Instagram, Facebook, iMessage) or raw OS notification databases even locally; always audit existing crates before proposing features already built.

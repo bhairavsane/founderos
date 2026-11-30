@@ -24,17 +24,42 @@ const CODE_EXTS = new Set([
   'sh', 'bash', 'ps1', 'css', 'scss', 'html', 'htm', 'vue', 'svelte',
 ]);
 const DATA_EXTS = new Set(['json', 'yaml', 'yml', 'toml', 'xml', 'ini', 'env', 'conf']);
-const SHEET_EXTS = new Set(['csv', 'tsv', 'xlsx', 'xls', 'ods']);
+const SHEET_EXTS = new Set(['csv', 'tsv', 'xlsx', 'xls', 'ods', 'numbers']);
 const SLIDE_EXTS = new Set(['pptx', 'ppt', 'odp', 'key']);
 const IMG_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif', 'bmp', 'ico', 'tiff']);
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac', 'wma']);
 const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'mkv', 'avi']);
 const ARCHIVE_EXTS = new Set(['zip', 'tar', 'gz', 'bz2', '7z', 'rar']);
-const DOC_EXTS = new Set(['md', 'mdx', 'txt', 'doc', 'docx', 'rtf', 'log']);
+const DOC_EXTS = new Set(['md', 'mdx', 'txt', 'doc', 'docx', 'odt', 'pages', 'rtf', 'log']);
+const MAIL_EXTS = new Set(['eml', 'mbox']);
+const TRANSCRIPT_EXTS = new Set(['vtt', 'srt']);
+const DESIGN_EXTS = new Set(['fig', 'excalidraw', 'drawio']);
 
 export function describeFileType(fileName: string, mimeType = ''): FileTypeDescriptor {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
   const mime = mimeType.toLowerCase();
+
+  if (fileName.startsWith('Notion:')) {
+    return { kind: 'doc', label: 'Notion', color: '#e2e8f0', tint: 'rgba(148, 163, 184, 0.16)' };
+  }
+  if (fileName.startsWith('Slack #')) {
+    return { kind: 'doc', label: 'Slack', color: '#e879f9', tint: 'rgba(232, 121, 249, 0.14)' };
+  }
+  if (MAIL_EXTS.has(ext) || mime === 'message/rfc822' || mime === 'application/mbox') {
+    return { kind: 'doc', label: 'Mail', color: '#60a5fa', tint: 'rgba(96, 165, 250, 0.16)' };
+  }
+  if (ext === 'ics' || mime === 'text/calendar') {
+    return { kind: 'doc', label: 'Calendar', color: '#38bdf8', tint: 'rgba(56, 189, 248, 0.14)' };
+  }
+  if (TRANSCRIPT_EXTS.has(ext)) {
+    return { kind: 'audio', label: 'Transcript', color: '#818cf8', tint: 'rgba(129, 140, 248, 0.14)' };
+  }
+  if (DESIGN_EXTS.has(ext) || mime === 'application/x-figma') {
+    return { kind: 'image', label: ext === 'fig' ? 'Figma' : 'Diagram', color: '#f472b6', tint: 'rgba(244, 114, 182, 0.14)' };
+  }
+  if (ext === 'ipynb') {
+    return { kind: 'code', label: 'Notebook', color: '#fb923c', tint: 'rgba(251, 146, 60, 0.14)' };
+  }
 
   if (ext === 'pdf' || mime.includes('pdf')) {
     return { kind: 'pdf', label: 'PDF', color: '#f87171', tint: 'rgba(248, 113, 113, 0.14)' };

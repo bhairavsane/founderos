@@ -6,6 +6,7 @@ pub mod clipboard_filter;
 pub mod clipboard_native;
 pub mod clipboard_service;
 pub mod commands;
+pub mod connector_commands;
 pub mod dto;
 pub mod hud_commands;
 pub mod hud_effects;
@@ -28,26 +29,17 @@ pub mod shortcut_config;
 pub mod shortcut_manager;
 pub mod spotlight_check;
 pub mod stt_commands;
+pub mod tap_policy;
+pub mod tap_server;
 pub mod tray;
 
-use ask_commands::*;
-use asset_scope::*;
-use clipboard_commands::*;
-use commands::*;
+use ask_commands::*; use asset_scope::*; use clipboard_commands::*; use commands::*;
+use connector_commands::*; use hud_commands::*; use hud_effects::*; use indexing_commands::*;
+use maintenance_commands::*; use meeting_commands::*; use memory_commands::*; use model_commands::*;
+use preview_commands::*; use search_commands::*; use stt_commands::*;
 use dto::{ActiveAskStreams, ActiveDownloads, ActiveIndexingRuns, ActiveSearchStream, SelectedChatModel, SharedCleanupStatus, SharedIndexingProgress, SharedStartupStatus, StartupStatusPayload};
-use founderos_domain::VectorSignature;
-use founderos_pipeline::HybridRetriever;
+use founderos_domain::VectorSignature; use founderos_pipeline::HybridRetriever;
 use founderos_storage::{MmapVectorStore, SqliteStorage};
-use hud_commands::*;
-use hud_effects::*;
-use indexing_commands::*;
-use maintenance_commands::*;
-use meeting_commands::*;
-use memory_commands::*;
-use model_commands::*;
-use preview_commands::*;
-use search_commands::*;
-use stt_commands::*;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 
@@ -124,6 +116,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone()));
     let retriever = Arc::new(HybridRetriever::new(storage.clone(), vector_repo.clone(), provider.clone()));
     let clipboard_svc = clipboard_service::ClipboardService::start(storage.clone(), vector_repo.clone(), pipeline.clone());
+    app.manage(tap_server::start_tap_server(pipeline.clone()));
     app.manage(provider);
     app.manage(clipboard_svc);
     let engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
@@ -223,7 +216,8 @@ pub fn run() {
             submit_meeting_turn, incinerate_last_minute, stop_meeting_recording,
             list_meetings, get_meeting_dossier, list_open_commitments,
             resolve_commitment, set_meeting_stealth,
-            get_stt_status, list_stt_models, download_stt_model
+            get_stt_status, list_stt_models, download_stt_model,
+            get_tap_status, ingest_local_notion_cache, ingest_export_archive, pick_archive_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

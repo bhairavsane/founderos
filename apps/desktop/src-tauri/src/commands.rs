@@ -168,19 +168,32 @@ pub async fn get_attention_assets(
     Ok(list.into_iter().map(map_asset_dto).collect())
 }
 
+pub fn resolve_launch_target(raw_path: &str) -> String {
+    let trimmed = raw_path.trim();
+    if let Some(rest) = trimmed.strip_prefix("notion://page/") {
+        return format!("notion://www.notion.so/{}", rest.trim_start_matches('/'));
+    }
+    if let Some(rest) = trimmed.strip_prefix("tap://") {
+        let host = rest.split('/').next().unwrap_or("notion.so");
+        return format!("https://{host}/");
+    }
+    trimmed.to_string()
+}
+
 #[tauri::command]
 pub async fn open_source_file(file_path: String) -> Result<(), String> {
+    let target = resolve_launch_target(&file_path);
     #[cfg(target_os = "macos")]
-    let status = Command::new("open").arg(&file_path).status();
+    let status = Command::new("open").arg(&target).status();
 
     #[cfg(target_os = "linux")]
-    let status = Command::new("xdg-open").arg(&file_path).status();
+    let status = Command::new("xdg-open").arg(&target).status();
 
     #[cfg(target_os = "windows")]
     let status = {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let sanitized: String = file_path
+        let sanitized: String = target
             .chars()
             .filter(|c| !matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '`'))
             .collect();
@@ -194,5 +207,17 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("Open exited with code: {s}")),
         Err(e) => Err(format!("Failed to open file: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_launch_target;
+
+    #[test]
+    fn resolves_virtual_uris_to_launchable_deep_links() {
+        assert_eq!(resolve_launch_target("notion://page/abc123"), "notion://www.notion.so/abc123");
+        assert_eq!(resolve_launch_target("tap://app.slack.com/1700"), "https://app.slack.com/");
+        assert_eq!(resolve_launch_target("slack://channel?id=C01"), "slack://channel?id=C01");
     }
 }

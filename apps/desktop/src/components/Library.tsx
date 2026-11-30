@@ -11,6 +11,7 @@ import { ConnectedSourcesSection } from './library/ConnectedSourcesSection';
 import { LibraryTableSection, LIBRARY_PAGE_SIZE } from './library/LibraryTableSection';
 import { NeedsAttentionSheet, FileAttentionIssue } from './library/NeedsAttentionSheet';
 import { DragDropOverlay } from './library/DragDropOverlay';
+import { WorkConnectorsBar } from './library/WorkConnectorsBar';
 import { IndexingBanner } from './IndexingBanner';
 
 export interface LibraryProps {
@@ -181,6 +182,7 @@ export const Library: React.FC<LibraryProps> = ({
       </div>
 
       <IndexingBanner progressProp={indexingProgress} />
+      <WorkConnectorsBar onStatus={(text, variant) => setToastMsg({ text, variant })} onRefreshed={() => { void loadSummaryAndIssues(); void loadPage(); }} />
       {isCleaning && (
         <div style={{ padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
           {cleanupStatus?.message || 'Cleaning duplicate records and search index bloat...'}
