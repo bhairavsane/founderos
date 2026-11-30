@@ -5,6 +5,7 @@ pub mod fts;
 pub mod meeting_queries;
 pub mod meeting_store;
 pub mod mmap_vector_store;
+pub mod notion_reader;
 pub mod repository;
 pub mod rss_probe;
 pub mod sqlite;
@@ -32,6 +33,7 @@ pub use clipboard_store::{
 };
 pub use error::StorageError;
 pub use mmap_vector_store::MmapVectorStore;
+pub use notion_reader::{read_notion_blocks_readonly, NotionBlockRow};
 pub use repository::{VectorRepository, VectorSearchResult};
 pub use rss_probe::current_rss_bytes;
 pub use sqlite::{ChunkLocation, SqliteStorage};
