@@ -2,6 +2,8 @@ pub mod bench_fixture;
 pub mod clipboard_store;
 pub mod error;
 pub mod fts;
+pub mod meeting_queries;
+pub mod meeting_store;
 pub mod mmap_vector_store;
 pub mod repository;
 pub mod rss_probe;
