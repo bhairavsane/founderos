@@ -3,8 +3,11 @@ import { Sidebar } from './components/Sidebar';
 import { IndexingStatusPill } from './components/IndexingStatusPill';
 import { UniversalSearch } from './components/UniversalSearch';
 import { AskFounderOS } from './components/AskFounderOS';
+import { MeetingsView } from './components/MeetingsView';
+import { MeetingAutoPopup } from './components/MeetingAutoPopup';
 import { Library } from './components/Library';
 import { ModelsIndexing } from './components/ModelsIndexing';
+import { useMeetingDetector } from './hooks/useMeetingDetector';
 import { NavTab, IndexingProgress, StartupStatus, ModelConfigState, CleanupStatusPayload } from './types';
 import {
   indexingRunningFixture,
@@ -57,6 +60,7 @@ export const App: React.FC = () => {
   const [startupStatus, setStartupStatus] = useState<StartupStatus | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelConfigState | null>(null);
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatusPayload>({ isCleaning: false, message: null });
+  const { detector, startNotes, dismissPrompt, wipeLast60s, stopNotes } = useMeetingDetector();
 
   const hoverTab = (queryParams.get('hover') as NavTab) || null;
   const focusTab = (queryParams.get('focus') as NavTab) || null;
@@ -206,6 +210,9 @@ export const App: React.FC = () => {
               onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }}
             />
           )}
+          {currentTab === 'meetings' && (
+            <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />
+          )}
           {currentTab === 'library' && (
             <Library
               initialOpenAttention={openAttentionInLibrary}
@@ -218,6 +225,14 @@ export const App: React.FC = () => {
           {currentTab === 'models' && <ModelsIndexing onModelConfigChanged={refreshModelStatus} />}
         </main>
       </div>
+      <MeetingAutoPopup
+        snapshot={detector}
+        onStart={startNotes}
+        onDismiss={dismissPrompt}
+        onOpenCopilot={() => setCurrentTab('meetings')}
+        onIncinerate60s={wipeLast60s}
+        onStop={stopNotes}
+      />
     </div>
   );
 };

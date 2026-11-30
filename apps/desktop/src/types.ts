@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'search' | 'ask' | 'library' | 'models';
+export type NavTab = 'home' | 'search' | 'ask' | 'meetings' | 'library' | 'models';
 
 export type Modality = 'text' | 'image' | 'audio' | 'video';
 

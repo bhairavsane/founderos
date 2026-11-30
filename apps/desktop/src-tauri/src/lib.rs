@@ -12,6 +12,12 @@ pub mod hud_effects;
 pub mod hud_macos;
 pub mod indexing_commands;
 pub mod maintenance_commands;
+pub mod meeting_audio;
+pub mod meeting_commands;
+pub mod meeting_detector;
+pub mod meeting_native;
+pub mod meeting_session;
+pub mod meeting_stt_worker;
 pub mod memory_commands;
 pub mod model_commands;
 pub mod paths;
@@ -21,6 +27,7 @@ pub mod search_commands;
 pub mod shortcut_config;
 pub mod shortcut_manager;
 pub mod spotlight_check;
+pub mod stt_commands;
 pub mod tray;
 
 use ask_commands::*;
@@ -35,10 +42,12 @@ use hud_commands::*;
 use hud_effects::*;
 use indexing_commands::*;
 use maintenance_commands::*;
+use meeting_commands::*;
 use memory_commands::*;
 use model_commands::*;
 use preview_commands::*;
 use search_commands::*;
+use stt_commands::*;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 
@@ -143,6 +152,8 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ActiveSearchStream::default());
     app.manage(asset_scope::AssetScopeRegistry::default());
     app.manage(hud_effects::HudEffectsState::default());
+    app.manage(Arc::new(meeting_session::MeetingServiceState::default()));
+    meeting_detector::spawn_meeting_detector_loop(app.handle().clone());
 
     let args: Vec<String> = std::env::args().collect();
     let summon_on_boot = hud_commands::has_summon_flag(&args);
@@ -207,7 +218,12 @@ pub fn run() {
             index_directory, pause_indexing, resume_indexing, cancel_indexing,
             pick_folder, pick_model_file, get_projector_status, get_folder_sources,
             pin_memory_item, list_pinned_memories, unpin_memory_item,
-            get_hardware_profile, set_hardware_profile, get_watcher_status
+            get_hardware_profile, set_hardware_profile, get_watcher_status,
+            get_meeting_detector_status, start_meeting_recording, dismiss_meeting_prompt,
+            submit_meeting_turn, incinerate_last_minute, stop_meeting_recording,
+            list_meetings, get_meeting_dossier, list_open_commitments,
+            resolve_commitment, set_meeting_stealth,
+            get_stt_status, list_stt_models, download_stt_model
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

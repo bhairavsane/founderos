@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, MessageSquare, Folder, Cpu, PanelLeftClose, PanelLeft, LucideIcon } from 'lucide-react';
+import { Search, MessageSquare, Video, Folder, Cpu, PanelLeftClose, PanelLeft, LucideIcon } from 'lucide-react';
 import { FounderOSMark } from './Icons';
 import { NavTab } from '../types';
 import { Tooltip } from './ui';
@@ -24,6 +24,7 @@ interface NavItemDef {
 const navItems: NavItemDef[] = [
   { tab: 'search', label: 'Search', icon: Search },
   { tab: 'ask', label: 'Ask AI', icon: MessageSquare },
+  { tab: 'meetings', label: 'Meetings', icon: Video },
   { tab: 'library', label: 'Library', icon: Folder },
   { tab: 'models', label: 'Models & settings', icon: Cpu },
 ];
