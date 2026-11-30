@@ -12,6 +12,8 @@ pub mod parallel_downloader;
 pub mod provider;
 pub mod sidecar_adapter;
 pub mod sidecar_server;
+pub mod stt_adapter;
+pub mod stt_manifest;
 pub mod types;
 
 pub use chat_adapter::{ChatAdapter, OllamaChatAdapter};
@@ -29,4 +31,6 @@ pub use provider::{
 };
 pub use sidecar_adapter::SidecarEmbeddingAdapter;
 pub use sidecar_server::SidecarServer;
+pub use stt_adapter::{LocalSttAdapter, SttEngineKind, SttProvider, SttStatusPayload};
+pub use stt_manifest::PinnedSttManifest;
 pub use types::{HardwareProfile, ModelInfo, OllamaChatMessage, OllamaChatRequest, OllamaEmbedRequest};
