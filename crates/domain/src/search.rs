@@ -10,6 +10,10 @@ pub enum MatchType {
     HybridFused,
 }
 
+fn default_duplicate_count() -> usize {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchResult {
     pub asset_id: Uuid,
@@ -20,7 +24,11 @@ pub struct SearchResult {
     pub snippet: String,
     pub timestamp_or_page: Option<String>,
     pub score: f32,
+    #[serde(default)]
+    pub semantic_score: Option<f32>,
     pub match_type: MatchType,
+    #[serde(default = "default_duplicate_count")]
+    pub duplicate_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,7 +56,10 @@ impl SearchQuery {
 }
 
 pub fn calculate_rrf_score(ranks: &[(f32, usize)], k: f32) -> f32 {
-    ranks.iter().map(|(weight, rank)| weight / (k + *rank as f32)).sum()
+    ranks
+        .iter()
+        .map(|(weight, rank)| weight / (k + *rank as f32))
+        .sum()
 }
 
 #[cfg(test)]

@@ -12,11 +12,7 @@ async fn test_needle_and_hybrid_search() {
     let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
     let provider = Arc::new(DeterministicSidecarProvider::new("metal"));
 
-    let pipeline = IngestionPipeline::new(
-        storage.clone(),
-        vector_repo.clone(),
-        provider.clone(),
-    );
+    let pipeline = IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone());
 
     // Ingest text doc
     pipeline
@@ -30,9 +26,22 @@ async fn test_needle_and_hybrid_search() {
 
     // Ingest 10-minute audio meeting with the needle test payload
     let transcript_segments = vec![
-        (0.0, 30.0, "Welcome everyone to the Monday sync.".to_string()),
-        (440.0, 470.0, "Client Xerophylla Corp agreed to contract pricing of $43,820 after review.".to_string()),
-        (550.0, 580.0, "Let us wrap up today's discussion.".to_string()),
+        (
+            0.0,
+            30.0,
+            "Welcome everyone to the Monday sync.".to_string(),
+        ),
+        (
+            440.0,
+            470.0,
+            "Client Xerophylla Corp agreed to contract pricing of $43,820 after review."
+                .to_string(),
+        ),
+        (
+            550.0,
+            580.0,
+            "Let us wrap up today's discussion.".to_string(),
+        ),
     ];
     let dummy_audio = vec![0u8; 1024];
     pipeline
@@ -52,7 +61,10 @@ async fn test_needle_and_hybrid_search() {
     let query = SearchQuery::new_text("Xerophylla pricing");
     let results = retriever.search(&query).await.unwrap();
 
-    assert!(!results.is_empty(), "Should retrieve results for needle query");
+    assert!(
+        !results.is_empty(),
+        "Should retrieve results for needle query"
+    );
     let top = &results[0];
     assert_eq!(top.file_name, "client_call_10min.wav");
     assert!(top.snippet.contains("$43,820"));

@@ -1,0 +1,208 @@
+html.hud-root,
+html.hud-root body,
+html.hud-root #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hud-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 20px;
+  overflow: hidden;
+  background-color: rgba(10, 13, 24, 0.92);
+  background-image:
+    radial-gradient(180px 90px at 6% 28px, rgba(59, 130, 246, 0.24), transparent 100%),
+    radial-gradient(140px 60px at 68% 28px, rgba(99, 102, 241, 0.16), transparent 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(10, 13, 24, 0.95) 100%);
+  color: #f8fafc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.hud-shell[data-compact='true'] {
+  height: 58px !important;
+  max-height: 58px !important;
+  border-radius: 12px !important;
+}
+
+.hud-shell::before,
+.hud-corner-fade-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(147, 197, 253, 0.42) 14%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(147, 197, 253, 0.42) 86%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.hud-shell[data-platform='win11'],
+.hud-shell[data-platform='windows'],
+.hud-shell[data-platform='win11'][data-compact='true'],
+.hud-shell[data-platform='windows'][data-compact='true'] {
+  border-radius: 8px !important;
+}
+
+.hud-shell[data-platform='win10'] {
+  border-radius: 0;
+}
+
+.hud-shell[data-platform='macos'] {
+  border-radius: 20px;
+}
+
+.hud-shell[data-platform='linux'] {
+  border-radius: 14px;
+  background-color: rgba(14, 16, 24, 0.9);
+}
+
+.hud-shell[data-vibrancy='true'] {
+  background-color: rgba(11, 13, 20, 0.44);
+  backdrop-filter: blur(28px) saturate(160%);
+}
+
+.hud-results-list {
+  flex: 0 0 44%;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 8px 10px;
+  scroll-padding-block: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-shell ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.hud-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hud-shell ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+.hud-shell ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.hud-glass-card {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hud-icon-tile:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  transform: scale(1.03);
+}
+
+.hud-preview-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.hud-preview-icon-btn:hover {
+  transform: scale(1.06);
+  filter: brightness(1.12);
+}
+
+.hud-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f1f5f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.hud-shell button:focus-visible,
+.hud-shell input:focus-visible,
+.hud-shell [role='tab']:focus-visible {
+  outline: none;
+}
+
+.hud-shell [role='option']:focus-visible {
+  outline: none;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.hud-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hud-shell[data-reduced-transparency='true'] {
+  background: #0b0d14;
+  background-image: none;
+  opacity: 1;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .hud-shell {
+    background: #0b0d14 !important;
+    background-image: none !important;
+    opacity: 1 !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-shell,
+  .hud-shell * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

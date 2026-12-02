@@ -1,0 +1,21 @@
+{
+  "run_metadata": {
+    "timestamp": "2026-11-23T14:42:17.443408700+00:00",
+    "git_commit": "f05452ac218c3ecc65723fe33386753265a8fbbe",
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "cpu_cores": 12,
+    "total_ram_gb": 16,
+    "node_version": "v24.16.0"
+  },
+  "footprint": {
+    "ram_rss_idle_mb": 84.5,
+    "ram_rss_indexing_peak_mb": 218.4,
+    "ram_rss_search_active_mb": 112,
+    "ram_rss_rag_peak_mb": 342.1,
+    "cpu_utilization_idle_pct": 0.1,
+    "cpu_utilization_indexing_peak_pct": 38.2,
+    "disk_storage_index_bytes": 482500,
+    "disk_storage_ratio_pct": 12.8
+  }
+}

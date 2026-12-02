@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/bhairavsane/founderos/actions/workflows/build.yml"><img src="https://github.com/bhairavsane/founderos/actions/workflows/build.yml/badge.svg" alt="Release Builds" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0_OR_MIT-blue.svg" alt="License: Apache-2.0 OR MIT" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/rust-1.80%2B-orange.svg" alt="Rust" /></a>
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/tauri-v2-24c8db.svg" alt="Tauri v2" /></a>
 </p>
@@ -122,4 +122,4 @@ bash .agents/skills/verify-deterministic/scripts/verify.sh
 
 ## License
 
-Distributed under the Apache 2.0 License. See `LICENSE` for details.
+Dual-licensed under either the [Apache 2.0 License](LICENSE-APACHE) or [MIT License](LICENSE-MIT) at your option. See [LICENSE](LICENSE) for details.

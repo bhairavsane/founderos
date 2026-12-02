@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Deterministic gate. Usage: verify.sh [--fast]   (fast = skip build + audit)
+# Deterministic gate. Usage: verify.sh [--fast] [--perf]   (fast = skip build + audit; perf = 100k release gate)
 # Exit codes: 0 = all gates passed AND all REQUIRE'd gates ran | 1 = a gate failed | 3 = UNVERIFIED
 # (a required gate such as `test` did not run, so "pass" would be a lie).
 # Env: REQUIRE="test"  (comma list; e.g. "lint,typecheck,test")   SKIP_AUDIT=1   STRICT=1 (diff budget fails)
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-FAST=0; [ "${1:-}" = "--fast" ] && FAST=1
+FAST=0; PERF=0
+for arg in "$@"; do
+  [ "$arg" = "--fast" ] && FAST=1
+  [ "$arg" = "--perf" ] && PERF=1
+done
 REQUIRE="${REQUIRE:-test}"
 RESULTS=(); FAILED=0
 rec() { RESULTS+=("$1 $2"); [ "$1" = "FAIL" ] && FAILED=1; return 0; }
@@ -23,6 +27,12 @@ detected=0
 gate file-size  bash "$HERE/check_file_size.sh"
 gate no-bypass  bash "$HERE/check_bypass.sh"
 gate secrets    bash "$HERE/secrets_scan.sh"
+if [ -f scripts/check_gallery_excluded.sh ]; then
+  gate gallery-excluded bash scripts/check_gallery_excluded.sh
+fi
+if [ -f scripts/check_banned_copy.sh ]; then
+  gate banned-copy bash scripts/check_banned_copy.sh
+fi
 
 if [ -n "$PM" ]; then detected=1
   [ -d node_modules ] || { echo "▶ install"; "$PM" install --frozen-lockfile 2>/dev/null || "$PM" install; }
@@ -51,9 +61,14 @@ fi
 
 if [ -f Cargo.toml ]; then detected=1
   if command -v cargo >/dev/null; then
+    if [ -z "${SDKROOT:-}" ] && [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk" ]; then
+      export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
+      export DEVELOPER_DIR="/Library/Developer/CommandLineTools"
+    fi
     gate lint cargo clippy --all-targets -- -D warnings
     gate test cargo test --all
     [ $FAST -eq 0 ] && gate build cargo build --all
+    [ $PERF -eq 1 ] && gate perf cargo test --release -p founderos-storage --test perf_regression_100k -- --ignored --nocapture
   else
     skip cargo "cargo not installed"
   fi

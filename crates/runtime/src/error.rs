@@ -16,4 +16,7 @@ pub enum RuntimeError {
 
     #[error("Serialization error: {0}")]
     Serialization(String),
+
+    #[error("Download cancelled")]
+    DownloadCancelled,
 }

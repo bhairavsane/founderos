@@ -1,7 +1,6 @@
 use crate::dto::*;
 use founderos_domain::{Modality, SearchQuery};
-use founderos_pipeline::{FileScanner, HybridRetriever, IngestionPipeline, IndexingQueue};
-use std::path::Path;
+use founderos_pipeline::HybridRetriever;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -31,21 +30,17 @@ pub async fn search(
         limit: 20,
     };
 
-    let list = retriever.search(&query).await.map_err(|e| e.to_string())?;
-    Ok(list
-        .into_iter()
-        .map(|r| SearchResultDto {
-            id: r.chunk_id.to_string(),
-            asset_id: r.asset_id.to_string(),
-            file_name: r.file_name,
-            file_path: r.file_path,
-            modality: r.modality,
-            snippet: r.snippet,
-            timestamp_or_page: r.timestamp_or_page,
-            score: r.score,
-            match_type: r.match_type,
-        })
-        .collect())
+    let started = std::time::Instant::now();
+    let list = retriever.search(&query).await.map_err(|e| {
+        crate::app_logger::log_event("ERROR", "search", &format!("Search failed: {e}"));
+        e.to_string()
+    })?;
+    crate::app_logger::log_event(
+        "INFO",
+        "search",
+        &format!("Query returned {} hits in {:.0}ms", list.len(), started.elapsed().as_millis()),
+    );
+    Ok(list.into_iter().map(crate::search_commands::map_hit_dto).collect())
 }
 
 #[tauri::command]
@@ -53,7 +48,10 @@ pub async fn ask(
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
     question: String,
 ) -> Result<AskResponsePayload, String> {
-    let rag = founderos_pipeline::RAGService::new(retriever.inner().clone());
+    let adapter = std::sync::Arc::new(founderos_runtime::OllamaChatAdapter::new(
+        crate::OLLAMA_BASE_URL.to_string(),
+    ));
+    let rag = founderos_pipeline::RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
     let grounded = rag.ask(&question).await.map_err(|e| e.to_string())?;
     let citations = grounded
         .citations
@@ -85,95 +83,125 @@ pub async fn ask(
     })
 }
 
-#[tauri::command]
-pub async fn list_assets() -> Result<Vec<String>, String> {
-    Ok(vec![
-        "financial_plan.txt".to_string(),
-        "client_call_10min.wav".to_string(),
-        "dashboard_blue_sidebar.png".to_string(),
-    ])
+fn map_asset_dto(a: founderos_domain::Asset) -> AssetItemDto {
+    let status = match a.status {
+        founderos_domain::AssetStatus::Indexed => "indexed",
+        founderos_domain::AssetStatus::Processing => "processing",
+        founderos_domain::AssetStatus::Failed => "failed",
+        founderos_domain::AssetStatus::Pending => "pending",
+    };
+    AssetItemDto {
+        id: a.id.to_string(),
+        file_name: a.file_name,
+        file_path: a.file_path,
+        mime_type: a.mime_type,
+        file_size: a.file_size,
+        status: status.to_string(),
+        indexed_at: a
+            .indexed_at
+            .unwrap_or(a.modified_at)
+            .format("%Y-%m-%d %H:%M")
+            .to_string(),
+    }
 }
 
 #[tauri::command]
-pub async fn get_model_status() -> Result<ModelStatusPayload, String> {
-    Ok(ModelStatusPayload {
-        ollama_connected: true,
-        embedding_model: "embeddinggemma-2:740m".to_string(),
-        dimension: 768,
-        chat_model: "llama3.2-vision:11b".to_string(),
-        is_chat_multimodal: true,
-        storage_budget_gb: 10.0,
-        storage_used_gb: 1.45,
+pub async fn list_assets(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+) -> Result<Vec<AssetItemDto>, String> {
+    let s = storage.inner().clone();
+    let assets = tokio::task::spawn_blocking(move || s.list_all_assets())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(assets.into_iter().map(map_asset_dto).collect())
+}
+
+#[tauri::command]
+pub async fn list_assets_page(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    offset: usize,
+    limit: usize,
+    search: Option<String>,
+    category: Option<String>,
+    folder_prefix: Option<String>,
+) -> Result<AssetPageDto, String> {
+    let s = storage.inner().clone();
+    let page = tokio::task::spawn_blocking(move || {
+        s.query_assets_page(
+            offset,
+            limit.clamp(1, 200),
+            search.as_deref(),
+            category.as_deref(),
+            folder_prefix.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    Ok(AssetPageDto {
+        items: page.items.into_iter().map(map_asset_dto).collect(),
+        total: page.total,
     })
 }
 
 #[tauri::command]
-pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
-    let manifest = downloader.manifest();
-    let artifacts = [
-        &manifest.embedding_text,
-        &manifest.embedding_projector,
-        &manifest.chat_standard,
-        &manifest.chat_lite,
-    ];
-    let list = artifacts
-        .iter()
-        .map(|a| InstalledModelInfo {
-            name: a.name.clone(),
-            filename: a.filename.clone(),
-            installed: downloader.is_model_installed(&a.filename),
-            size_bytes: a.size_bytes,
-            engine_version: a.engine_version.clone(),
-        })
-        .collect();
-    Ok(list)
-}
-
-#[tauri::command]
-pub async fn download_model(model_name: String) -> Result<String, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
-    let artifact = downloader
-        .manifest()
-        .find_artifact(&model_name)
-        .ok_or_else(|| format!("Unknown model: {model_name}"))?;
-    let path = downloader
-        .simulate_download(artifact, None)
+pub async fn get_library_summary(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+) -> Result<founderos_storage::LibrarySummary, String> {
+    let s = storage.inner().clone();
+    tokio::task::spawn_blocking(move || s.query_library_summary())
         .await
-        .map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().to_string())
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn import_model(source_path: String, model_name: String) -> Result<String, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let models_dir = std::path::PathBuf::from(home).join(".founderos").join("models");
-    let downloader = founderos_runtime::ModelDownloader::new(models_dir);
-    let artifact = downloader
-        .manifest()
-        .find_artifact(&model_name)
-        .ok_or_else(|| format!("Unknown model: {model_name}"))?;
-    let path = downloader
-        .import_offline_model(Path::new(&source_path), artifact)
+pub async fn get_attention_assets(
+    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+) -> Result<Vec<AssetItemDto>, String> {
+    let s = storage.inner().clone();
+    let list = tokio::task::spawn_blocking(move || s.list_attention_assets(100))
+        .await
+        .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().to_string())
+    Ok(list.into_iter().map(map_asset_dto).collect())
 }
 
+pub fn resolve_launch_target(raw_path: &str) -> String {
+    let trimmed = raw_path.trim();
+    if let Some(rest) = trimmed.strip_prefix("notion://page/") {
+        return format!("notion://www.notion.so/{}", rest.trim_start_matches('/'));
+    }
+    if let Some(rest) = trimmed.strip_prefix("tap://") {
+        let host = rest.split('/').next().unwrap_or("notion.so");
+        return format!("https://{host}/");
+    }
+    trimmed.to_string()
+}
 
 #[tauri::command]
 pub async fn open_source_file(file_path: String) -> Result<(), String> {
+    let target = resolve_launch_target(&file_path);
     #[cfg(target_os = "macos")]
-    let status = Command::new("open").arg(&file_path).status();
+    let status = Command::new("open").arg(&target).status();
 
     #[cfg(target_os = "linux")]
-    let status = Command::new("xdg-open").arg(&file_path).status();
+    let status = Command::new("xdg-open").arg(&target).status();
 
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd").args(["/C", "start", &file_path]).status();
+    let status = {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let sanitized: String = target
+            .chars()
+            .filter(|c| !matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '`'))
+            .collect();
+        Command::new("cmd")
+            .args(["/C", "start", "", &sanitized])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+    };
 
     match status {
         Ok(s) if s.success() => Ok(()),
@@ -182,17 +210,14 @@ pub async fn open_source_file(file_path: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-pub async fn index_directory(
-    pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
-    dir_path: String,
-) -> Result<usize, String> {
-    let scanner = FileScanner::default();
-    let files = scanner
-        .scan_directory(Path::new(&dir_path))
-        .map_err(|e| e.to_string())?;
+#[cfg(test)]
+mod tests {
+    use super::resolve_launch_target;
 
-    let queue = IndexingQueue::new(pipeline.inner().clone());
-    queue.process_batch(files, None).await.map_err(|e| e.to_string())
+    #[test]
+    fn resolves_virtual_uris_to_launchable_deep_links() {
+        assert_eq!(resolve_launch_target("notion://page/abc123"), "notion://www.notion.so/abc123");
+        assert_eq!(resolve_launch_target("tap://app.slack.com/1700"), "https://app.slack.com/");
+        assert_eq!(resolve_launch_target("slack://channel?id=C01"), "slack://channel?id=C01");
+    }
 }
-

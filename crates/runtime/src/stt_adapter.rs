@@ -1,0 +1,219 @@
+use crate::error::RuntimeError;
+use crate::stt_manifest::PinnedSttManifest;
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const PARAKEET_EU_LANGS: &[&str] = &[
+    "auto", "en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "uk", "cs", "sk",
+    "bg", "hr", "da", "et", "fi", "el", "hu", "lv", "lt", "mt", "ro", "sl", "sv",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SttEngineKind {
+    ParakeetTdt06bV3,
+    WhisperLargeV3Turbo,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SttStatusPayload {
+    pub active_engine: SttEngineKind,
+    pub parakeet_weights_installed: bool,
+    pub whisper_weights_installed: bool,
+    pub parakeet_binary_found: bool,
+    pub whisper_binary_found: bool,
+    pub reason: Option<String>,
+}
+
+#[async_trait]
+pub trait SttProvider: Send + Sync {
+    async fn transcribe_pcm_i16(
+        &self,
+        samples: &[i16],
+        sample_rate_hz: u32,
+        language_hint: Option<&str>,
+    ) -> Result<String, RuntimeError>;
+}
+
+pub fn is_parakeet_supported_lang(lang: Option<&str>) -> bool {
+    let code = lang.unwrap_or("auto").trim().to_ascii_lowercase();
+    code.is_empty() || PARAKEET_EU_LANGS.contains(&code.as_str())
+}
+
+pub fn select_stt_engine(
+    parakeet_ready: bool,
+    whisper_ready: bool,
+    language_hint: Option<&str>,
+) -> SttEngineKind {
+    if parakeet_ready && is_parakeet_supported_lang(language_hint) {
+        SttEngineKind::ParakeetTdt06bV3
+    } else if whisper_ready {
+        SttEngineKind::WhisperLargeV3Turbo
+    } else if parakeet_ready {
+        SttEngineKind::ParakeetTdt06bV3
+    } else {
+        SttEngineKind::Unavailable
+    }
+}
+
+pub fn encode_pcm16_wav(samples: &[i16], sample_rate_hz: u32) -> Vec<u8> {
+    let data_bytes = (samples.len() * 2) as u32;
+    let mut out = Vec::with_capacity(44 + data_bytes as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&sample_rate_hz.to_le_bytes());
+    out.extend_from_slice(&(sample_rate_hz * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_bytes.to_le_bytes());
+    for &s in samples {
+        out.extend_from_slice(&s.to_le_bytes());
+    }
+    out
+}
+
+pub fn discover_stt_binary(candidates: &[&str]) -> Option<PathBuf> {
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).ok();
+    if let Some(h) = home {
+        let bin_dir = PathBuf::from(h).join(".founderos").join("bin");
+        for name in candidates {
+            let exe = if cfg!(windows) { format!("{name}.exe") } else { (*name).to_string() };
+            let p = bin_dir.join(exe);
+            if p.is_file() { return Some(p); }
+        }
+    }
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        for name in candidates {
+            let exe = if cfg!(windows) { format!("{name}.exe") } else { (*name).to_string() };
+            let p = dir.join(exe);
+            if p.is_file() { return Some(p); }
+        }
+    }
+    None
+}
+
+pub struct LocalSttAdapter {
+    models_dir: PathBuf,
+    manifest: PinnedSttManifest,
+}
+
+impl LocalSttAdapter {
+    pub fn new(models_dir: PathBuf) -> Self {
+        Self { models_dir, manifest: PinnedSttManifest::default() }
+    }
+
+    pub fn status(&self, language_hint: Option<&str>) -> SttStatusPayload {
+        let pk_w = self.manifest.is_parakeet_installed(&self.models_dir);
+        let wh_w = self.manifest.is_whisper_installed(&self.models_dir);
+        let pk_b = discover_stt_binary(&["sherpa-onnx-offline", "sherpa-onnx"]).is_some();
+        let wh_b = discover_stt_binary(&["whisper-cli", "whisper-cpp", "main"]).is_some();
+        let active = select_stt_engine(pk_w && pk_b, wh_w && wh_b, language_hint);
+        let reason = match active {
+            SttEngineKind::Unavailable => Some("Install Parakeet-TDT-0.6B-v3 (or Whisper Turbo) weights and runtime binary in Models & settings.".to_string()),
+            _ => None,
+        };
+        SttStatusPayload {
+            active_engine: active,
+            parakeet_weights_installed: pk_w,
+            whisper_weights_installed: wh_w,
+            parakeet_binary_found: pk_b,
+            whisper_binary_found: wh_b,
+            reason,
+        }
+    }
+
+    fn run_cli_no_window(bin: &Path, args: &[String]) -> Result<String, RuntimeError> {
+        let mut cmd = Command::new(bin);
+        cmd.args(args);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let out = cmd.output().map_err(|e| RuntimeError::Embedding(format!("STT process failed: {e}")))?;
+        if !out.status.success() {
+            return Err(RuntimeError::Embedding(format!("STT exit {}", out.status)));
+        }
+        let text = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('{'))
+            .collect::<Vec<_>>()
+            .join(" ");
+        Ok(text.trim().to_string())
+    }
+}
+
+#[async_trait]
+impl SttProvider for LocalSttAdapter {
+    async fn transcribe_pcm_i16(&self, samples: &[i16], sample_rate_hz: u32, language_hint: Option<&str>) -> Result<String, RuntimeError> {
+        if samples.is_empty() { return Ok(String::new()); }
+        let st = self.status(language_hint);
+        let wav_path = std::env::temp_dir().join(format!("founderos_stt_{}.wav", uuid::Uuid::new_v4()));
+        std::fs::write(&wav_path, encode_pcm16_wav(samples, sample_rate_hz))
+            .map_err(|e| RuntimeError::Embedding(format!("WAV write failed: {e}")))?;
+        let wav_str = wav_path.to_string_lossy().to_string();
+        let res = match st.active_engine {
+            SttEngineKind::ParakeetTdt06bV3 => {
+                let bin = discover_stt_binary(&["sherpa-onnx-offline", "sherpa-onnx"])
+                    .ok_or_else(|| RuntimeError::Embedding("sherpa-onnx-offline binary not found".into()))?;
+                let args = vec![
+                    format!("--tokens={}", self.models_dir.join(&self.manifest.parakeet_tokens.filename).display()),
+                    format!("--encoder={}", self.models_dir.join(&self.manifest.parakeet_encoder.filename).display()),
+                    format!("--decoder={}", self.models_dir.join(&self.manifest.parakeet_decoder.filename).display()),
+                    format!("--joiner={}", self.models_dir.join(&self.manifest.parakeet_joiner.filename).display()),
+                    "--model-type=nemo_transducer".to_string(),
+                    wav_str,
+                ];
+                tokio::task::spawn_blocking(move || Self::run_cli_no_window(&bin, &args)).await
+                    .map_err(|e| RuntimeError::Embedding(e.to_string()))?
+            }
+            SttEngineKind::WhisperLargeV3Turbo => {
+                let bin = discover_stt_binary(&["whisper-cli", "whisper-cpp", "main"])
+                    .ok_or_else(|| RuntimeError::Embedding("whisper-cli binary not found".into()))?;
+                let lang = language_hint.unwrap_or("auto").to_string();
+                let args = vec![
+                    "-m".into(), self.models_dir.join(&self.manifest.whisper_turbo.filename).to_string_lossy().to_string(),
+                    "-f".into(), wav_str, "-nt".into(), "-l".into(), lang,
+                ];
+                tokio::task::spawn_blocking(move || Self::run_cli_no_window(&bin, &args)).await
+                    .map_err(|e| RuntimeError::Embedding(e.to_string()))?
+            }
+            SttEngineKind::Unavailable => Err(RuntimeError::Embedding("No local STT engine ready".into())),
+        };
+        let _ = std::fs::remove_file(&wav_path);
+        res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefers_parakeet_for_eu_and_falls_back_to_whisper_for_non_eu() {
+        assert_eq!(select_stt_engine(true, true, Some("en")), SttEngineKind::ParakeetTdt06bV3);
+        assert_eq!(select_stt_engine(true, true, Some("de")), SttEngineKind::ParakeetTdt06bV3);
+        assert_eq!(select_stt_engine(true, true, Some("ja")), SttEngineKind::WhisperLargeV3Turbo);
+        assert_eq!(select_stt_engine(false, true, Some("en")), SttEngineKind::WhisperLargeV3Turbo);
+        assert_eq!(select_stt_engine(false, false, Some("en")), SttEngineKind::Unavailable);
+    }
+
+    #[test]
+    fn encodes_valid_16k_mono_pcm_wav_header() {
+        let wav = encode_pcm16_wav(&[100, -100, 0], 16_000);
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(wav.len(), 44 + 6);
+    }
+}

@@ -1,0 +1,51 @@
+import { useCallback, useEffect, useState } from 'react';
+import { DetectorSnapshot } from '../types/meeting';
+import {
+  dismissMeetingPrompt,
+  getMeetingDetectorStatus,
+  IDLE_DETECTOR_SNAPSHOT,
+  incinerateLastMinute,
+  listenToMeetingDetector,
+  startMeetingRecording,
+  stopMeetingRecording,
+} from '../services/meetingApi';
+
+export function useMeetingDetector() {
+  const [detector, setDetector] = useState<DetectorSnapshot>(IDLE_DETECTOR_SNAPSHOT);
+
+  useEffect(() => {
+    void getMeetingDetectorStatus().then(setDetector);
+    let unsub: (() => void) | undefined;
+    void listenToMeetingDetector(setDetector).then((fn) => { unsub = fn; });
+    return () => { if (unsub) unsub(); };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'Backspace' && detector.phase === 'recording') {
+        e.preventDefault();
+        void incinerateLastMinute();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detector.phase]);
+
+  const startNotes = useCallback(() => {
+    void startMeetingRecording().then((next) => { if (next) setDetector(next); });
+  }, []);
+
+  const dismissPrompt = useCallback(() => {
+    void dismissMeetingPrompt().then((next) => { if (next) setDetector(next); });
+  }, []);
+
+  const wipeLast60s = useCallback(() => {
+    void incinerateLastMinute();
+  }, []);
+
+  const stopNotes = useCallback(() => {
+    void stopMeetingRecording();
+  }, []);
+
+  return { detector, startNotes, dismissPrompt, wipeLast60s, stopNotes };
+}

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use tokio::sync::mpsc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DownloadProgress {
     pub model_name: String,
     pub downloaded_bytes: u64,
@@ -39,7 +40,11 @@ impl ModelDownloader {
     }
 
     pub fn is_model_installed(&self, filename: &str) -> bool {
-        self.models_dir.join(filename).exists()
+        let path = self.models_dir.join(filename);
+        path.exists()
+            && std::fs::metadata(&path)
+                .map(|m| m.len() > 1024)
+                .unwrap_or(false)
     }
 
     pub fn get_model_path(&self, filename: &str) -> Option<PathBuf> {
@@ -52,8 +57,9 @@ impl ModelDownloader {
     }
 
     pub fn verify_file_sha256(path: &Path, expected_sha256: &str) -> Result<bool, RuntimeError> {
-        let mut file = std::fs::File::open(path)
-            .map_err(|e| RuntimeError::Embedding(format!("Failed to open file for checksum: {e}")))?;
+        let mut file = std::fs::File::open(path).map_err(|e| {
+            RuntimeError::Embedding(format!("Failed to open file for checksum: {e}"))
+        })?;
         let mut hasher = Sha256::new();
         let mut buffer = [0u8; 64 * 1024];
 
@@ -78,7 +84,10 @@ impl ModelDownloader {
         artifact: &ModelArtifact,
     ) -> Result<PathBuf, RuntimeError> {
         if !source_path.exists() {
-            return Err(RuntimeError::Embedding(format!("Source path does not exist: {:?}", source_path)));
+            return Err(RuntimeError::Embedding(format!(
+                "Source path does not exist: {:?}",
+                source_path
+            )));
         }
 
         let is_valid = Self::verify_file_sha256(source_path, &artifact.expected_sha256)?;
@@ -89,6 +98,12 @@ impl ModelDownloader {
             )));
         }
 
+        if !self.models_dir.exists() {
+            std::fs::create_dir_all(&self.models_dir).map_err(|e| {
+                RuntimeError::Embedding(format!("Failed to create models dir: {e}"))
+            })?;
+        }
+
         let target_path = self.models_dir.join(&artifact.filename);
         std::fs::copy(source_path, &target_path)
             .map_err(|e| RuntimeError::Embedding(format!("Failed to copy model: {e}")))?;
@@ -96,11 +111,39 @@ impl ModelDownloader {
         Ok(target_path)
     }
 
+    pub async fn download_file(
+        &self,
+        artifact: &ModelArtifact,
+        progress_tx: Option<mpsc::UnboundedSender<DownloadProgress>>,
+        cancel_rx: tokio::sync::watch::Receiver<bool>,
+    ) -> Result<PathBuf, RuntimeError> {
+        if !self.models_dir.exists() {
+            std::fs::create_dir_all(&self.models_dir).map_err(|e| {
+                RuntimeError::Embedding(format!("Failed to create models dir: {e}"))
+            })?;
+        }
+        let target_path = self.models_dir.join(&artifact.filename);
+        crate::parallel_downloader::download_parallel(
+            artifact,
+            &target_path,
+            progress_tx,
+            cancel_rx,
+        )
+        .await
+    }
+
+    #[cfg(test)]
     pub async fn simulate_download(
         &self,
         artifact: &ModelArtifact,
         progress_tx: Option<mpsc::UnboundedSender<DownloadProgress>>,
     ) -> Result<PathBuf, RuntimeError> {
+        if !self.models_dir.exists() {
+            std::fs::create_dir_all(&self.models_dir).map_err(|e| {
+                RuntimeError::Embedding(format!("Failed to create models dir: {e}"))
+            })?;
+        }
+
         let target_path = self.models_dir.join(&artifact.filename);
         let total = artifact.size_bytes;
 
@@ -114,14 +157,18 @@ impl ModelDownloader {
                     total_bytes: total,
                     percentage: pct,
                     speed_mbps: 45.2,
-                    status: if step == 10 { "complete".into() } else { "downloading".into() },
+                    status: if step == 10 {
+                        "complete".into()
+                    } else {
+                        "downloading".into()
+                    },
                 });
             }
             tokio::time::sleep(tokio::time::Duration::from_millis(5)).await;
         }
 
-        // Write marker file for offline tests
-        std::fs::write(&target_path, b"FOUNDEROS_GGUF_MOCK_WEIGHTS")
+        // Write test weights for unit tests
+        std::fs::write(&target_path, vec![0u8; 2048])
             .map_err(|e| RuntimeError::Embedding(format!("Failed to save weights: {e}")))?;
 
         Ok(target_path)
@@ -134,14 +181,18 @@ mod tests {
 
     #[tokio::test]
     async fn test_model_downloader_manifest_and_simulation() {
-        let temp_dir = std::env::temp_dir().join(format!("founderos_models_{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("founderos_models_{}", std::process::id()));
         let downloader = ModelDownloader::new(temp_dir.clone());
 
         let artifact = downloader.manifest().embedding_text.clone();
-        assert_eq!(artifact.filename, "embeddinggemma-2-740m-q8_0.gguf");
+        assert_eq!(artifact.filename, "embeddinggemma-2-q8_0.gguf");
 
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let path = downloader.simulate_download(&artifact, Some(tx)).await.unwrap();
+        let path = downloader
+            .simulate_download(&artifact, Some(tx))
+            .await
+            .unwrap();
 
         assert!(path.exists());
         assert!(downloader.is_model_installed(&artifact.filename));

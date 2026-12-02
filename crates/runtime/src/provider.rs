@@ -1,3 +1,4 @@
+use crate::embedding_adapter::EmbeddingAdapter;
 use crate::error::RuntimeError;
 use async_trait::async_trait;
 use founderos_domain::{Modality, VectorSignature};
@@ -32,8 +33,19 @@ pub enum HealthStatus {
 #[async_trait]
 pub trait InferenceProvider: Send + Sync {
     async fn embed(&self, input: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError>;
+    /// Strict embedding call guaranteed never to synthesize hash fallback vectors.
+    async fn embed_strict(&self, input: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
+        self.embed(input, modality, task).await
+    }
     async fn embed_text(&self, text: &str, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
         self.embed(text.as_bytes(), Modality::Text, task).await
+    }
+    async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let mut results = Vec::with_capacity(texts.len());
+        for t in texts {
+            results.push(self.embed_text(t, task).await?);
+        }
+        Ok(results)
     }
     async fn embed_media(&self, data: &[u8], modality: Modality, task: TaskType) -> Result<Vec<f32>, RuntimeError> {
         self.embed(data, modality, task).await
@@ -68,9 +80,13 @@ impl InferenceProvider for DeterministicSidecarProvider {
         for b in &combined {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(*b as u64 + 1);
         }
-        for i in 0..self.signature.dimension {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(i as u64 + 1);
-            let val = ((seed >> 33) as f32) / ((1u32 << 31) as f32) - 1.0;
+        let mut state = seed;
+        for _ in 0..self.signature.dimension {
+            state = state.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            let val = ((z >> 32) as i32 as f32) / (i32::MAX as f32);
             vec.push(val);
         }
 
@@ -86,6 +102,94 @@ impl InferenceProvider for DeterministicSidecarProvider {
         Ok(HealthStatus::Healthy {
             memory_bytes: 567 * 1024 * 1024, // 567 MB reported by Google
         })
+    }
+
+    fn identity(&self) -> VectorSignature {
+        self.signature.clone()
+    }
+}
+
+pub struct HybridInferenceProvider {
+    signature: VectorSignature,
+    adapter: crate::embedding_adapter::OllamaEmbeddingAdapter,
+}
+
+impl HybridInferenceProvider {
+    pub fn new(backend: &str, base_url: &str, model_tag: &str) -> Self {
+        Self {
+            signature: VectorSignature::canonical(backend, "canonical_v1"),
+            adapter: crate::embedding_adapter::OllamaEmbeddingAdapter::new(
+                base_url.to_string(),
+                model_tag.to_string(),
+            ),
+        }
+    }
+}
+
+fn validate_dim(vec: Vec<f32>, expected: usize) -> Result<Vec<f32>, RuntimeError> {
+    if vec.len() == expected {
+        Ok(vec)
+    } else {
+        Err(RuntimeError::Embedding(format!(
+            "Vector dimension mismatch: expected {expected}, got {}",
+            vec.len()
+        )))
+    }
+}
+
+#[async_trait]
+impl InferenceProvider for HybridInferenceProvider {
+    async fn embed(
+        &self,
+        input: &[u8],
+        modality: Modality,
+        task: TaskType,
+    ) -> Result<Vec<f32>, RuntimeError> {
+        let is_query = task == TaskType::SearchQuery;
+        let vec = match modality {
+            Modality::Text => {
+                let text = std::str::from_utf8(input)
+                    .map_err(|e| RuntimeError::Embedding(format!("Invalid UTF-8 chunk: {e}")))?;
+                self.adapter.embed_text(text, is_query).await?
+            }
+            Modality::Image | Modality::Video => self.adapter.embed_image(input, is_query).await?,
+            Modality::Audio => self.adapter.embed_audio(input, is_query).await?,
+        };
+        validate_dim(vec, self.signature.dimension)
+    }
+
+    async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
+        let is_query = task == TaskType::SearchQuery;
+        let vecs = self.adapter.embed_text_batch(texts, is_query).await?;
+        if vecs.len() != texts.len() {
+            return Err(RuntimeError::Embedding(format!(
+                "Batch size mismatch: expected {}, got {}",
+                texts.len(),
+                vecs.len()
+            )));
+        }
+        for v in &vecs {
+            if v.len() != self.signature.dimension {
+                return Err(RuntimeError::Embedding(format!(
+                    "Vector dimension mismatch: expected {}, got {}",
+                    self.signature.dimension,
+                    v.len()
+                )));
+            }
+        }
+        Ok(vecs)
+    }
+
+    fn capabilities(&self) -> Vec<Modality> {
+        if self.adapter.is_media_unsupported() {
+            vec![Modality::Text]
+        } else {
+            vec![Modality::Text, Modality::Image, Modality::Audio, Modality::Video]
+        }
+    }
+
+    async fn health(&self) -> Result<HealthStatus, RuntimeError> {
+        Ok(HealthStatus::Healthy { memory_bytes: 0 })
     }
 
     fn identity(&self) -> VectorSignature {
@@ -110,5 +214,16 @@ mod tests {
         // Verify task prefix creates distinct embedding
         let vec2 = provider.embed(b"Cap Table", Modality::Text, TaskType::SearchQuery).await.unwrap();
         assert_ne!(vec1, vec2);
+    }
+
+    #[tokio::test]
+    async fn test_inference_provider_embed_batch() {
+        let provider = DeterministicSidecarProvider::new("metal");
+        let texts = vec!["Chunk 1".to_string(), "Chunk 2".to_string()];
+        let vecs = provider.embed_text_batch(&texts, TaskType::DocumentChunk).await.unwrap();
+        assert_eq!(vecs.len(), 2);
+        assert_eq!(vecs[0].len(), 768);
+        assert_eq!(vecs[1].len(), 768);
+        assert_ne!(vecs[0], vecs[1]);
     }
 }

@@ -1,10 +1,9 @@
 use crate::error::PipelineError;
 use std::path::Path;
-use std::process::Command;
 
 #[derive(Debug, Clone)]
 pub struct ParsedPage {
-    pub page_number: usize,
+    pub page_number: Option<u32>,
     pub text: String,
 }
 
@@ -34,14 +33,30 @@ impl DocumentParser {
         let pages = match ext.as_str() {
             "docx" => self.parse_docx(path)?,
             "pptx" => self.parse_pptx(path)?,
+            "xlsx" => crate::zip_xlsx::extract_xlsx_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "ods" => crate::zip_xlsx::extract_ods_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "odt" => crate::zip_xlsx::extract_odt_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "key" | "pages" | "numbers" => crate::zip_containers::extract_iwork_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "fig" => crate::zip_containers::extract_fig_pages(&std::fs::read(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "vtt" | "srt" => crate::structured_formats::parse_vtt_srt(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "ics" => crate::structured_formats::parse_ics(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "ipynb" => crate::structured_formats::parse_ipynb(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "excalidraw" => crate::structured_formats::parse_excalidraw(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?)?,
+            "drawio" => crate::structured_formats::parse_drawio(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "eml" => crate::mail_parser::parse_eml(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
+            "mbox" => crate::mail_parser::parse_mbox(&std::fs::read_to_string(path).map_err(|e| PipelineError::Extraction(e.to_string()))?),
             "pdf" => self.parse_pdf(path)?,
             _ => {
-                let content = std::fs::read_to_string(path)
+                if has_binary_header(path)? {
+                    return Ok(ParsedDocument { file_name: name, pages: vec![] });
+                }
+                let bytes = std::fs::read(path)
                     .map_err(|e| PipelineError::Extraction(e.to_string()))?;
-                vec![ParsedPage {
-                    page_number: 1,
-                    text: content,
-                }]
+                if is_minified_blob(&bytes) {
+                    return Ok(ParsedDocument { file_name: name, pages: vec![] });
+                }
+                let content = String::from_utf8_lossy(&bytes).into_owned();
+                vec![ParsedPage { page_number: None, text: content }]
             }
         };
 
@@ -52,164 +67,49 @@ impl DocumentParser {
     }
 
     pub fn parse_docx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
-        let output = Command::new("unzip")
-            .args(["-p", path.to_str().unwrap_or_default(), "word/document.xml"])
-            .output()
-            .map_err(|e| PipelineError::Extraction(format!("Failed to unzip docx: {e}")))?;
-
-        if !output.status.success() {
-            return Err(PipelineError::Extraction("Not a valid DOCX archive".into()));
-        }
-
-        let raw_xml = String::from_utf8_lossy(&output.stdout);
-        let text = extract_text_from_xml(&raw_xml);
-
-        Ok(vec![ParsedPage {
-            page_number: 1,
-            text,
-        }])
+        let bytes = std::fs::read(path)
+            .map_err(|e| PipelineError::Extraction(format!("Failed to read docx: {e}")))?;
+        crate::zip_office::extract_docx_pages(&bytes)
     }
 
     pub fn parse_pptx(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
-        let list_output = Command::new("unzip")
-            .args(["-l", path.to_str().unwrap_or_default()])
-            .output()
+        let bytes = std::fs::read(path)
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pptx: {e}")))?;
-
-        if !list_output.status.success() {
-            return Err(PipelineError::Extraction("Not a valid PPTX archive".into()));
-        }
-
-        let list_str = String::from_utf8_lossy(&list_output.stdout);
-        let mut slide_files: Vec<String> = list_str
-            .lines()
-            .filter_map(|l| {
-                let parts: Vec<&str> = l.split_whitespace().collect();
-                parts
-                    .last()
-                    .filter(|p| p.starts_with("ppt/slides/slide") && p.ends_with(".xml"))
-                    .map(|p| p.to_string())
-            })
-            .collect();
-        slide_files.sort();
-
-        let mut pages = Vec::new();
-        for (idx, slide) in slide_files.iter().enumerate() {
-            if let Ok(out) = Command::new("unzip")
-                .args(["-p", path.to_str().unwrap_or_default(), slide])
-                .output()
-            {
-                if out.status.success() {
-                    let xml = String::from_utf8_lossy(&out.stdout);
-                    let text = extract_text_from_xml(&xml);
-                    pages.push(ParsedPage {
-                        page_number: idx + 1,
-                        text,
-                    });
-                }
-            }
-        }
-
-        if pages.is_empty() {
-            pages.push(ParsedPage {
-                page_number: 1,
-                text: String::new(),
-            });
-        }
-
-        Ok(pages)
+        crate::zip_office::extract_pptx_pages(&bytes)
     }
 
     pub fn parse_pdf(&self, path: &Path) -> Result<Vec<ParsedPage>, PipelineError> {
         let bytes = std::fs::read(path)
             .map_err(|e| PipelineError::Extraction(format!("Failed to read pdf: {e}")))?;
-
-        let content = String::from_utf8_lossy(&bytes);
-        let mut pages = Vec::new();
-        let page_splits: Vec<&str> = content.split("/Type /Page\n").collect();
-
-        if page_splits.len() > 1 {
-            for (idx, slice) in page_splits.iter().skip(1).enumerate() {
-                let text = extract_pdf_stream_text(slice);
-                pages.push(ParsedPage {
-                    page_number: idx + 1,
-                    text,
-                });
-            }
-        } else {
-            let text = extract_pdf_stream_text(&content);
-            pages.push(ParsedPage {
-                page_number: 1,
-                text,
-            });
-        }
-
-        Ok(pages)
+        crate::pdf_parser::parse_pdf_bytes(&bytes)
     }
 }
 
-fn extract_text_from_xml(xml: &str) -> String {
-    let mut text = String::new();
-    let mut in_tag = false;
-
-    for ch in xml.chars() {
-        if ch == '<' {
-            in_tag = true;
-        } else if ch == '>' {
-            in_tag = false;
-        } else if !in_tag {
-            text.push(ch);
-        }
-    }
-    text.split_whitespace().collect::<Vec<&str>>().join(" ")
+fn has_binary_header(path: &Path) -> Result<bool, PipelineError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| PipelineError::Extraction(e.to_string()))?;
+    let mut buf = [0u8; 1024];
+    let n = file.read(&mut buf).map_err(|e| PipelineError::Extraction(e.to_string()))?;
+    Ok(buf[..n].contains(&0))
 }
 
-fn extract_pdf_stream_text(stream: &str) -> String {
-    let mut extracted = Vec::new();
-    let mut inside_paren = false;
-    let mut current = String::new();
-
-    for ch in stream.chars() {
-        if ch == '(' && !inside_paren {
-            inside_paren = true;
-            current.clear();
-        } else if ch == ')' && inside_paren {
-            inside_paren = false;
-            if current.len() > 1 {
-                extracted.push(current.clone());
-            }
-        } else if inside_paren {
-            current.push(ch);
-        }
-    }
-
-    if extracted.is_empty() {
-        stream
-            .lines()
-            .filter(|l| !l.starts_with('/') && !l.starts_with('%') && l.len() > 3)
-            .take(20)
-            .collect::<Vec<&str>>()
-            .join(" ")
-    } else {
-        extracted.join(" ")
-    }
+fn is_minified_blob(bytes: &[u8]) -> bool {
+    bytes.len() > 32 * 1024 && !bytes[..4096.min(bytes.len())].contains(&b'\n')
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_extract_text_from_xml() {
         let xml = "<w:p><w:r><w:t>Hello FounderOS Team!</w:t></w:r></w:p>";
-        let text = extract_text_from_xml(xml);
+        let text = crate::zip_office::extract_text_from_xml(xml);
         assert_eq!(text, "Hello FounderOS Team!");
     }
 
     #[test]
     fn test_extract_pdf_stream_text() {
         let stream = "BT /F1 12 Tf (Confidential Cap Table) Tj (Total Valuation: $20M) Tj ET";
-        let text = extract_pdf_stream_text(stream);
+        let text = crate::pdf_parser::extract_pdf_stream_text(stream);
         assert!(text.contains("Confidential Cap Table"));
         assert!(text.contains("Total Valuation: $20M"));
     }

@@ -1,182 +1,225 @@
-import React, { useState } from 'react';
-import { CitationItem } from '../types';
-import { Sparkles, ExternalLink } from './Icons';
-import { askFounderOS, openSourceFile } from '../services/api';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { askStream, cancelAsk, openSourceFile } from '../services/api';
+import { SplitTokenBuffer } from '../services/citationParser.ts';
+import { buildAskHistory, listPinnedMemories, pinMemoryItem, unpinMemoryItem } from '../services/memoryApi';
+import { ClipboardItem, ModelConfigState } from '../types';
+import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
+import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
+import { AskInputBar } from './ask/AskInputBar';
+import { PinnedMemoryStrip } from './ask/PinnedMemoryStrip';
+import { FounderOSMark } from './Icons';
+import { Button, Toast } from './ui';
+import { ChatHealthPill } from './ui/ChatHealthPill';
 
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'assistant';
-  text: string;
-  citations?: CitationItem[];
+interface AskFounderOSProps {
+  initialQuery?: string;
+  modelStatus?: ModelConfigState | null;
+  onModelChange?: () => void;
+  onNavigateToSearch?: (query: string) => void;
 }
 
-export const AskFounderOS: React.FC = () => {
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'm1',
-      sender: 'user',
-      text: 'What did Xerophylla agree to in our meeting and what was the quote?',
-    },
-    {
-      id: 'm2',
+export const AskFounderOS: React.FC<AskFounderOSProps> = ({
+  initialQuery = '',
+  modelStatus = null,
+  onModelChange,
+  onNavigateToSearch,
+}) => {
+  const [input, setInput] = useState(initialQuery);
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pinnedMemories, setPinnedMemories] = useState<ClipboardItem[]>([]);
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const refreshPins = useCallback(() => {
+    listPinnedMemories().then(setPinnedMemories).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshPins();
+  }, [refreshPins]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+  }, [messages.length]);
+
+  useEffect(() => {
+    if (initialQuery && initialQuery !== input) {
+      setInput(initialQuery);
+    }
+  }, [initialQuery]);
+
+  const handleSend = async (_forceAsk = false, queryOverride?: string) => {
+    const trimmed = (queryOverride ?? input).trim();
+    if (!trimmed || activeRequestId) return;
+
+    const reqId = `req-${Date.now()}`;
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: trimmed };
+    const botMsg: ChatMessage = {
+      id: reqId,
       sender: 'assistant',
-      text: 'During the 10-minute client discussion, Xerophylla Corp agreed to contract pricing of $43,820 after final scope review.',
-      citations: [
-        {
-          fileName: 'client_call_10min.wav',
-          filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-          citationType: 'derived',
-          evidence: 'Whisper STT lexical index matching $43,820',
-          timestampOrPage: '07:20 - 07:50',
-        },
-        {
-          fileName: 'client_call_10min.wav',
-          filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-          citationType: 'native',
-          evidence: '768-d acoustic segment vector alignment for contract terms',
-          timestampOrPage: '07:20 - 07:50',
-        },
-      ],
-    },
-  ]);
+      text: '',
+      sources: [],
+      isStreaming: true,
+      modelUsed: modelStatus?.chatModel,
+    };
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-    const q = input;
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text: q };
-    setMessages((prev) => [...prev, userMsg]);
+    const history = buildAskHistory(messages);
+    setMessages((prev) => [...prev, userMsg, botMsg]);
     setInput('');
-    setLoading(true);
+    setActiveRequestId(reqId);
 
-    try {
-      const res = await askFounderOS(q);
-      const botMsg: ChatMessage = {
-        id: `b-${Date.now()}`,
-        sender: 'assistant',
-        text: res.answer,
-        citations: res.citations,
-      };
-      setMessages((prev) => [...prev, botMsg]);
-    } finally {
-      setLoading(false);
+    const tokenBuffer = new SplitTokenBuffer();
+
+    await askStream(reqId, trimmed, (event) => {
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== reqId) return m;
+          switch (event.type) {
+            case 'sources':
+              return { ...m, sources: event.chunks };
+            case 'status':
+              return {
+                ...m,
+                modelUsed: event.model,
+                usedFallback: event.usedFallback,
+                warning: event.warning ?? null,
+              };
+            case 'flash':
+              return { ...m, flash: { summary: event.summary, facts: event.facts } };
+            case 'token': {
+              const processed = tokenBuffer.processToken(event.text);
+              return { ...m, text: m.text + processed };
+            }
+            case 'done': {
+              const remaining = tokenBuffer.flush();
+              return { ...m, text: m.text + remaining, isStreaming: false };
+            }
+            case 'error':
+              return {
+                ...m,
+                text: m.text ? `${m.text}\n\n[Error: ${event.message}]` : `Error: ${event.message}`,
+                isStreaming: false,
+              };
+            default:
+              return m;
+          }
+        })
+      );
+
+      if (event.type === 'done' || event.type === 'error') {
+        setActiveRequestId(null);
+      }
+    }, modelStatus?.chatModel, history);
+  };
+
+  const handleNewChat = async () => {
+    if (activeRequestId) {
+      await cancelAsk(activeRequestId);
+      setActiveRequestId(null);
+    }
+    setMessages([]);
+    setInput('');
+  };
+
+  const handlePinAnswer = async (msg: ChatMessage) => {
+    const saved = await pinMemoryItem(msg.text.slice(0, 800), 'Ask AI');
+    if (saved) {
+      refreshPins();
+      setToastMsg({ text: 'Pinned answer to context memory.', variant: 'success' });
     }
   };
 
+  const handleUnpin = async (id: string) => {
+    await unpinMemoryItem(id);
+    refreshPins();
+  };
+
+  const handleCancel = async () => {
+    if (activeRequestId) {
+      await cancelAsk(activeRequestId);
+      setActiveRequestId(null);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === activeRequestId ? { ...m, isStreaming: false } : m))
+      );
+    }
+  };
+
+  const isZeroState = messages.length === 0;
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100vh', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Ask FounderOS</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
-          Conversational intelligence grounded in private company documents and media.
-        </p>
+    <div style={{ padding: '28px 40px', maxWidth: '860px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <FounderOSMark size={22} />
+          <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+            Ask AI
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {!isZeroState && onNavigateToSearch && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const lastUser = [...messages].reverse().find((m) => m.sender === 'user');
+                if (lastUser) onNavigateToSearch(lastUser.text);
+              }}
+            >
+              View in Search
+            </Button>
+          )}
+          {!isZeroState && (
+            <Button size="sm" variant="secondary" onClick={handleNewChat}>
+              New chat
+            </Button>
+          )}
+          <ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={onModelChange} />
+        </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingRight: '8px' }}>
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            style={{
-              alignSelf: m.sender === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '85%',
-              background: m.sender === 'user' ? '#1e293b' : 'var(--card)',
-              border: '1px solid var(--border)',
-              borderRadius: '8px',
-              padding: '16px 20px',
-            }}
-          >
-            <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)' }}>{m.text}</div>
+      <PinnedMemoryStrip memories={pinnedMemories} onUnpin={handleUnpin} />
 
-            {m.citations && m.citations.length > 0 && (
-              <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginBottom: '8px' }}>
-                  Sources & Evidence:
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {m.citations.map((c, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '11px',
-                        background: '#0e111a',
-                        padding: '6px 10px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{
-                          padding: '1px 6px',
-                          borderRadius: '3px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          background: c.citationType === 'native' ? '#065f46' : '#78350f',
-                          color: c.citationType === 'native' ? '#34d399' : '#fde68a',
-                          textTransform: 'uppercase',
-                        }}>
-                          {c.citationType}
-                        </span>
-                        <span style={{ color: 'var(--text)', fontWeight: 500 }}>{c.fileName}</span>
-                        {c.timestampOrPage && <span style={{ color: 'var(--muted)' }}>({c.timestampOrPage})</span>}
-                        <span style={{ color: 'var(--muted)' }}>— {c.evidence}</span>
-                      </div>
-                      <button
-                        onClick={() => openSourceFile(c.filePath)}
-                        style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                      >
-                        <ExternalLink size={12} />
-                      </button>
-
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+      {isZeroState ? (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '24px', minHeight: 0 }}>
+          <div style={{ textAlign: 'center', marginBottom: '4px' }}>
+            <h1 style={{ fontSize: '30px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.025em', margin: '0 0 8px' }}>
+              What do you want to know?
+            </h1>
+            <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: 0 }}>
+              Grounded answers synthesized strictly from your indexed documents, resumes, and notes.
+            </p>
           </div>
-        ))}
-      </div>
-
-      <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="Ask FounderOS about meetings, decisions, financial numbers, or designs..."
-          style={{
-            flex: 1,
-            background: 'var(--card)',
-            border: '1px solid var(--border)',
-            borderRadius: '6px',
-            padding: '12px 16px',
-            color: 'var(--text)',
-            fontSize: '14px',
-            outline: 'none',
-          }}
-        />
-        <button
-          onClick={handleSend}
-          style={{
-            padding: '0 20px',
-            background: '#2563eb',
-            border: 'none',
-            borderRadius: '6px',
-            color: '#fff',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <Sparkles size={16} />
-          Ask
-        </button>
-      </div>
+          <AskInputBar
+            value={input}
+            onChange={setInput}
+            onSubmit={() => handleSend(false)}
+            onCancel={handleCancel}
+            isStreaming={Boolean(activeRequestId)}
+          />
+          <AskPromptSuggestions onSelectPrompt={(p) => handleSend(true, p)} />
+        </div>
+      ) : (
+        <>
+          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '22px', paddingRight: '8px', minHeight: 0 }}>
+            {messages.map((m) => (
+              <ChatMessageBubble key={m.id} message={m} onOpenSource={openSourceFile} onPinAnswer={handlePinAnswer} />
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+          <div style={{ marginTop: '16px', paddingTop: '10px' }}>
+            <AskInputBar
+              value={input}
+              onChange={setInput}
+              onSubmit={() => handleSend(false)}
+              onCancel={handleCancel}
+              isStreaming={Boolean(activeRequestId)}
+            />
+          </div>
+        </>
+      )}
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

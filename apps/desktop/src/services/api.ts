@@ -1,8 +1,35 @@
-import { SearchResultItem, AssetItem, ModelConfigState, CitationItem, Modality } from '../types';
+import {
+  SearchResultItem,
+  AssetItem,
+  CitationItem,
+  Modality,
+  AskStreamEvent,
+  IndexingProgress,
+  SearchStreamEvent,
+  BoundedPreviewResult,
+} from '../types';
+export {
+  fetchModelStatus,
+  setPreferredChatModel,
+  fetchStartupStatus,
+  listenToStartupStatus,
+  listInstalledModels,
+  listenToDownloadProgress,
+  downloadModel,
+  cancelDownload,
+  importOfflineModel,
+  type InstalledModelInfo,
+  type DownloadProgress,
+} from './modelApi';
 
 let tauriInvoke: (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null = null;
 
+export function isTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
 async function getInvoke() {
+  if (!isTauri()) return null;
   if (tauriInvoke) return tauriInvoke;
   try {
     const tauri = await import('@tauri-apps/api/core');
@@ -15,106 +42,40 @@ async function getInvoke() {
 
 export async function searchFounderOS(queryText: string, modality: Modality | 'all'): Promise<SearchResultItem[]> {
   const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<SearchResultItem[]>('search', { queryText, modality });
-  }
+  if (invoke) return invoke<SearchResultItem[]>('search', { queryText, modality });
+  return [];
+}
 
-  // Fallback dev mock
-  return [
-    {
-      id: 'mock-1',
-      assetId: 'ast-1',
-      fileName: 'client_call_10min.wav',
-      filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-      modality: 'audio',
-      snippet: 'Client Xerophylla Corp agreed to contract pricing of $43,820 after review.',
-      timestampOrPage: '07:20 - 07:50',
-      score: 0.95,
-      matchType: 'hybrid_fused',
-    },
-    {
-      id: 'mock-2',
-      assetId: 'ast-2',
-      fileName: 'financial_plan.txt',
-      filePath: '/Users/bhairav/Documents/founderos/data/financial_plan.txt',
-      modality: 'text',
-      snippet: 'FounderOS Q3 budget allocation for deep tech R&D and team hiring.',
-      score: 0.88,
-      matchType: 'vector_semantic',
-    },
-  ];
+export async function searchStream(
+  query: string,
+  requestId: number,
+  modality: Modality | 'all',
+  onEvent: (event: SearchStreamEvent) => void
+): Promise<void> {
+  if (!isTauri()) {
+    onEvent({ type: 'phase1', requestId, hits: [], elapsedMs: 0 });
+    onEvent({ type: 'done', requestId });
+    return;
+  }
+  const { invoke, Channel } = await import('@tauri-apps/api/core');
+  const channel = new Channel<SearchStreamEvent>();
+  channel.onmessage = (event) => onEvent(event);
+  await invoke('search_stream', { query, requestId, modality, onEvent: channel });
 }
 
 export async function askFounderOS(question: string): Promise<{ answer: string; citations: CitationItem[] }> {
   const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<{ answer: string; citations: CitationItem[] }>('ask', { question });
-  }
-
+  if (invoke) return invoke<{ answer: string; citations: CitationItem[] }>('ask', { question });
   return {
-    answer: 'According to meeting recordings and financial notes, Xerophylla Corp agreed to contract pricing of $43,820 during the review discussion.',
-    citations: [
-      {
-        fileName: 'client_call_10min.wav',
-        filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-        citationType: 'derived',
-        evidence: 'Whisper STT transcript token index matching $43,820',
-        timestampOrPage: '07:20 - 07:50',
-      },
-      {
-        fileName: 'client_call_10min.wav',
-        filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-        citationType: 'native',
-        evidence: '768-d acoustic vector similarity for pricing terms',
-        timestampOrPage: '07:20 - 07:50',
-      },
-    ],
+    answer: 'No grounded documents indexed yet. Index your company folder in Knowledge Library to enable grounded answers.',
+    citations: [],
   };
 }
 
 export async function fetchAssets(): Promise<AssetItem[]> {
   const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<AssetItem[]>('list_assets');
-  }
-
-  return [
-    {
-      id: 'ast-1',
-      fileName: 'financial_plan.txt',
-      filePath: '/Users/bhairav/Documents/founderos/data/financial_plan.txt',
-      mimeType: 'text/plain',
-      fileSize: 1048576,
-      status: 'indexed',
-      indexedAt: '2026-11-21 14:15',
-    },
-    {
-      id: 'ast-2',
-      fileName: 'client_call_10min.wav',
-      filePath: '/Users/bhairav/Documents/founderos/data/client_call_10min.wav',
-      mimeType: 'audio/wav',
-      fileSize: 19200000,
-      status: 'indexed',
-      indexedAt: '2026-11-21 14:18',
-    },
-  ];
-}
-
-export async function fetchModelStatus(): Promise<ModelConfigState> {
-  const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<ModelConfigState>('get_model_status');
-  }
-
-  return {
-    ollamaConnected: true,
-    embeddingModel: 'embeddinggemma-2:740m',
-    dimension: 768,
-    chatModel: 'llama3.2-vision:11b',
-    isChatMultimodal: true,
-    storageBudgetGb: 10.0,
-    storageUsedGb: 1.45,
-  };
+  if (invoke) return invoke<AssetItem[]>('list_assets');
+  return [];
 }
 
 export async function openSourceFile(filePath: string): Promise<void> {
@@ -126,65 +87,113 @@ export async function openSourceFile(filePath: string): Promise<void> {
   }
 }
 
-export async function indexDirectory(dirPath: string): Promise<number> {
+export async function indexDirectory(dirPath: string): Promise<string> {
+  const invoke = await getInvoke();
+  if (invoke) return invoke<string>('index_directory', { dirPath });
+  throw new Error('Tauri desktop backend is not available.');
+}
+
+export async function pauseIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) await invoke('pause_indexing', { runId });
+}
+
+export async function resumeIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) await invoke('resume_indexing', { runId });
+}
+
+export async function cancelIndexing(runId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) await invoke('cancel_indexing', { runId });
+}
+
+export async function fetchIndexingProgress(): Promise<IndexingProgress | null> {
+  const invoke = await getInvoke();
+  if (invoke) return invoke<IndexingProgress | null>('get_indexing_progress');
+  return null;
+}
+
+export async function listenToIndexingProgress(
+  callback: (progress: IndexingProgress) => void
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    return await listen<IndexingProgress>('indexing-progress', (event) => callback(event.payload));
+  } catch {
+    return () => {};
+  }
+}
+
+export async function askStream(
+  requestId: string,
+  question: string,
+  onEvent: (event: AskStreamEvent) => void,
+  modelName?: string | null,
+  history?: [string, string][] | null
+): Promise<void> {
+  if (!isTauri()) {
+    onEvent({ type: 'sources', chunks: [] });
+    onEvent({ type: 'token', text: 'Tauri backend is not available.' });
+    onEvent({ type: 'done', cancelled: false });
+    return;
+  }
+  try {
+    const { invoke, Channel } = await import('@tauri-apps/api/core');
+    const channel = new Channel<AskStreamEvent>();
+    channel.onmessage = (event) => onEvent(event);
+    await invoke('ask_stream', {
+      requestId,
+      question,
+      modelName: modelName ?? null,
+      history: history && history.length > 0 ? history : null,
+      onEvent: channel,
+    });
+  } catch (err: unknown) {
+    onEvent({ type: 'error', code: 'INVOKE_ERROR', message: String(err) });
+  }
+}
+
+export async function cancelAsk(requestId: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) await invoke('cancel_ask', { requestId });
+}
+
+export async function hideHud(): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) await invoke('hide_hud');
+}
+
+export async function revealInFolder(filePath: string): Promise<void> {
   const invoke = await getInvoke();
   if (invoke) {
-    return invoke<number>('index_directory', { dirPath });
+    await invoke('reveal_in_folder', { filePath });
+    return;
   }
-  return 42;
+  throw new Error('Desktop backend is not available to reveal folders.');
 }
 
-export interface InstalledModelInfo {
-  name: string;
-  filename: string;
-  installed: boolean;
-  sizeBytes: number;
-  engineVersion: string;
-}
-
-export async function listInstalledModels(): Promise<InstalledModelInfo[]> {
+export async function readBoundedPreview(params: {
+  filePath: string;
+  assetId?: string;
+  query?: string;
+  snippet?: string;
+  page?: number;
+}): Promise<BoundedPreviewResult> {
   const invoke = await getInvoke();
   if (invoke) {
-    return invoke<InstalledModelInfo[]>('list_installed_models');
+    return invoke<BoundedPreviewResult>('read_bounded_preview', params);
   }
-  return [
-    {
-      name: 'embeddinggemma-2-740m-q8_0',
-      filename: 'embeddinggemma-2-740m-q8_0.gguf',
-      installed: true,
-      sizeBytes: 812445120,
-      engineVersion: 'llama.cpp-b3800',
-    },
-    {
-      name: 'mmproj-embeddinggemma-2-740m-f16',
-      filename: 'mmproj-embeddinggemma-2-740m-f16.gguf',
-      installed: true,
-      sizeBytes: 345221888,
-      engineVersion: 'llama.cpp-b3800',
-    },
-    {
-      name: 'llama-3.2-3b-instruct-q4_k_m',
-      filename: 'llama-3.2-3b-instruct-q4_k_m.gguf',
-      installed: false,
-      sizeBytes: 2020112000,
-      engineVersion: 'llama.cpp-b3800',
-    },
-  ];
+  return {
+    exists: true,
+    isBinary: false,
+    isPdf: params.filePath.toLowerCase().endsWith('.pdf'),
+    totalLines: 0,
+    startLine: 1,
+    truncated: false,
+    page: params.page ?? null,
+    excerptText: params.snippet ?? null,
+    lines: [],
+  };
 }
-
-export async function downloadModel(modelName: string): Promise<string> {
-  const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<string>('download_model', { modelName });
-  }
-  return `/Users/bhairav/.founderos/models/${modelName}`;
-}
-
-export async function importOfflineModel(sourcePath: string, modelName: string): Promise<string> {
-  const invoke = await getInvoke();
-  if (invoke) {
-    return invoke<string>('import_model', { sourcePath, modelName });
-  }
-  return `/Users/bhairav/.founderos/models/${modelName}`;
-}
-

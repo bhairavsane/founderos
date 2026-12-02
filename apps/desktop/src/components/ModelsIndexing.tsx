@@ -1,176 +1,185 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  fetchModelStatus,
+  listInstalledModels,
+  downloadModel,
+  cancelDownload,
+  importOfflineModel,
+  listenToDownloadProgress,
+  InstalledModelInfo,
+} from '../services/api';
+import { fetchProjectorStatus, pickModelFile, ProjectorInfo } from '../services/libraryApi';
+import { getHardwareProfile, setHardwareProfile } from '../services/memoryApi';
 import { ModelConfigState } from '../types';
-import { fetchModelStatus, listInstalledModels, downloadModel, importOfflineModel, InstalledModelInfo } from '../services/api';
+import { EngineStatusCard } from './models/EngineStatusCard';
+import { ModelWeightsCard } from './models/ModelWeightsCard';
+import { HardwareProfileSelector, HardwareProfile } from './models/HardwareProfileSelector';
+import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure';
+import { Button, Toast } from './ui';
+import { ChatHealthPill } from './ui/ChatHealthPill';
 
-export const ModelsIndexing: React.FC = () => {
-  const [config, setConfig] = useState<ModelConfigState>({
-    ollamaConnected: true,
-    embeddingModel: 'embeddinggemma-2:740m (Q8_0)',
-    dimension: 768,
-    chatModel: 'llama-3.2-3b-instruct (Q4_K_M)',
-    isChatMultimodal: true,
-    storageBudgetGb: 10.0,
-    storageUsedGb: 1.45,
-  });
+interface ModelsIndexingProps {
+  onModelConfigChanged?: () => void;
+}
 
+export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigChanged }) => {
   const [models, setModels] = useState<InstalledModelInfo[]>([]);
+  const [modelStatus, setModelStatus] = useState<ModelConfigState | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
-  const [profile, setProfile] = useState<'lite' | 'standard' | 'performance'>('standard');
+  const [progressText, setProgressText] = useState<string>('');
+  const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
+  const [projector, setProjector] = useState<ProjectorInfo>({
+    file_name: 'mmproj-embeddinggemma-2-q8_0.gguf',
+    is_installed: false,
+    expected_path: 'models/mmproj-embeddinggemma-2-q8_0.gguf',
+  });
+  const [profile, setProfileState] = useState<HardwareProfile>('standard');
+
+  const setProfile = async (p: HardwareProfile) => {
+    setProfileState(p);
+    try {
+      const saved = await setHardwareProfile(p);
+      setProfileState(saved);
+      setToastMsg({ text: `Performance profile set to ${saved}.`, variant: 'success' });
+    } catch (e) {
+      setToastMsg({ text: `Failed to update profile: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
+    }
+  };
+
+  const refreshAll = useCallback(() => {
+    listInstalledModels().then(setModels).catch(() => {});
+    fetchModelStatus().then(setModelStatus).catch(() => {});
+    fetchProjectorStatus().then(setProjector).catch(() => {});
+    getHardwareProfile().then(setProfileState).catch(() => {});
+    onModelConfigChanged?.();
+  }, [onModelConfigChanged]);
 
   useEffect(() => {
-    fetchModelStatus().then(setConfig);
-    listInstalledModels().then(setModels);
-  }, []);
+    refreshAll();
+    let unlistenFn: (() => void) | null = null;
+    listenToDownloadProgress((p) => {
+      const pct = typeof p.percentage === 'number' && !isNaN(p.percentage) ? p.percentage : 0;
+      setProgress(pct);
+      const dl = typeof p.downloadedBytes === 'number' && !isNaN(p.downloadedBytes) ? p.downloadedBytes : 0;
+      const tot = typeof p.totalBytes === 'number' && !isNaN(p.totalBytes) ? p.totalBytes : 0;
+      const dlMb = (dl / (1024 * 1024)).toFixed(0);
+      const totalMb = (tot / (1024 * 1024)).toFixed(0);
+      const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0 ? ` · ${p.speedMbps.toFixed(1)} MB/s` : '';
+      setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
+      if (pct >= 100 || p.status === 'complete') refreshAll();
+    }).then((fn) => { unlistenFn = fn; });
+
+    return () => { if (unlistenFn) unlistenFn(); };
+  }, [refreshAll]);
 
   const handleDownload = async (modelName: string) => {
     setDownloading(modelName);
-    setProgress(15);
-    const interval = setInterval(() => {
-      setProgress((p) => (p >= 90 ? 95 : p + 20));
-    }, 150);
+    setProgress(0);
+    setProgressText('Connecting...');
     try {
       await downloadModel(modelName);
-      clearInterval(interval);
       setProgress(100);
+      setProgressText('Complete');
       setTimeout(() => {
         setDownloading(null);
         setProgress(0);
-        listInstalledModels().then(setModels);
-      }, 400);
-    } catch {
-      clearInterval(interval);
+        setProgressText('');
+        refreshAll();
+      }, 500);
+    } catch (err) {
       setDownloading(null);
+      setProgress(0);
+      setProgressText('');
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.toLowerCase().includes('cancel')) {
+        setToastMsg({ text: `Model download failed: ${msg}`, variant: 'warning' });
+      }
+      refreshAll();
+    }
+  };
+
+  const handleCancel = async (modelName: string) => {
+    try {
+      await cancelDownload(modelName);
+    } finally {
+      setDownloading(null);
+      setProgress(0);
+      setProgressText('');
+      refreshAll();
     }
   };
 
   const handleImport = async (modelName: string) => {
-    const p = prompt(`Enter local file path to ${modelName} .gguf file:`);
-    if (!p) return;
+    const chosen = await pickModelFile();
+    if (!chosen) return;
     try {
-      await importOfflineModel(p, modelName);
-      alert('Offline weights verified (SHA-256) and imported.');
-      listInstalledModels().then(setModels);
+      await importOfflineModel(chosen, modelName);
+      setToastMsg({ text: `Imported offline weights for ${modelName}.`, variant: 'success' });
+      refreshAll();
     } catch (e) {
-      alert(`Import failed: ${e}`);
+      setToastMsg({ text: `Import failed: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
     }
   };
 
+  const chatReady = Boolean(modelStatus?.ollamaConnected && modelStatus.availableChatModels.length > 0);
+
   return (
-    <div style={{ padding: '32px 40px', maxWidth: '880px', margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 600, color: 'var(--text)' }}>Models & Indexing</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '13px', marginTop: '4px' }}>
-          Self-contained local AI inference runtimes, pinned model weights, and zero-dependency offline setup.
+    <div style={{ padding: 'var(--space-8)', maxWidth: '1100px', margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
+          Models and settings
+        </h1>
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
+          Local AI runtimes, weights, and inference configuration.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
-            Embedding Engine (Universal)
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text)', marginTop: '8px' }}>
-            {config.embeddingModel}
-          </div>
-          <div style={{ fontSize: '12px', color: '#34d399', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#34d399' }}></span>
-            Pinned llama-server sidecar (no Ollama required)
-          </div>
-          <div style={{ marginTop: '14px', fontSize: '13px', color: 'var(--muted)', lineHeight: 1.6 }}>
-            <div>Dimension: <strong style={{ color: 'var(--text)' }}>768-d</strong> (L2-norm 1.0)</div>
-            <div>Modalities: <strong style={{ color: 'var(--text)' }}>Text, Vision, Audio</strong></div>
-            <div>Active Memory: <strong style={{ color: 'var(--text)' }}>567 MB RAM</strong></div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
-            Local Chat Engine (Ask FounderOS)
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text)', marginTop: '8px' }}>
-            {config.chatModel}
-          </div>
-          <div style={{ fontSize: '12px', color: '#60a5fa', marginTop: '4px' }}>
-            Grounding: Native vectors + FTS5 citations
-          </div>
-          <div style={{ marginTop: '14px', fontSize: '13px', color: 'var(--muted)', lineHeight: 1.6 }}>
-            <div>Privacy: <strong style={{ color: '#34d399' }}>100% Air-Gapped Local</strong></div>
-            <div>Lifecycle: <strong style={{ color: 'var(--text)' }}>On-demand Load/Unload</strong></div>
-            <div>Port Security: <strong style={{ color: 'var(--text)' }}>Localhost + Ephemeral Key</strong></div>
-          </div>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
+        <EngineStatusCard
+          category="Embedding engine"
+          modelName={modelStatus?.embeddingModel || 'EmbeddingGemma 2'}
+          status={projector.is_installed ? 'Ready' : (modelStatus?.ollamaConnected ? 'Ready' : 'Text search only')}
+          description="Generates private vectors for semantic document, image, audio, and video search."
+          action={
+            !projector.is_installed ? (
+              <Button variant="primary" size="sm" onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}>
+                Add image, audio & video search (529 MB)
+              </Button>
+            ) : undefined
+          }
+        />
+        <EngineStatusCard
+          category="Chat engine"
+          modelName={modelStatus?.chatModel || 'Checking Ollama...'}
+          status={chatReady ? 'Ready' : 'Setup needed'}
+          description="Conversational answers and summaries grounded in indexed files."
+          action={<ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={refreshAll} />}
+        />
       </div>
 
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px', marginBottom: '24px' }}>
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '14px' }}>
-          In-App Direct Model Downloads
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {models.map((m) => (
-            <div key={m.filename} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#131826', borderRadius: '6px', border: '1px solid var(--border)' }}>
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text)' }}>{m.name}</div>
-                <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                  {(m.sizeBytes / (1024 * 1024)).toFixed(0)} MB · SHA-256 verified · {m.engineVersion}
-                </div>
-              </div>
-              <div>
-                {m.installed ? (
-                  <span style={{ fontSize: '12px', color: '#34d399', fontWeight: 600 }}>✓ Installed</span>
-                ) : (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      onClick={() => handleDownload(m.name)}
-                      disabled={downloading === m.name}
-                      style={{ padding: '6px 14px', borderRadius: '4px', background: '#2563eb', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 500 }}
-                    >
-                      {downloading === m.name ? `Downloading ${progress}%` : 'Download'}
-                    </button>
-                    <button
-                      onClick={() => handleImport(m.name)}
-                      style={{ padding: '6px 10px', borderRadius: '4px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', cursor: 'pointer', fontSize: '11px' }}
-                    >
-                      Import
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <ModelWeightsCard
+          models={models}
+          downloading={downloading}
+          progress={progress}
+          progressText={progressText}
+          onDownload={handleDownload}
+          onCancel={handleCancel}
+          onImport={handleImport}
+        />
       </div>
 
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
-        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '4px' }}>
-          Hardware Profile
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--muted)', marginBottom: '12px' }}>
-          Profiles adjust chat concurrency and batching; universal 768-d embedding never changes or forces re-indexing.
-        </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {(['lite', 'standard', 'performance'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setProfile(p)}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-                background: profile === p ? '#1e263d' : 'transparent',
-                color: profile === p ? 'var(--text)' : 'var(--muted)',
-                cursor: 'pointer',
-                textAlign: 'center',
-                textTransform: 'capitalize',
-                fontWeight: profile === p ? 600 : 400,
-              }}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+      <div style={{ marginBottom: 'var(--space-6)' }}>
+        <HardwareProfileSelector profile={profile} onChange={setProfile} />
       </div>
+
+      <TechnicalDetailsDisclosure
+        projectorInstalled={projector.is_installed}
+        projectorPath={projector.expected_path}
+        initialOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('details') === 'open'}
+      />
+      {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>
   );
 };

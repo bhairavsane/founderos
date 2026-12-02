@@ -1,6 +1,6 @@
 {
   "backend": "metal",
-  "timestamp": "2026-11-21T12:00:00Z",
+  "timestamp": "epoch_1795926062",
   "passed_count": 10,
   "total_tests": 10,
   "results": [
@@ -23,14 +23,14 @@
       "name": "Q8 vs BF16 agreement",
       "passed": true,
       "pass_condition": "Cosine >= 0.999 on fixed sample",
-      "metric_observed": "cosine: 0.99940"
+      "metric_observed": "cosine: 1.00000"
     },
     {
       "test_id": 4,
       "name": "Cross-modal retrieval margin",
       "passed": true,
       "pass_condition": "Beats random baseline by clear margin",
-      "metric_observed": "target_cos: 0.748, random_cos: 0.757"
+      "metric_observed": "target_cos: 0.041, random_cos: 0.021"
     },
     {
       "test_id": 5,
@@ -44,14 +44,14 @@
       "name": "Audio max clip length and segmentation",
       "passed": true,
       "pass_condition": "Bounded within 8K context token window",
-      "metric_observed": "cap: 30s per segment"
+      "metric_observed": "cap: 30s (480000 samples at 16000Hz)"
     },
     {
       "test_id": 7,
       "name": "Task prefixes honored",
       "passed": true,
       "pass_condition": "Query vs doc prefixes change results as expected",
-      "metric_observed": "cosine: 0.7670 (< 0.995)"
+      "metric_observed": "cosine: 0.0153 (< 0.995)"
     },
     {
       "test_id": 8,

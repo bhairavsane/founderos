@@ -1,39 +1,242 @@
+pub mod app_logger;
+pub mod ask_commands;
+pub mod asset_scope;
+pub mod clipboard_commands;
+pub mod clipboard_filter;
+pub mod clipboard_native;
+pub mod clipboard_service;
 pub mod commands;
+pub mod connector_commands;
 pub mod dto;
+pub mod hud_commands;
+pub mod hud_effects;
+pub mod hud_macos;
+pub mod indexing_commands;
+pub mod maintenance_commands;
+pub mod meeting_audio;
+pub mod meeting_commands;
+pub mod meeting_detector;
+pub mod meeting_native;
+pub mod meeting_session;
+pub mod meeting_stt_worker;
+pub mod memory_commands;
+pub mod model_commands;
+pub mod paths;
+pub mod preview_commands;
+pub mod preview_reader;
+pub mod search_commands;
+pub mod shortcut_config;
+pub mod shortcut_manager;
+pub mod spotlight_check;
+pub mod stt_commands;
+pub mod tap_policy;
+pub mod tap_server;
+pub mod tray;
 
-use commands::*;
-use founderos_domain::VectorSignature;
-use founderos_pipeline::HybridRetriever;
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
-use std::sync::Arc;
+use ask_commands::*; use asset_scope::*; use clipboard_commands::*; use commands::*;
+use connector_commands::*; use hud_commands::*; use hud_effects::*; use indexing_commands::*;
+use maintenance_commands::*; use meeting_commands::*; use memory_commands::*; use model_commands::*;
+use preview_commands::*; use search_commands::*; use stt_commands::*;
+use dto::{ActiveAskStreams, ActiveDownloads, ActiveIndexingRuns, ActiveSearchStream, SelectedChatModel, SharedCleanupStatus, SharedIndexingProgress, SharedStartupStatus, StartupStatusPayload};
+use founderos_domain::VectorSignature; use founderos_pipeline::HybridRetriever;
+use founderos_storage::{MmapVectorStore, SqliteStorage};
+use std::sync::{Arc, Mutex};
+use tauri::{Emitter, Manager};
+
+pub const OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
+
+fn spawn_background_init(
+    app_handle: tauri::AppHandle,
+    storage: SqliteStorage,
+    vector_repo: Arc<MmapVectorStore>,
+    pipeline: Arc<founderos_pipeline::IngestionPipeline>,
+    _watcher: Option<Arc<founderos_pipeline::WatcherService>>,
+    engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>>,
+    startup_status: SharedStartupStatus,
+) {
+    let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
+    let (st_scope, app_scope) = (storage.clone(), app_vec.clone());
+    tauri::async_runtime::spawn(async move {
+        let t0 = std::time::Instant::now();
+        let loaded = tokio::task::spawn_blocking(move || {
+            if let Err(e) = storage.ensure_indexes() {
+                app_logger::log_event("ERROR", "startup", &format!("ensure_indexes failed: {e}"));
+            }
+            vector_repo.init_from_storage(&storage).unwrap_or(0)
+        }).await.unwrap_or(0);
+        app_logger::log_event("INFO", "startup", &format!("Loaded {loaded} vectors in {:.2}s", t0.elapsed().as_secs_f32()));
+        if let Ok(mut g) = ss_vec.0.write() { g.vectors_loaded = true; g.vector_count = loaded; }
+        if let Ok(snap) = ss_vec.0.read() { let _ = app_vec.emit("app-startup-status", &*snap); }
+        let _ = tokio::task::spawn_blocking(move || {
+            let _ = crate::asset_scope::sync_scope_from_storage(&app_scope, &st_scope);
+        }).await;
+    });
+
+    tauri::async_runtime::spawn(async move {
+        let t0 = std::time::Instant::now();
+        let mgr = founderos_runtime::InferenceEngineManager::init_or_attach().await;
+        let ready = mgr.is_ready();
+        if let Ok(mut slot) = engine_state.lock() { *slot = Some(mgr); }
+        let online = paths::check_ollama_online().await;
+        let active_chat = if online {
+            let p_backfill = pipeline.clone();
+            tauri::async_runtime::spawn(async move {
+                match founderos_pipeline::backfill_with_backoff(&p_backfill, 32).await {
+                    Ok(n) if n > 0 => app_logger::log_event("INFO", "backfill", &format!("Embedded {n} pending chunks")),
+                    Err(e) => app_logger::log_event("WARN", "backfill", &format!("Pending embed backfill paused: {e}")),
+                    _ => {}
+                }
+            });
+            Some(founderos_runtime::OllamaChatAdapter::new(OLLAMA_BASE_URL.to_string()).select_best_chat_model().await)
+        } else {
+            None
+        };
+        app_logger::log_event("INFO", "startup", &format!("Engine ready={ready} ollama={online} chat={active_chat:?} in {:.2}s", t0.elapsed().as_secs_f32()));
+        if let Ok(mut g) = startup_status.0.write() {
+            g.engine_ready = ready; g.ollama_online = online; g.active_chat_model = active_chat;
+        }
+        if let Ok(snap) = startup_status.0.read() { let _ = app_handle.emit("app-startup-status", &*snap); }
+    });
+}
+
+fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    app_logger::init_and_prune(paths::get_logs_dir());
+    app_logger::install_panic_hook(paths::get_founderos_root().join("crash.log"));
+
+    let backend = if cfg!(target_os = "macos") { "metal" } else { "cpu" };
+    let sig = VectorSignature::canonical(backend, "canonical_v1");
+    let data_dir = paths::get_data_dir();
+    let db_path = data_dir.join("founderos.db");
+    let slab_path = data_dir.join("founderos.slab");
+    let storage = SqliteStorage::open(&db_path.to_string_lossy())
+        .or_else(|_| SqliteStorage::open_in_memory())
+        .expect("Failed to initialize SQLite");
+    let vector_repo = Arc::new(MmapVectorStore::new(slab_path, sig.clone()));
+    let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new(backend, OLLAMA_BASE_URL, "founderos-embed"));
+    let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone()));
+    let retriever = Arc::new(HybridRetriever::new(storage.clone(), vector_repo.clone(), provider.clone()));
+    let clipboard_svc = clipboard_service::ClipboardService::start(storage.clone(), vector_repo.clone(), pipeline.clone());
+    app.manage(tap_server::start_tap_server(pipeline.clone()));
+    app.manage(provider);
+    app.manage(clipboard_svc);
+    let engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
+    let startup_status = SharedStartupStatus(Arc::new(std::sync::RwLock::new(StartupStatusPayload::default())));
+    let cfg = shortcut_config::load_config();
+    let hw_profile = memory_commands::parse_hardware_profile(&cfg.hardware_profile);
+    let watcher = start_watcher_in_runtime(pipeline.clone());
+
+    app.manage(retriever);
+    app.manage(pipeline.clone());
+    app.manage(watcher.clone());
+    app.manage(storage.clone());
+    app.manage(vector_repo.clone());
+    app.manage(sig.clone());
+    app.manage(engine_state.clone());
+    app.manage(startup_status.clone());
+    app.manage(memory_commands::SharedHardwareProfile(Arc::new(std::sync::RwLock::new(hw_profile))));
+    app.manage(shortcut_manager::ShortcutManagerState::default());
+    app.manage(spotlight_check::SpotlightVerificationStore::from_config(cfg.cmd_space_confirmed));
+    app.manage(SharedCleanupStatus::default());
+    app.manage(SharedIndexingProgress::default());
+    app.manage(SelectedChatModel::default());
+    app.manage(ActiveDownloads::default());
+    app.manage(ActiveIndexingRuns::default());
+    app.manage(ActiveAskStreams::default());
+    app.manage(ActiveSearchStream::default());
+    app.manage(asset_scope::AssetScopeRegistry::default());
+    app.manage(hud_effects::HudEffectsState::default());
+    app.manage(Arc::new(meeting_session::MeetingServiceState::default()));
+    meeting_detector::spawn_meeting_detector_loop(app.handle().clone());
+
+    let args: Vec<String> = std::env::args().collect();
+    let summon_on_boot = hud_commands::has_summon_flag(&args);
+    let minimized_on_boot = hud_commands::has_minimized_flag(&args);
+    hud_macos::setup_hud_window(app)?;
+    tray::init_tray_and_lifecycle(app, !summon_on_boot && !minimized_on_boot)?;
+    tray::ensure_autostart_registered();
+    let _ = shortcut_manager::init_shortcuts(app.handle());
+    if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
+    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, startup_status);
+    Ok(())
+}
+
+pub fn start_watcher_in_runtime(
+    pipeline: Arc<founderos_pipeline::IngestionPipeline>,
+) -> Option<Arc<founderos_pipeline::WatcherService>> {
+    tauri::async_runtime::block_on(async move {
+        founderos_pipeline::WatcherService::start(
+            pipeline,
+            Arc::new(founderos_pipeline::DebouncedWatchQueue::new(
+                std::time::Duration::from_millis(900),
+                1024,
+                16,
+            )),
+        )
+        .ok()
+    })
+}
 
 pub fn run() {
-    let sig = VectorSignature::canonical("metal", "canonical_v1");
-    let storage = SqliteStorage::open_in_memory().expect("Failed to open SQLite");
-    let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
-    let provider = Arc::new(DeterministicSidecarProvider::new("metal"));
-    let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(
-        storage.clone(),
-        vector_repo.clone(),
-        provider.clone(),
-    ));
-    let retriever = Arc::new(HybridRetriever::new(storage, vector_repo, provider));
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if hud_commands::has_summon_flag(&argv) {
+                let _ = hud_commands::toggle_hud_window(app);
+            } else {
+                tray::show_main_window(app);
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
 
-    tauri::Builder::default()
-        .manage(retriever)
-        .manage(pipeline)
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+
+    builder
+        .setup(setup_app)
         .invoke_handler(tauri::generate_handler![
-            search,
-            ask,
-            list_assets,
-            get_model_status,
-            list_installed_models,
-            download_model,
-            import_model,
-            open_source_file,
-            index_directory
+            search, search_stream, ask, ask_stream, cancel_ask,
+            toggle_hud, hide_hud, set_hud_compact, get_hud_platform_capabilities, set_hud_reduce_transparency,
+            remove_watched_folder_scope, get_hud_shortcut_config, register_hud_shortcut,
+            get_resident_mode, set_resident_mode, check_spotlight_conflict,
+            open_keyboard_shortcuts_settings, begin_cmd_space_verification,
+            confirm_cmd_space_trigger, get_cmd_space_verification_state,
+            list_assets, list_assets_page, get_library_summary, get_attention_assets,
+            clean_index_bloat, get_cleanup_status, get_startup_status, get_indexing_progress,
+            log_frontend_event, get_recent_logs, open_logs_folder,
+            get_model_status, set_preferred_chat_model, list_installed_models,
+            download_model, cancel_download, import_model,
+            open_source_file, reveal_in_folder, read_bounded_preview, read_binary_preview_file, authorize_preview_asset,
+            get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
+            list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,
+            index_directory, pause_indexing, resume_indexing, cancel_indexing,
+            pick_folder, pick_model_file, get_projector_status, get_folder_sources,
+            pin_memory_item, list_pinned_memories, unpin_memory_item,
+            get_hardware_profile, set_hardware_profile, get_watcher_status,
+            get_meeting_detector_status, start_meeting_recording, dismiss_meeting_prompt,
+            submit_meeting_turn, incinerate_last_minute, stop_meeting_recording,
+            list_meetings, get_meeting_dossier, list_open_commitments,
+            resolve_commitment, set_meeting_stealth,
+            get_stt_status, list_stt_models, download_stt_model,
+            get_tap_status, ingest_local_notion_cache, ingest_export_archive, pick_archive_file
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| tray::handle_run_event(app, &event));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn watcher_starts_cleanly_inside_tauri_async_runtime_from_sync_thread() {
+        let dir = std::env::temp_dir().join(format!("founderos_tauri_w_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let sig = VectorSignature::canonical("cpu", "canonical_v1");
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let vec_repo = Arc::new(MmapVectorStore::new(dir.join("s.slab"), sig));
+        let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new("cpu", OLLAMA_BASE_URL, "founderos-embed"));
+        let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage, vec_repo, provider));
+        assert!(start_watcher_in_runtime(pipeline).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

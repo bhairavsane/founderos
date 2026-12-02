@@ -2,31 +2,68 @@ use crate::error::StorageError;
 use chrono::Utc;
 use founderos_domain::{Asset, AssetStatus, Chunk, Modality};
 use rusqlite::{params, Connection};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
+pub type ChunkLocation = (Option<u32>, Option<f64>, Option<f64>);
+
 #[derive(Clone)]
 pub struct SqliteStorage {
-    conn: Arc<Mutex<Connection>>,
+    pub(crate) conn: Arc<Mutex<Connection>>,
+    pub(crate) readers: Vec<Arc<Mutex<Connection>>>,
+    pub(crate) reader_seq: Arc<AtomicUsize>,
 }
 
 impl SqliteStorage {
     pub fn open_in_memory() -> Result<Self, StorageError> {
         let conn = Connection::open_in_memory().map_err(|e| StorageError::Database(e.to_string()))?;
-        let storage = Self { conn: Arc::new(Mutex::new(conn)) };
+        let storage = Self {
+            conn: Arc::new(Mutex::new(conn)),
+            readers: Vec::new(),
+            reader_seq: Arc::new(AtomicUsize::new(0)),
+        };
         storage.initialize_schema()?;
         Ok(storage)
     }
 
     pub fn open(path: &str) -> Result<Self, StorageError> {
         let conn = Connection::open(path).map_err(|e| StorageError::Database(e.to_string()))?;
-        let storage = Self { conn: Arc::new(Mutex::new(conn)) };
+        let mut storage = Self {
+            conn: Arc::new(Mutex::new(conn)),
+            readers: Vec::new(),
+            reader_seq: Arc::new(AtomicUsize::new(0)),
+        };
         storage.initialize_schema()?;
+        crate::clipboard_store::harden_sqlite_permissions(std::path::Path::new(path));
+        for _ in 0..4 {
+            if let Ok(r_conn) = Connection::open(path) {
+                if Self::configure_reader(&r_conn).is_ok() {
+                    storage.readers.push(Arc::new(Mutex::new(r_conn)));
+                }
+            }
+        }
         Ok(storage)
+    }
+
+    pub(crate) fn with_reader<T>(&self, f: impl FnOnce(&Connection) -> Result<T, StorageError>) -> Result<T, StorageError> {
+        if !self.readers.is_empty() {
+            let start = self.reader_seq.fetch_add(1, Ordering::Relaxed);
+            for offset in 0..self.readers.len() {
+                if let Ok(guard) = self.readers[(start + offset) % self.readers.len()].try_lock() {
+                    return f(&guard);
+                }
+            }
+            let guard = self.readers[start % self.readers.len()].lock().map_err(|e| StorageError::Database(e.to_string()))?;
+            return f(&guard);
+        }
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        f(&conn)
     }
 
     fn initialize_schema(&self) -> Result<(), StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        Self::configure_connection(&conn)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS assets (
                 id TEXT PRIMARY KEY, file_path TEXT NOT NULL, file_name TEXT NOT NULL,
@@ -38,17 +75,43 @@ impl SqliteStorage {
                 id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, chunk_index INTEGER NOT NULL,
                 modality TEXT NOT NULL, text_content TEXT, page_number INTEGER,
                 timestamp_start REAL, timestamp_end REAL, metadata TEXT NOT NULL,
+                embed_status TEXT NOT NULL DEFAULT 'indexed',
                 FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
             );
-            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
-                chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61'
-            );",
+            CREATE TABLE IF NOT EXISTS vectors (
+                id TEXT PRIMARY KEY, chunk_id TEXT NOT NULL, asset_id TEXT NOT NULL,
+                modality TEXT NOT NULL, signature TEXT NOT NULL, embedding BLOB NOT NULL,
+                FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
+            );
+            CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(chunk_id UNINDEXED, asset_id UNINDEXED, content, tokenize='porter unicode61');",
         ).map_err(|e| StorageError::Database(e.to_string()))?;
+        crate::sqlite_pending::migrate_chunks_embed_status(&conn)?;
+        crate::clipboard_store::init_memory_schema(&conn)?;
+        crate::sqlite_embed_cache::init_embed_cache_schema(&conn)?;
+        crate::meeting_store::init_meeting_schema(&conn)?;
         Ok(())
+    }
+
+    pub fn ensure_indexes(&self) -> Result<(), StorageError> {
+        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_vectors_signature ON vectors(signature);
+             CREATE INDEX IF NOT EXISTS idx_vectors_sig_meta ON vectors(signature, chunk_id, asset_id, modality);
+             CREATE INDEX IF NOT EXISTS idx_vectors_asset_id ON vectors(asset_id);
+             CREATE INDEX IF NOT EXISTS idx_assets_file_path ON assets(file_path);
+             CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);
+             CREATE INDEX IF NOT EXISTS idx_assets_modified_at ON assets(modified_at DESC);
+             CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON chunks(asset_id);
+             CREATE INDEX IF NOT EXISTS idx_chunks_embed_status ON chunks(embed_status);",
+        ).map_err(|e| StorageError::Database(e.to_string()))
     }
 
     pub fn insert_asset(&self, asset: &Asset) -> Result<(), StorageError> {
         let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
+        Self::insert_asset_with(&conn, asset)
+    }
+
+    pub(crate) fn insert_asset_with(conn: &Connection, asset: &Asset) -> Result<(), StorageError> {
         let status_str = match asset.status {
             AssetStatus::Pending => "pending",
             AssetStatus::Processing => "processing",
@@ -98,87 +161,81 @@ impl SqliteStorage {
     }
 
     pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<(Uuid, Uuid, f32, String)>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let sanitized = query.split_whitespace()
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
-            .filter(|w| !w.is_empty()).map(|w| format!("\"{w}\""))
-            .collect::<Vec<_>>().join(" OR ");
-        let match_expr = if sanitized.is_empty() { query.to_string() } else { sanitized };
+        self.with_reader(|conn| crate::fts::search_fts_internal(conn, query, limit))
+    }
 
-        let mut stmt = conn.prepare(
-            "SELECT chunk_id, asset_id, bm25(chunks_fts) as rank, content FROM chunks_fts
-             WHERE chunks_fts MATCH ?1 ORDER BY rank ASC LIMIT ?2",
-        ).map_err(|e| StorageError::Database(e.to_string()))?;
-
-        let rows = stmt.query_map(params![match_expr, limit as i64], |row| {
-            let chunk_id_str: String = row.get(0)?;
-            let asset_id_str: String = row.get(1)?;
-            let rank: f64 = row.get(2)?;
-            let snippet: String = row.get(3)?;
-            Ok((Uuid::parse_str(&chunk_id_str).unwrap_or_default(),
-                Uuid::parse_str(&asset_id_str).unwrap_or_default(),
-                rank as f32, snippet))
-        }).map_err(|e| StorageError::Database(e.to_string()))?;
-
-        let mut results = Vec::new();
-        for r in rows {
-            results.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
-        }
-        Ok(results)
+    fn row_to_asset(row: &rusqlite::Row<'_>) -> rusqlite::Result<Asset> {
+        let status = match row.get::<_, String>(9)?.as_str() {
+            "indexed" => AssetStatus::Indexed,
+            "processing" => AssetStatus::Processing,
+            "failed" => AssetStatus::Failed,
+            _ => AssetStatus::Pending,
+        };
+        Ok(Asset {
+            id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
+            file_path: row.get(1)?, file_name: row.get(2)?, mime_type: row.get(3)?,
+            file_size: row.get::<_, i64>(4)? as u64, sha256: row.get(5)?,
+            created_at: Utc::now(), modified_at: Utc::now(), indexed_at: None, status,
+            metadata: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or(serde_json::json!({})),
+        })
     }
 
     pub fn get_asset(&self, id: &Uuid) -> Result<Option<Asset>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn.prepare(
-            "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
-             FROM assets WHERE id = ?1",
-        ).map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut rows = stmt.query(params![id.to_string()]).map_err(|e| StorageError::Database(e.to_string()))?;
-        if let Some(row) = rows.next().map_err(|e| StorageError::Database(e.to_string()))? {
-            let status = match row.get::<_, String>(9)?.as_str() {
-                "indexed" => AssetStatus::Indexed,
-                "processing" => AssetStatus::Processing,
-                "failed" => AssetStatus::Failed,
-                _ => AssetStatus::Pending,
-            };
-            Ok(Some(Asset {
-                id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
-                file_path: row.get(1)?, file_name: row.get(2)?, mime_type: row.get(3)?,
-                file_size: row.get::<_, i64>(4)? as u64, sha256: row.get(5)?,
-                created_at: Utc::now(), modified_at: Utc::now(), indexed_at: None, status,
-                metadata: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or(serde_json::json!({})),
-            }))
-        } else {
-            Ok(None)
-        }
+        self.with_reader(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
+                 FROM assets WHERE id = ?1",
+            ).map_err(|e| StorageError::Database(e.to_string()))?;
+            let mut rows = stmt.query(params![id.to_string()]).map_err(|e| StorageError::Database(e.to_string()))?;
+            match rows.next().map_err(|e| StorageError::Database(e.to_string()))? {
+                Some(row) => Ok(Some(Self::row_to_asset(row).map_err(|e| StorageError::Database(e.to_string()))?)),
+                None => Ok(None),
+            }
+        })
     }
 
     pub fn list_chunks_for_asset(&self, asset_id: Uuid) -> Result<Vec<Chunk>, StorageError> {
-        let conn = self.conn.lock().map_err(|e| StorageError::Database(e.to_string()))?;
-        let mut stmt = conn.prepare(
-            "SELECT id, chunk_index, modality, text_content, page_number, timestamp_start, timestamp_end, metadata
-             FROM chunks WHERE asset_id = ?1 ORDER BY chunk_index ASC",
-        ).map_err(|e| StorageError::Database(e.to_string()))?;
-        let rows = stmt.query_map(params![asset_id.to_string()], |row| {
-            let modality_str: String = row.get(2)?;
-            let meta_str: String = row.get(7)?;
-            Ok(Chunk {
-                id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
-                asset_id,
-                chunk_index: row.get(1)?,
-                modality: Modality::from_mime_type(&format!("{modality_str}/plain")),
-                text_content: row.get(3)?,
-                page_number: row.get(4)?,
-                timestamp_start: row.get(5)?,
-                timestamp_end: row.get(6)?,
-                metadata: serde_json::from_str(&meta_str).unwrap_or(serde_json::json!({})),
-            })
-        }).map_err(|e| StorageError::Database(e.to_string()))?;
+        self.with_reader(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, chunk_index, modality, text_content, page_number, timestamp_start, timestamp_end, metadata
+                 FROM chunks WHERE asset_id = ?1 ORDER BY chunk_index ASC",
+            ).map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt.query_map(params![asset_id.to_string()], |row| {
+                let modality_str: String = row.get(2)?;
+                let meta_str: String = row.get(7)?;
+                Ok(Chunk {
+                    id: Uuid::parse_str(&row.get::<_, String>(0)?).unwrap_or_default(),
+                    asset_id, chunk_index: row.get(1)?,
+                    modality: Modality::from_mime_type(&format!("{modality_str}/plain")),
+                    text_content: row.get(3)?, page_number: row.get(4)?,
+                    timestamp_start: row.get(5)?, timestamp_end: row.get(6)?,
+                    metadata: serde_json::from_str(&meta_str).unwrap_or(serde_json::json!({})),
+                })
+            }).map_err(|e| StorageError::Database(e.to_string()))?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(|e| StorageError::Database(e.to_string()))
+        })
+    }
 
-        let mut chunks = Vec::new();
-        for r in rows {
-            chunks.push(r.map_err(|e| StorageError::Database(e.to_string()))?);
+    pub fn list_all_assets(&self) -> Result<Vec<Asset>, StorageError> {
+        self.with_reader(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, file_path, file_name, mime_type, file_size, sha256, created_at, modified_at, indexed_at, status, metadata
+                 FROM assets ORDER BY modified_at DESC",
+            ).map_err(|e| StorageError::Database(e.to_string()))?;
+            let rows = stmt.query_map([], Self::row_to_asset).map_err(|e| StorageError::Database(e.to_string()))?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(|e| StorageError::Database(e.to_string()))
+        })
+    }
+
+    pub fn delete_asset(&self, id: &Uuid) -> Result<(), StorageError> {
+        self.delete_assets_batch(std::slice::from_ref(id))?;
+        Ok(())
+    }
+
+    pub fn shrink_memory(&self) {
+        if let Ok(c) = self.conn.try_lock() { let _ = c.execute_batch("PRAGMA shrink_memory;"); }
+        for r in &self.readers {
+            if let Ok(c) = r.try_lock() { let _ = c.execute_batch("PRAGMA shrink_memory;"); }
         }
-        Ok(chunks)
     }
 }

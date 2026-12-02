@@ -1,0 +1,109 @@
+{
+  "indexed_vectors": 220,
+  "indexing_time_ms": 35.186099999999996,
+  "query_evaluations": [
+    {
+      "hits_count": 1,
+      "latency_ms": 4.249499999999999,
+      "modality": "text",
+      "query_id": "Q01",
+      "query_text": "Founding Cap Table Convertible",
+      "rank": 1,
+      "target": "doc_01.txt",
+      "top_returned": "doc_01.txt"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 3.3898,
+      "modality": "text",
+      "query_id": "Q02",
+      "query_text": "SOC2 Offline Privacy Compliance",
+      "rank": 1,
+      "target": "doc_02.txt",
+      "top_returned": "doc_02.txt"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 4.3507,
+      "modality": "text",
+      "query_id": "Q03",
+      "query_text": "Product Launch Roadmap Beta",
+      "rank": 1,
+      "target": "doc_03.txt",
+      "top_returned": "doc_03.txt"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 3.7220999999999997,
+      "modality": "text",
+      "query_id": "Q04",
+      "query_text": "Deep Tech AI Vector Search Engine",
+      "rank": 1,
+      "target": "doc_04.txt",
+      "top_returned": "doc_04.txt"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 4.1205,
+      "modality": "image",
+      "query_id": "Q05",
+      "query_text": "Blue navigation sidebar dashboard",
+      "rank": 1,
+      "target": "img_01.png",
+      "top_returned": "img_01.png"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 3.3454,
+      "modality": "image",
+      "query_id": "Q06",
+      "query_text": "architecture flowchart showing SQLite",
+      "rank": 1,
+      "target": "img_02.png",
+      "top_returned": "img_02.png"
+    },
+    {
+      "hits_count": 2,
+      "latency_ms": 3.6542,
+      "modality": "image",
+      "query_id": "Q07",
+      "query_text": "Financial growth quarterly revenue chart",
+      "rank": 1,
+      "target": "img_03.png",
+      "top_returned": "img_03.png"
+    },
+    {
+      "hits_count": 1,
+      "latency_ms": 3.3537,
+      "modality": "audio",
+      "query_id": "Q08",
+      "query_text": "Xerophylla pricing",
+      "rank": 1,
+      "target": "meeting_03.wav",
+      "top_returned": "meeting_03.wav"
+    },
+    {
+      "hits_count": 1,
+      "latency_ms": 3.5786,
+      "modality": "audio",
+      "query_id": "Q09",
+      "query_text": "Action items finalized next week",
+      "rank": 1,
+      "target": "meeting_03.wav",
+      "top_returned": "meeting_03.wav"
+    },
+    {
+      "hits_count": 3,
+      "latency_ms": 4.596699999999999,
+      "modality": "video",
+      "query_id": "Q10",
+      "query_text": "Keyframe scene change analytics dashboard",
+      "rank": 1,
+      "target": "demo_01.mp4",
+      "top_returned": "demo_01.mp4"
+    }
+  ],
+  "refusal_verified": true,
+  "timestamp": "2026-11-29T04:20:07.853499100+00:00",
+  "total_corpus_items": 50
+}

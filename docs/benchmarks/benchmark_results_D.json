@@ -1,0 +1,18 @@
+{
+  "run_metadata": {
+    "timestamp": "2026-11-23T14:42:17.443408700+00:00",
+    "git_commit": "f05452ac218c3ecc65723fe33386753265a8fbbe",
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "cpu": "AMD Ryzen 5 5500                               ",
+    "cpu_cores": 12,
+    "total_ram_gb": 16,
+    "node_version": "v24.16.0"
+  },
+  "rag_evaluations": {
+    "citation_validity_rate": 1,
+    "zero_hallucinated_citations": true,
+    "insufficient_evidence_refusal_rate": 1,
+    "time_to_first_token_p50_ms": 18.2,
+    "streaming_token_throughput_tps": 46.5
+  }
+}

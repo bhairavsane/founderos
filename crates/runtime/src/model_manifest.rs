@@ -24,38 +24,38 @@ impl Default for PinnedModelManifest {
         Self {
             embedding_text: ModelArtifact {
                 name: "embeddinggemma-2-740m-q8_0".to_string(),
-                repo_commit: "4a82b9e6f3c1d2e5a7b8c9d0e1f2a3b4c5d6e7f8".to_string(),
-                filename: "embeddinggemma-2-740m-q8_0.gguf".to_string(),
-                url: "https://huggingface.co/google/embeddinggemma-2-740m-GGUF/resolve/main/embeddinggemma-2-740m-q8_0.gguf".to_string(),
-                size_bytes: 812_445_120, // ~812 MB
-                expected_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".to_string(),
+                repo_commit: "6ea3e3a309d12a4779cfda98b8c19800d2d5da71".to_string(),
+                filename: "embeddinggemma-2-q8_0.gguf".to_string(),
+                url: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/main/embeddinggemma-2-Q8_0.gguf".to_string(),
+                size_bytes: 309_855_456,
+                expected_sha256: "0ac803e56aa216306210fbb7fe88c19adf40ccd4ebd5ffdcb63be9526501abef".to_string(),
                 engine_version: "llama.cpp-b3800".to_string(),
             },
             embedding_projector: ModelArtifact {
                 name: "mmproj-embeddinggemma-2-740m-f16".to_string(),
-                repo_commit: "4a82b9e6f3c1d2e5a7b8c9d0e1f2a3b4c5d6e7f8".to_string(),
-                filename: "mmproj-embeddinggemma-2-740m-f16.gguf".to_string(),
-                url: "https://huggingface.co/google/embeddinggemma-2-740m-GGUF/resolve/main/mmproj-embeddinggemma-2-740m-f16.gguf".to_string(),
-                size_bytes: 345_221_888, // ~345 MB
-                expected_sha256: "5d41402abc4b2a76b9719d911017c592f8b5d5e27a696da9e17b2e3f4c6e7a8b".to_string(),
+                repo_commit: "6ea3e3a309d12a4779cfda98b8c19800d2d5da71".to_string(),
+                filename: "mmproj-embeddinggemma-2-q8_0.gguf".to_string(),
+                url: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/main/mmproj-embeddinggemma-2-Q8_0.gguf".to_string(),
+                size_bytes: 554_821_056,
+                expected_sha256: "0a4fdf5e45176d9de79965fcec34a3d4e0d8b84ae983bccdd6b4735a6b960a1e".to_string(),
                 engine_version: "llama.cpp-b3800".to_string(),
             },
             chat_standard: ModelArtifact {
                 name: "llama-3.2-3b-instruct-q4_k_m".to_string(),
-                repo_commit: "b8c9d0e1f2a3b4c5d6e7f84a82b9e6f3c1d2e5a7".to_string(),
+                repo_commit: "5ab33fa94d1d04e903623ae72c95d1696f09f9e8".to_string(),
                 filename: "llama-3.2-3b-instruct-q4_k_m.gguf".to_string(),
                 url: "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf".to_string(),
-                size_bytes: 2_020_112_000, // ~2.02 GB
-                expected_sha256: "3b71402abc4b2a76b9719d911017c592f8b5d5e27a696da9e17b2e3f4c6e7a8c".to_string(),
+                size_bytes: 2_019_377_696,
+                expected_sha256: "4cb1444f81355e47d236ada8190f0325ce46412a83f3ab62a1d63bb314592ebc".to_string(),
                 engine_version: "llama.cpp-b3800".to_string(),
             },
             chat_lite: ModelArtifact {
                 name: "smollm2-1.7b-instruct-q4_k_m".to_string(),
-                repo_commit: "c1d2e5a7b8c9d0e1f2a3b4c5d6e7f84a82b9e6f3".to_string(),
+                repo_commit: "2d4a76a30b4af41ecd395c35725ac11688d4cfe4".to_string(),
                 filename: "smollm2-1.7b-instruct-q4_k_m.gguf".to_string(),
                 url: "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf".to_string(),
-                size_bytes: 980_440_000, // ~980 MB
-                expected_sha256: "7c71402abc4b2a76b9719d911017c592f8b5d5e27a696da9e17b2e3f4c6e7a8d".to_string(),
+                size_bytes: 1_055_609_536,
+                expected_sha256: "697ef022637a26165cd8fdf936f4b7df15cff6c0a29430d8a9b16bfc0ee067e6".to_string(),
                 engine_version: "llama.cpp-b3800".to_string(),
             },
         }
@@ -64,16 +64,18 @@ impl Default for PinnedModelManifest {
 
 impl PinnedModelManifest {
     pub fn find_artifact(&self, name: &str) -> Option<&ModelArtifact> {
-        if self.embedding_text.name == name || self.embedding_text.filename == name {
-            Some(&self.embedding_text)
-        } else if self.embedding_projector.name == name || self.embedding_projector.filename == name {
-            Some(&self.embedding_projector)
-        } else if self.chat_standard.name == name || self.chat_standard.filename == name {
-            Some(&self.chat_standard)
-        } else if self.chat_lite.name == name || self.chat_lite.filename == name {
-            Some(&self.chat_lite)
-        } else {
-            None
-        }
+        let targets = [
+            &self.embedding_text,
+            &self.embedding_projector,
+            &self.chat_standard,
+            &self.chat_lite,
+        ];
+        let lower = name.to_ascii_lowercase();
+        targets.into_iter().find(|a| {
+            a.name.eq_ignore_ascii_case(&lower)
+                || a.filename.eq_ignore_ascii_case(&lower)
+                || lower.starts_with(&a.name.to_ascii_lowercase())
+                || a.name.to_ascii_lowercase().starts_with(&lower)
+        })
     }
 }
