@@ -158,11 +158,11 @@ pub fn open_keyboard_shortcuts_settings_os() -> Result<(), String> {
             .arg("x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
             .status()
             .map_err(|e| format!("Failed to open System Settings: {e}"))?;
-        return if status.success() {
+        if status.success() {
             Ok(())
         } else {
             Err(format!("open System Settings exited with {status}"))
-        };
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {

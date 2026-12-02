@@ -1,5 +1,9 @@
-use crate::clipboard_filter::{ClipboardMarkers, NativeClipboardSnapshot};
-use founderos_storage::{truncate_utf8_bytes, MAX_CLIPBOARD_TEXT_BYTES};
+use crate::clipboard_filter::NativeClipboardSnapshot;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use crate::clipboard_filter::ClipboardMarkers;
+use founderos_storage::MAX_CLIPBOARD_TEXT_BYTES;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use founderos_storage::truncate_utf8_bytes;
 
 pub fn current_clipboard_sequence() -> Option<u64> {
     #[cfg(target_os = "macos")]
@@ -24,7 +28,6 @@ pub fn read_native_clipboard_snapshot(max_bytes: usize) -> Option<NativeClipboar
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use x11rb::connection::Connection;
     use x11rb::protocol::xproto::ConnectionExt;
 
     pub fn current_x11_owner_seq() -> Option<u64> {

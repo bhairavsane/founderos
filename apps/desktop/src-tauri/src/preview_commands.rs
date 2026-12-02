@@ -7,13 +7,12 @@ pub fn reveal_program_and_args(path: &Path) -> Result<(String, Vec<String>), Str
     if !path.exists() {
         return Err(format!("File not found on disk: {}", path.display()));
     }
-    let full = path.to_string_lossy().into_owned();
     #[cfg(target_os = "macos")]
-    return Ok(("open".to_string(), vec!["-R".to_string(), full]));
+    return Ok(("open".to_string(), vec!["-R".to_string(), path.to_string_lossy().into_owned()]));
 
     #[cfg(target_os = "windows")]
     {
-        let clean = full.replace('/', "\\").replace('"', "");
+        let clean = path.to_string_lossy().replace('/', "\\").replace('"', "");
         Ok(("explorer.exe".to_string(), vec![format!("/select,\"{clean}\"")]))
     }
 
