@@ -124,13 +124,17 @@ impl VectorRecord {
                 actual: other.len(),
             });
         }
-        let dot: f32 = self
-            .embedding
-            .iter()
-            .zip(other.iter())
-            .map(|(a, b)| a * b)
-            .sum();
-        Ok(dot)
+        let (a_chunks, a_rem) = self.embedding.as_chunks::<8>();
+        let (b_chunks, b_rem) = other.as_chunks::<8>();
+        let (mut s0, mut s1, mut s2, mut s3) = (0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32);
+        for (a, b) in a_chunks.iter().zip(b_chunks.iter()) {
+            s0 += a[0] * b[0] + a[1] * b[1];
+            s1 += a[2] * b[2] + a[3] * b[3];
+            s2 += a[4] * b[4] + a[5] * b[5];
+            s3 += a[6] * b[6] + a[7] * b[7];
+        }
+        let rem: f32 = a_rem.iter().zip(b_rem.iter()).map(|(a, b)| a * b).sum();
+        Ok(s0 + s1 + s2 + s3 + rem)
     }
 }
 

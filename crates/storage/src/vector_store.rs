@@ -102,12 +102,20 @@ impl VectorRepository for InMemoryVectorStore {
             })
             .collect();
 
-        scored.sort_by(|a, b| {
+        if top_k == 0 {
+            scored.clear();
+            return Ok(scored);
+        }
+        let cmp = |a: &VectorSearchResult, b: &VectorSearchResult| {
             b.score
                 .partial_cmp(&a.score)
                 .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        scored.truncate(top_k);
+        };
+        if scored.len() > top_k {
+            scored.select_nth_unstable_by(top_k - 1, cmp);
+            scored.truncate(top_k);
+        }
+        scored.sort_by(cmp);
         Ok(scored)
     }
 
