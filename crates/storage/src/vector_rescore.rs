@@ -119,7 +119,7 @@ impl VectorRescoreSlab {
     }
 }
 
-fn read_exact_at_cross_platform(file: &File, mut buf: &mut [u8], mut offset: u64) -> std::io::Result<()> {
+fn read_exact_at_cross_platform(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::FileExt;
@@ -128,6 +128,7 @@ fn read_exact_at_cross_platform(file: &File, mut buf: &mut [u8], mut offset: u64
     #[cfg(windows)]
     {
         use std::os::windows::fs::FileExt;
+        let (mut buf, mut offset) = (buf, offset);
         while !buf.is_empty() {
             let n = file.seek_read(buf, offset)?;
             if n == 0 {

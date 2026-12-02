@@ -30,12 +30,15 @@ pub struct WalkedWatchTargets {
 }
 
 pub fn normalize_watch_path(path: &Path) -> PathBuf {
-    let raw = path.to_string_lossy();
-    if let Some(stripped) = raw.strip_prefix(r"\\?\") {
-        PathBuf::from(stripped)
+    let is_dir = std::fs::symlink_metadata(path).map(|m| m.is_dir()).unwrap_or(false);
+    let resolved = if is_dir {
+        path.canonicalize().ok()
     } else {
-        path.to_path_buf()
-    }
+        path.parent().and_then(|p| p.canonicalize().ok()).and_then(|p| Some(p.join(path.file_name()?)))
+    };
+    let chosen = resolved.unwrap_or_else(|| path.to_path_buf());
+    let raw = chosen.to_string_lossy();
+    raw.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or(chosen)
 }
 
 pub fn founderos_home_dir() -> PathBuf {

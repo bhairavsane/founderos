@@ -37,7 +37,8 @@ impl InferenceProvider for OfflineCountingProvider {
 }
 
 fn make_test_env(name: &str) -> (PathBuf, SqliteStorage, Arc<MmapVectorStore>, Arc<OfflineCountingProvider>, Arc<IngestionPipeline>) {
-    let dir = std::env::temp_dir().join(format!("founderos_w_{name}_{}", uuid::Uuid::new_v4()));
+    let base = founderos_pipeline::watcher_filter::normalize_watch_path(&std::env::temp_dir());
+    let dir = base.join(format!("founderos_w_{name}_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let sig = VectorSignature::canonical("cpu", "canonical_v1");
     let storage = SqliteStorage::open(dir.join("idx.db").to_str().unwrap()).unwrap();
