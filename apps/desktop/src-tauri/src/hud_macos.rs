@@ -83,14 +83,18 @@ mod macos {
     use tauri::Manager;
     use tauri_nspanel::objc2::{msg_send, rc::Retained, runtime::AnyObject};
     use tauri_nspanel::objc2_foundation::{MainThreadMarker, NSString};
-    use tauri_nspanel::{tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, WebviewWindowExt};
+    use tauri_nspanel::{CollectionBehavior, ManagerExt, PanelLevel, WebviewWindowExt};
     use window_vibrancy::{apply_vibrancy, clear_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
 
-    tauri_panel! {
-        panel!(HudPanel {
-            config: { can_become_key_window: true, can_become_main_window: false, is_floating_panel: true }
-        })
+    mod panel_def {
+        use tauri_nspanel::tauri_panel;
+        tauri_panel! {
+            panel!(HudPanel {
+                config: { can_become_key_window: true, can_become_main_window: false, is_floating_panel: true }
+            })
+        }
     }
+    use panel_def::HudPanel;
 
     #[derive(Default)]
     pub struct PreviousAppState(Mutex<Option<Retained<NSRunningApplication>>>);

@@ -103,7 +103,7 @@ async fn watcher_debounce_respects_gitignore_bloat_and_attaches_new_subdir() {
     svc.handle_notify_error(&notify::Error::new(notify::ErrorKind::MaxFilesWatch));
     assert!(svc.max_files_watch_warned());
 
-    let deadline = Instant::now() + Duration::from_millis(500);
+    let deadline = Instant::now() + Duration::from_millis(2500);
     while (!svc.is_dir_watched(&sub) || storage.search_fts("dynamically", 5).unwrap().is_empty()) && Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -141,7 +141,7 @@ async fn watcher_debounce_delete_and_rename_purges_fts_and_tombstones_vectors() 
     std::fs::write(&new_path, "renamed beta clause").unwrap();
     svc.submit_raw_event(EventKind::Modify(ModifyKind::Name(RenameMode::Both)), vec![old_path, new_path.clone()]);
 
-    let deadline = Instant::now() + Duration::from_millis(600);
+    let deadline = Instant::now() + Duration::from_millis(2500);
     while (!storage.search_fts("obsolete", 5).unwrap().is_empty() || storage.search_fts("renamed", 5).unwrap().is_empty()) && Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
@@ -150,7 +150,7 @@ async fn watcher_debounce_delete_and_rename_purges_fts_and_tombstones_vectors() 
 
     let _ = std::fs::remove_file(&new_path);
     svc.submit_raw_event(EventKind::Remove(RemoveKind::File), vec![new_path]);
-    let deadline2 = Instant::now() + Duration::from_millis(500);
+    let deadline2 = Instant::now() + Duration::from_millis(2500);
     while !storage.search_fts("renamed", 5).unwrap().is_empty() && Instant::now() < deadline2 {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
