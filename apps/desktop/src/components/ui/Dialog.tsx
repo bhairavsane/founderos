@@ -45,7 +45,8 @@ export const Dialog: React.FC<DialogProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 9999,
-        background: 'rgba(0, 0, 0, 0.65)',
+        background: 'rgba(17, 19, 23, 0.28)',
+        backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -64,11 +65,12 @@ export const Dialog: React.FC<DialogProps> = ({
         style={{
           width: '100%',
           maxWidth: '440px',
-          background: 'var(--color-panel)',
-          border: '1px solid var(--color-hairline)',
-          borderRadius: 'var(--radius-lg)',
+          background: 'rgba(255, 255, 255, 0.92)',
+          backdropFilter: 'blur(24px)',
+          border: '1px solid rgba(255, 255, 255, 0.85)',
+          borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--shadow-sheet)',
-          padding: 'var(--space-6)',
+          padding: '28px',
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--space-4)',
@@ -78,9 +80,10 @@ export const Dialog: React.FC<DialogProps> = ({
           <h2
             id="dialog-title"
             style={{
-              fontSize: 'var(--text-md)',
-              fontWeight: 'var(--font-semibold)',
+              fontSize: '18px',
+              fontWeight: 'var(--font-medium)',
               color: 'var(--color-text)',
+              letterSpacing: '-0.02em',
             }}
           >
             {title}
@@ -90,7 +93,7 @@ export const Dialog: React.FC<DialogProps> = ({
             style={{
               fontSize: 'var(--text-sm)',
               color: 'var(--color-secondary)',
-              lineHeight: 1.5,
+              lineHeight: 1.55,
             }}
           >
             {description}
@@ -102,12 +105,12 @@ export const Dialog: React.FC<DialogProps> = ({
             type="button"
             onClick={onClose}
             style={{
-              padding: '6px 14px',
+              padding: '7px 16px',
               fontSize: 'var(--text-sm)',
-              borderRadius: 'var(--radius-sm)',
-              background: 'transparent',
-              color: 'var(--color-secondary)',
-              border: '1px solid var(--color-hairline)',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--color-panel)',
+              color: 'var(--color-text)',
+              border: 'none',
               cursor: 'pointer',
               fontFamily: 'var(--font-sans)',
             }}

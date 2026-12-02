@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from '../Icons';
+import { ArrowUpRight } from 'lucide-react';
 
 interface AskPromptSuggestionsProps {
   onSelectPrompt: (prompt: string) => void;
@@ -7,43 +7,36 @@ interface AskPromptSuggestionsProps {
 
 const STARTER_PROMPTS = [
   {
-    title: 'Summarize meeting discussions',
-    description: 'Synthesize recent decisions, action items, and owner assignments.',
+    title: 'Summarize recent meetings',
+    description: 'Pull key takeaways, decisions, and follow-ups from your call notes.',
     prompt: 'Summarize our recent product decisions and key takeaways from meetings.',
+    bg: 'var(--aura-aqua-peach)',
   },
   {
-    title: 'Financial metrics & runway',
-    description: 'Look up revenue numbers, burn rate, and financial runway.',
+    title: 'Key numbers & budgets',
+    description: 'Find pricing tiers, financial targets, and agreed caps across files.',
     prompt: 'What are our latest reported revenue numbers, cash burn, and runway?',
+    bg: 'var(--card-tint-olive)',
   },
   {
-    title: 'Architecture & technical specs',
-    description: 'Query database choices, system constraints, and contracts.',
+    title: 'Project specs & notes',
+    description: 'Check technical plans, design notes, and open agreements.',
     prompt: 'What architectural decisions were made regarding storage and indexing?',
+    bg: 'var(--card-tint-sage)',
   },
 ];
 
 export const AskPromptSuggestions: React.FC<AskPromptSuggestionsProps> = ({ onSelectPrompt }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8' }}>
-        <Sparkles size={16} />
-        <span
-          style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'var(--font-semibold)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-          }}
-        >
-          Suggested questions
-        </span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-secondary)', paddingLeft: '4px' }}>
+        Suggested questions
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
           gap: '12px',
         }}
       >
@@ -52,32 +45,52 @@ export const AskPromptSuggestions: React.FC<AskPromptSuggestionsProps> = ({ onSe
             key={idx}
             onClick={() => onSelectPrompt(item.prompt)}
             style={{
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-hairline)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '16px 18px',
+              background: item.bg,
+              border: '1px solid rgba(255, 255, 255, 0.85)',
+              borderRadius: 'var(--radius-xl)',
+              padding: '20px',
               textAlign: 'left',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
-              gap: '6px',
-              transition: 'background var(--duration-micro), border-color var(--duration-micro), transform var(--duration-micro)',
+              justifyContent: 'space-between',
+              gap: '14px',
+              boxShadow: 'var(--shadow-raised)',
+              transition: 'transform var(--duration-micro)',
             }}
           >
-            <span
-              style={{
-                fontSize: 'var(--text-sm)',
-                fontWeight: 'var(--font-medium)',
-                color: 'var(--color-text)',
-              }}
-            >
-              {item.title}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+              <span
+                style={{
+                  fontSize: 'var(--text-base)',
+                  fontWeight: 'var(--font-medium)',
+                  color: '#111317',
+                  lineHeight: 1.3,
+                }}
+              >
+                {item.title}
+              </span>
+              <span
+                style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.72)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#111317',
+                  flexShrink: 0,
+                }}
+              >
+                <ArrowUpRight size={14} />
+              </span>
+            </div>
             <span
               style={{
                 fontSize: 'var(--text-xs)',
-                color: 'var(--color-secondary)',
-                lineHeight: 1.4,
+                color: '#3E4552',
+                lineHeight: 1.45,
               }}
             >
               {item.description}

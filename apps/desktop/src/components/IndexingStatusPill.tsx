@@ -48,21 +48,10 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
   );
 
   useEffect(() => {
-    if (fixtureProgress !== undefined && fixtureProgress !== null) {
-      return;
-    }
-    if (liveProgress !== undefined) {
-      return;
-    }
+    if ((fixtureProgress !== undefined && fixtureProgress !== null) || liveProgress !== undefined) return;
     let unlisten: (() => void) | undefined;
-    listenToIndexingProgress((prog) => {
-      setSubscribedProgress(prog);
-    }).then((fn) => {
-      unlisten = fn;
-    });
-    return () => {
-      if (unlisten) unlisten();
-    };
+    listenToIndexingProgress(setSubscribedProgress).then((fn) => { unlisten = fn; });
+    return () => { unlisten?.(); };
   }, [fixtureProgress, liveProgress]);
 
   const progress = fixtureProgress !== undefined && fixtureProgress !== null
@@ -86,11 +75,8 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
 
   const handlePauseResume = async () => {
     if (!progress) return;
-    if (isPaused) {
-      await resumeIndexing(progress.runId);
-    } else {
-      await pauseIndexing(progress.runId);
-    }
+    if (isPaused) await resumeIndexing(progress.runId);
+    else await pauseIndexing(progress.runId);
   };
 
   const handleConfirmCancel = async () => {
@@ -116,7 +102,7 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
     if (isPaused) return `Paused (${pct}%)`;
     if (isRunning) return `${getPillLabel()} · ${stageLabel}`;
     if (isFailed) return `${progress?.failed || 0} files need attention`;
-    if (isHydrating) return 'Loading vector search index in background';
+    if (isHydrating) return 'Loading search index in background';
     if (!isModelSetupReady) return 'Setup needed';
     return 'Everything is indexed and ready to search.';
   };
@@ -131,22 +117,19 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
         alignItems: 'center',
         gap: '8px',
         width: isCollapsed ? '40px' : '100%',
-        height: '36px',
+        height: '38px',
         margin: isCollapsed ? '0 auto' : undefined,
-        padding: isCollapsed ? '0' : '6px 10px',
+        padding: isCollapsed ? '0' : '6px 12px',
         justifyContent: isCollapsed ? 'center' : 'space-between',
-        borderRadius: 'var(--radius-sm)',
-        background: isPopoverOpen ? 'var(--color-surface-hover)' : 'transparent',
-        border: 'none',
+        borderRadius: 'var(--radius-full)',
+        background: isPopoverOpen ? 'var(--color-panel)' : 'var(--color-surface)',
+        border: '1px solid var(--color-hairline)',
         cursor: 'pointer',
         color: 'var(--color-secondary)',
         fontFamily: 'var(--font-sans)',
         fontSize: 'var(--text-xs)',
-        outline: 'none',
-        transition: 'background var(--duration-micro), color var(--duration-micro)',
+        transition: 'background var(--duration-micro)',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
-      onMouseLeave={(e) => { if (!isPopoverOpen) e.currentTarget.style.background = 'transparent'; }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
         {isActive ? (
@@ -159,11 +142,10 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
               height: '8px',
               borderRadius: 'var(--radius-full)',
               background: isHydrating
-                ? 'var(--color-accent)'
+                ? 'var(--color-warning)'
                 : (!isModelSetupReady || isFailed)
                   ? 'var(--color-warning)'
-                  : 'var(--color-success)',
-              boxShadow: (!isModelSetupReady || isFailed) ? 'none' : '0 0 6px rgba(16, 185, 129, 0.4)',
+                  : '#38B29A',
               flexShrink: 0,
             }}
           />
@@ -206,7 +188,7 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
         isOpen={showCancelDialog}
         onClose={() => setShowCancelDialog(false)}
         title="Cancel indexing?"
-        description="Files indexed so far will remain in private memory. Incomplete files will be skipped."
+        description="Files indexed so far will remain searchable. Incomplete files will be skipped."
         confirmLabel="Cancel indexing"
         cancelLabel="Continue indexing"
         isDestructive

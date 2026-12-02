@@ -20,10 +20,10 @@ const stepperBtnStyle = (enabled: boolean): React.CSSProperties => ({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: '5px',
+  borderRadius: '999px',
   background: 'transparent',
   border: 'none',
-  color: enabled ? '#f8fafc' : '#64748b',
+  color: enabled ? '#111317' : '#9EA5B4',
   fontSize: '14px',
   lineHeight: 1,
   cursor: enabled ? 'pointer' : 'not-allowed',
@@ -44,7 +44,6 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
   const bytesCacheRef = useRef<{ path: string; buf: ArrayBuffer } | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [embedFailed, setEmbedFailed] = useState(false);
-  const [ctaHover, setCtaHover] = useState(false);
 
   const safePage = totalPages ? Math.max(1, Math.min(pageNum, totalPages)) : Math.max(1, pageNum);
   const showStepper = totalPages !== null && totalPages > 1;
@@ -97,20 +96,20 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
           >
             <FileTypeBadge fileName={fileName} showLabel={false} iconSize={16} />
           </button>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: '#111317', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {fileName}
           </span>
           {duplicateCount > 1 && (
-            <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0 }}>
+            <span style={{ fontSize: '10px', color: '#5A606D', flexShrink: 0 }}>
               +{duplicateCount - 1}
             </span>
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           {showStepper && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', height: '28px', padding: '0 4px', borderRadius: '7px', background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', height: '28px', padding: '0 6px', borderRadius: '999px', background: '#FFFFFF', border: '1px solid rgba(17, 19, 23, 0.08)' }}>
               <button type="button" aria-label="Previous page" title="Previous page" disabled={safePage <= 1} onClick={onPrevPage} style={stepperBtnStyle(safePage > 1)}>‹</button>
-              <span style={{ fontSize: '11.5px', color: '#cbd5e1', fontVariantNumeric: 'tabular-nums', padding: '0 4px' }}>
+              <span style={{ fontSize: '11.5px', color: '#111317', fontVariantNumeric: 'tabular-nums', padding: '0 4px' }}>
                 {safePage} / {totalPages}
               </span>
               <button type="button" aria-label="Next page" title="Next page" disabled={safePage >= totalPages} onClick={onNextPage} style={stepperBtnStyle(safePage < totalPages)}>›</button>
@@ -119,9 +118,7 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
           <button
             type="button"
             onClick={onOpenExternal}
-            onMouseEnter={() => setCtaHover(true)}
-            onMouseLeave={() => setCtaHover(false)}
-            style={{ height: '28px', padding: '0 12px', borderRadius: '7px', background: ctaHover ? '#1d4ed8' : '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ height: '28px', padding: '0 14px', borderRadius: '999px', background: '#111317', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
           >
             Open
           </button>
@@ -129,7 +126,7 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
       </div>
 
       {canRenderIframe ? (
-        <div style={{ flex: 1, minHeight: 0, height: '100%', overflow: 'hidden', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, minHeight: 0, height: '100%', overflow: 'hidden', borderRadius: '18px', border: '1px solid rgba(17, 19, 23, 0.06)', background: '#FFFFFF', display: 'flex', flexDirection: 'column' }}>
           <iframe
             key={`${filePath}#${safePage}`}
             title={`PDF preview for ${fileName}`}
@@ -139,7 +136,7 @@ export const PdfPreview: React.FC<PdfPreviewProps> = ({
           />
         </div>
       ) : (
-        <div style={{ flex: 1, minHeight: 0, borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', color: '#94a3b8', fontSize: '12px', textAlign: 'center' }}>
+        <div style={{ flex: 1, minHeight: 0, borderRadius: '18px', border: '1px solid rgba(17, 19, 23, 0.06)', background: 'rgba(255, 255, 255, 0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', color: '#5A606D', fontSize: '12px', textAlign: 'center' }}>
           {embedFailed ? 'PDF inline preview unavailable. Click Open to view.' : 'Loading PDF preview…'}
         </div>
       )}

@@ -29,18 +29,20 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
         alignItems: 'center',
         gap: isLarge ? '12px' : '8px',
         background: 'var(--color-surface)',
-        border: isFocused ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid var(--color-hairline)',
-        boxShadow: 'none',
-        borderRadius: isLarge ? 'var(--radius-xl)' : 'var(--radius-md)',
-        padding: isLarge ? '0 20px' : '0 12px',
-        height: isLarge ? '52px' : '38px',
+        border: isFocused ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
+        boxShadow: isFocused
+          ? '0 12px 32px -10px rgba(17, 19, 23, 0.08)'
+          : '0 4px 20px -6px rgba(17, 19, 23, 0.04)',
+        borderRadius: 'var(--radius-full)',
+        padding: isLarge ? '0 22px' : '0 14px',
+        height: isLarge ? '54px' : '40px',
         width: '100%',
-        transition: 'border-color var(--duration-micro), background var(--duration-micro)',
+        transition: 'border-color var(--duration-micro), box-shadow var(--duration-micro)',
       }}
     >
       <Search
-        size={isLarge ? 20 : 16}
-        strokeWidth={1.5}
+        size={isLarge ? 19 : 15}
+        strokeWidth={1.75}
         style={{ color: isFocused ? 'var(--color-text)' : 'var(--color-secondary)', flexShrink: 0 }}
       />
       <input
@@ -56,7 +58,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
           outline: 'none',
           color: 'var(--color-text)',
           fontFamily: 'var(--font-sans)',
-          fontSize: isLarge ? 'var(--text-md)' : 'var(--text-sm)',
+          fontSize: isLarge ? '15px' : 'var(--text-sm)',
           width: '100%',
           ...style,
         }}
@@ -70,18 +72,19 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
           onClick={onClear}
           aria-label="Clear search"
           style={{
-            background: 'transparent',
+            background: 'var(--color-panel)',
             border: 'none',
             color: 'var(--color-secondary)',
             cursor: 'pointer',
-            padding: '4px',
+            width: '24px',
+            height: '24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: 'var(--radius-full)',
           }}
         >
-          <X size={14} strokeWidth={1.5} />
+          <X size={13} strokeWidth={1.75} />
         </button>
       )}
       {!hasValue && shortcutHint && (

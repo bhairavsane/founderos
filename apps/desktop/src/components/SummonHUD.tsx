@@ -44,48 +44,34 @@ export const SummonHUD: React.FC = () => {
     return () => clearTimeout(timer);
   }, [statusPill]);
 
+  const focusInputSoon = () => {
+    inputRef.current?.focus();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onWinKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (drawerOpen) {
-          setDrawerOpen(false);
-          focusInputSoon();
-        } else if (pinnedHit) {
-          setPinnedHit(null);
-          focusInputSoon();
-        } else {
-          setQuery('');
-          setMode('search');
-          void hideHud();
-        }
+        if (drawerOpen) { setDrawerOpen(false); focusInputSoon(); }
+        else if (pinnedHit) { setPinnedHit(null); focusInputSoon(); }
+        else { setQuery(''); setMode('search'); void hideHud(); }
       }
     };
     window.addEventListener('keydown', onWinKeyDown);
     let unlisten: (() => void) | undefined;
     if ('__TAURI_INTERNALS__' in window) {
       void import('@tauri-apps/api/event')
-        .then(({ listen }) =>
-          listen<boolean>('hud-visibility-changed', (ev) => {
-            if (ev.payload) {
-              focusInputSoon();
-            }
-          })
-        )
+        .then(({ listen }) => listen<boolean>('hud-visibility-changed', (ev) => { if (ev.payload) focusInputSoon(); }))
         .then((fn) => { unlisten = fn; })
         .catch(() => {});
     }
     return () => {
       window.removeEventListener('keydown', onWinKeyDown);
-      if (unlisten) unlisten();
+      unlisten?.();
     };
   }, [drawerOpen, pinnedHit]);
-
-  const focusInputSoon = () => {
-    inputRef.current?.focus();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => inputRef.current?.focus());
-  };
 
   const runAction = async (actionId: HUDActionId) => {
     const outcome = await executeHUDAction(actionId, selectedItem, {
@@ -137,7 +123,7 @@ export const SummonHUD: React.FC = () => {
 
   return (
     <HUDGlassShell onKeyDown={handleKeyDown} compact={isCompact}>
-      <div style={{ height: '56px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 16px', borderBottom: isCompact ? 'none' : '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.03)', position: 'relative', zIndex: 2 }}>
+      <div style={{ height: '56px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '0 14px 0 18px', borderBottom: isCompact ? 'none' : '1px solid rgba(17, 19, 23, 0.06)', background: 'rgba(255, 255, 255, 0.65)', position: 'relative', zIndex: 2 }}>
         <Search size={17} />
         <input
           ref={inputRef}
@@ -153,13 +139,13 @@ export const SummonHUD: React.FC = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={placeholder}
-          style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#f8fafc', fontSize: '14.5px' }}
+          style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: '#111317', fontSize: '14.5px' }}
         />
         {effectiveMode === 'search' && query.trim() && isSemanticPending && (
-          <span style={{ fontSize: '11px', color: '#93c5fd', flexShrink: 0 }}>Refining…</span>
+          <span style={{ fontSize: '11px', color: '#177A65', flexShrink: 0 }}>Refining…</span>
         )}
         {effectiveMode === 'search' && query.trim() && !isSemanticPending && semanticOffline && (
-          <span style={{ fontSize: '10.5px', background: 'rgba(255, 255, 255, 0.07)', border: '1px solid rgba(255, 255, 255, 0.12)', padding: '2px 7px', borderRadius: '6px', color: '#cbd5e1', flexShrink: 0 }}>
+          <span style={{ fontSize: '10.5px', background: 'rgba(17, 19, 23, 0.05)', padding: '2px 8px', borderRadius: '999px', color: '#5A606D', flexShrink: 0 }}>
             AI offline
           </span>
         )}
@@ -167,11 +153,11 @@ export const SummonHUD: React.FC = () => {
       </div>
 
       {pinnedHit && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 16px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(37, 99, 235, 0.14)', color: '#dbeafe', fontSize: '11.5px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 18px', borderBottom: '1px solid rgba(17, 19, 23, 0.06)', background: '#E8F6F2', color: '#177A65', fontSize: '11.5px', fontWeight: 500 }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Pinned: {pinnedHit.fileName}{pinnedHit.timestampOrPage ? ` (${pinnedHit.timestampOrPage})` : ''}
           </span>
-          <button type="button" aria-label="Clear pinned context" onClick={() => setPinnedHit(null)} style={{ background: 'transparent', border: 'none', color: '#93c5fd', cursor: 'pointer', fontSize: '13px', lineHeight: 1, padding: '0 4px' }}>
+          <button type="button" aria-label="Clear pinned context" onClick={() => setPinnedHit(null)} style={{ background: 'transparent', border: 'none', color: '#177A65', cursor: 'pointer', fontSize: '14px', lineHeight: 1, padding: '0 4px' }}>
             ×
           </button>
         </div>
@@ -190,7 +176,7 @@ export const SummonHUD: React.FC = () => {
           <div id="hud-results-listbox" className="hud-results-list" role="listbox" aria-label="Search results">
             {results.length === 0 ? (
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-                <span style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12.5px', lineHeight: 1.5, maxWidth: '240px' }}>
+                <span style={{ textAlign: 'center', color: '#5A606D', fontSize: '12.5px', lineHeight: 1.5, maxWidth: '240px' }}>
                   {query.trim() ? `No matches for "${query}"` : 'Type to search files, slides, images, audio & clips'}
                 </span>
               </div>
@@ -201,7 +187,7 @@ export const SummonHUD: React.FC = () => {
                 ))}
                 {relatedResults.length > 0 && (
                   <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', padding: '4px 8px 2px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 500, color: '#7C8392', padding: '4px 10px 2px' }}>
                       Related Matches
                     </div>
                     {relatedResults.map((r) => (
@@ -217,14 +203,14 @@ export const SummonHUD: React.FC = () => {
       )}
 
       {statusPill && (
-        <div role="status" aria-live="polite" style={{ position: 'absolute', left: '16px', bottom: '40px', zIndex: 35, padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: 500, pointerEvents: 'none', background: statusPill.ok ? 'rgba(22, 101, 52, 0.92)' : 'rgba(127, 29, 29, 0.92)', border: statusPill.ok ? '1px solid rgba(34, 197, 94, 0.45)' : '1px solid rgba(239, 68, 68, 0.45)', color: statusPill.ok ? '#bbf7d0' : '#fecaca' }}>
+        <div role="status" aria-live="polite" style={{ position: 'absolute', left: '16px', bottom: '42px', zIndex: 35, padding: '5px 12px', borderRadius: '999px', fontSize: '11px', fontWeight: 500, pointerEvents: 'none', background: statusPill.ok ? '#E8F6F2' : '#FEE2E2', border: statusPill.ok ? '1px solid rgba(23, 122, 101, 0.2)' : '1px solid rgba(220, 38, 38, 0.2)', color: statusPill.ok ? '#177A65' : '#DC2626' }}>
           {statusPill.text}
         </div>
       )}
 
       <HUDActionDrawer open={drawerOpen} item={selectedItem} activeIndex={drawerIndex} onSelectIndex={setDrawerIndex} onExecute={(id) => void runAction(id)} onClose={() => { setDrawerOpen(false); focusInputSoon(); }} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 14px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', fontSize: '11px', color: '#cbd5e1', background: 'rgba(0, 0, 0, 0.18)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 16px', borderTop: '1px solid rgba(17, 19, 23, 0.06)', fontSize: '11px', color: '#5A606D', background: 'rgba(255, 255, 255, 0.55)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">↑↓</kbd><span>Select</span></span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><kbd className="hud-kbd">Enter</kbd><span>Open</span></span>

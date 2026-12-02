@@ -56,13 +56,13 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
   if (codecError) {
     return (
-      <div className="hud-glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', color: '#cbd5e1', fontSize: '12px' }}>
+      <div className="hud-glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', color: '#5A606D', fontSize: '12px' }}>
         <div>Preview codec unavailable in embedded viewer for {fileName}.</div>
-        {snippet && <div style={{ color: '#94a3b8', whiteSpace: 'pre-wrap' }}>{snippet}</div>}
+        {snippet && <div style={{ color: '#5A606D', whiteSpace: 'pre-wrap' }}>{snippet}</div>}
         <button
           type="button"
           onClick={onOpenExternal}
-          style={{ alignSelf: 'flex-start', height: '28px', padding: '0 12px', borderRadius: '7px', background: '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+          style={{ alignSelf: 'flex-start', height: '28px', padding: '0 14px', borderRadius: '999px', background: '#111317', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
         >
           Open
         </button>
@@ -73,7 +73,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
       {authorized && embedReady && mediaActive && modality === 'video' && (
-        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: '18px', border: '1px solid rgba(17, 19, 23, 0.08)', background: '#10151F', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <video
             key={srcUrl}
             ref={(el) => { mediaRef.current = el; }}
@@ -87,8 +87,8 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
       )}
 
       {authorized && embedReady && mediaActive && modality === 'audio' && (
-        <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(10, 12, 18, 0.65)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '11.5px', color: '#cbd5e1', fontWeight: 500 }}>
+        <div style={{ padding: '16px', borderRadius: '18px', background: 'var(--surface-slate-media)', color: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.85)', fontWeight: 400 }}>
             Audio player {timestampOrPage ? `· ${timestampOrPage}` : ''}
           </div>
           <audio

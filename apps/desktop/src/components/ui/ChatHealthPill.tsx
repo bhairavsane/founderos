@@ -29,10 +29,11 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
         display: 'inline-flex',
         alignItems: 'center',
         gap: '8px',
-        padding: '4px 10px',
+        padding: '5px 12px',
         borderRadius: 'var(--radius-full)',
         background: 'var(--color-surface)',
         border: '1px solid var(--color-hairline)',
+        boxShadow: '0 2px 8px rgba(17, 19, 23, 0.03)',
         fontSize: '12px',
         color: 'var(--color-secondary)',
       }}
@@ -43,13 +44,12 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
           width: '7px',
           height: '7px',
           borderRadius: '50%',
-          background: isReady ? 'var(--color-success)' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
-          boxShadow: isReady ? '0 0 6px rgba(16, 185, 129, 0.45)' : 'none',
+          background: isReady ? '#38B29A' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
           flexShrink: 0,
         }}
       />
       <span style={{ color: 'var(--color-text)', fontWeight: 500 }}>
-        {isReady ? 'Chat ready' : connected ? 'No chat model' : 'Ollama offline'}
+        {isReady ? 'Chat ready' : connected ? 'No chat model' : 'Local AI offline'}
       </span>
       {allowSelect && isReady && models.length > 0 ? (
         <select
@@ -59,23 +59,22 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
           style={{
             background: 'var(--color-panel)',
             color: 'var(--color-text)',
-            border: '1px solid var(--color-hairline)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '2px 6px',
+            border: 'none',
+            borderRadius: 'var(--radius-full)',
+            padding: '2px 8px',
             fontSize: '11px',
-            fontFamily: 'var(--font-mono)',
             cursor: 'pointer',
             outline: 'none',
           }}
         >
           {models.map((m) => (
-            <option key={m} value={m} style={{ background: 'var(--color-panel)', color: 'var(--color-text)' }}>
+            <option key={m} value={m} style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>
               {m}
             </option>
           ))}
         </select>
       ) : (
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+        <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
           {modelStatus ? active : 'connecting...'}
         </span>
       )}

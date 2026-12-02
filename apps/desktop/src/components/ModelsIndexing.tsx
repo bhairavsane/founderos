@@ -41,9 +41,9 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
     try {
       const saved = await setHardwareProfile(p);
       setProfileState(saved);
-      setToastMsg({ text: `Performance profile set to ${saved}.`, variant: 'success' });
+      setToastMsg({ text: `Performance mode set to ${saved}.`, variant: 'success' });
     } catch (e) {
-      setToastMsg({ text: `Failed to update profile: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
+      setToastMsg({ text: `Failed to update mode: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
     }
   };
 
@@ -115,7 +115,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
     if (!chosen) return;
     try {
       await importOfflineModel(chosen, modelName);
-      setToastMsg({ text: `Imported offline weights for ${modelName}.`, variant: 'success' });
+      setToastMsg({ text: `Imported offline model ${modelName}.`, variant: 'success' });
       refreshAll();
     } catch (e) {
       setToastMsg({ text: `Import failed: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
@@ -125,40 +125,41 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
   const chatReady = Boolean(modelStatus?.ollamaConnected && modelStatus.availableChatModels.length > 0);
 
   return (
-    <div style={{ padding: 'var(--space-8)', maxWidth: '1100px', margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: 'var(--space-6)' }}>
-        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
-          Models and settings
+    <div style={{ padding: '36px 44px', maxWidth: '1080px', margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: '24px' }}>
+        <h1 style={{ fontSize: '34px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: 0 }}>
+          <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Models &amp;</span>{' '}
+          <span style={{ fontWeight: 500 }}>settings</span>
         </h1>
-        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
-          Local AI runtimes, weights, and inference configuration.
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
+          Manage your offline search and chat models. Downloaded once, stored on your computer.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px', marginBottom: '20px' }}>
         <EngineStatusCard
-          category="Embedding engine"
+          category="Search engine"
           modelName={modelStatus?.embeddingModel || 'EmbeddingGemma 2'}
           status={projector.is_installed ? 'Ready' : (modelStatus?.ollamaConnected ? 'Ready' : 'Text search only')}
-          description="Generates private vectors for semantic document, image, audio, and video search."
+          description="Powers instant search across your documents, screenshots, voice notes, and videos."
           action={
             !projector.is_installed ? (
               <Button variant="primary" size="sm" onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}>
-                Add image, audio & video search (529 MB)
+                Enable image, audio &amp; video search (529 MB)
               </Button>
             ) : undefined
           }
         />
         <EngineStatusCard
-          category="Chat engine"
-          modelName={modelStatus?.chatModel || 'Checking Ollama...'}
+          category="Answer engine"
+          modelName={modelStatus?.chatModel || 'Checking local AI...'}
           status={chatReady ? 'Ready' : 'Setup needed'}
-          description="Conversational answers and summaries grounded in indexed files."
+          description="Summarizes and answers questions using only your own files and call notes."
           action={<ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={refreshAll} />}
         />
       </div>
 
-      <div style={{ marginBottom: 'var(--space-6)' }}>
+      <div style={{ marginBottom: '20px' }}>
         <ModelWeightsCard
           models={models}
           downloading={downloading}
@@ -170,7 +171,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
         />
       </div>
 
-      <div style={{ marginBottom: 'var(--space-6)' }}>
+      <div style={{ marginBottom: '20px' }}>
         <HardwareProfileSelector profile={profile} onChange={setProfile} />
       </div>
 

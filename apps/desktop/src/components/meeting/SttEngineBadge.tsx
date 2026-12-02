@@ -16,9 +16,9 @@ export const SttEngineBadge: React.FC = () => {
 
   const label =
     stt.activeEngine === 'parakeet_tdt06b_v3'
-      ? 'Parakeet-TDT 0.6B v3 (Default)'
+      ? 'Parakeet Speech Engine (Ready)'
       : stt.activeEngine === 'whisper_large_v3_turbo'
-        ? 'Whisper Large v3 Turbo (Fallback)'
+        ? 'Whisper Speech Engine (Ready)'
         : 'Speech Engine Setup Needed';
 
   const handleInstallParakeet = async () => {
@@ -42,16 +42,17 @@ export const SttEngineBadge: React.FC = () => {
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: '10px',
-        padding: '9px 12px',
-        borderRadius: 'var(--radius-sm)',
+        padding: '10px 16px',
+        borderRadius: 'var(--radius-full)',
         background: 'var(--color-surface)',
         border: '1px solid var(--color-hairline)',
+        boxShadow: '0 2px 8px rgba(17, 19, 23, 0.03)',
         fontSize: '12px',
         flexWrap: 'wrap',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Radio size={13} color={stt.activeEngine === 'unavailable' ? 'var(--color-warning)' : 'var(--color-success)'} />
+        <Radio size={13} color={stt.activeEngine === 'unavailable' ? 'var(--color-warning)' : '#38B29A'} />
         <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{label}</span>
         {stt.reason && <span style={{ color: 'var(--color-secondary)' }}>· {stt.reason}</span>}
         {err && <span style={{ color: 'var(--color-danger)' }}>· {err}</span>}
@@ -66,16 +67,17 @@ export const SttEngineBadge: React.FC = () => {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            padding: '4px 10px',
-            borderRadius: '6px',
-            border: '1px solid var(--color-hairline)',
-            background: 'var(--color-panel)',
-            color: 'var(--color-text)',
+            padding: '5px 12px',
+            borderRadius: 'var(--radius-full)',
+            border: 'none',
+            background: '#111317',
+            color: '#FFFFFF',
             fontSize: '11.5px',
+            fontWeight: 500,
             cursor: downloading ? 'wait' : 'pointer',
           }}
         >
-          <Download size={12} /> {downloading ? 'Downloading Parakeet...' : 'Download Parakeet v3'}
+          <Download size={12} /> {downloading ? 'Downloading...' : 'Download speech model'}
         </button>
       )}
     </div>

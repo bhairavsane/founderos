@@ -59,8 +59,8 @@ export function isHeavyEmbedSettled(activeKey: string | null, settledKey: string
 }
 
 const paneBaseStyle: React.CSSProperties = {
-  flex: 1, minHeight: 0, borderLeft: '1px solid rgba(255, 255, 255, 0.1)',
-  background: 'rgba(0, 0, 0, 0.18)', padding: '12px', display: 'flex', flexDirection: 'column',
+  flex: 1, minHeight: 0, borderLeft: '1px solid rgba(17, 19, 23, 0.06)',
+  background: 'rgba(255, 255, 255, 0.48)', padding: '14px', display: 'flex', flexDirection: 'column',
 };
 
 export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
@@ -73,9 +73,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
   const activeKeyRef = useRef<string | null>(null);
 
   const previewKind = item ? resolvePreviewKind(item.fileName) : 'icon';
-  const effectivePage = item
-    ? (pdfPageState?.itemId === item.id ? pdfPageState.page : 1)
-    : 1;
+  const effectivePage = item ? (pdfPageState?.itemId === item.id ? pdfPageState.page : 1) : 1;
   const activeKey = item ? `${item.id}:${previewKind === 'pdf' ? effectivePage : 'file'}` : null;
 
   useEffect(() => {
@@ -104,7 +102,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
       window.removeEventListener('pagehide', onHidden);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisChange);
-      if (unlisten) unlisten();
+      unlisten?.();
     };
   }, []);
 
@@ -124,7 +122,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
 
   if (!item) {
     return (
-      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '12.5px' }}>
+      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center', color: '#5A606D', fontSize: '12.5px' }}>
         Select an item to preview
       </div>
     );
@@ -168,14 +166,14 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
           onClick={() => openTarget()}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTarget(); } }}
           style={{
-            width: '68px', height: '68px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: meta.tint, color: meta.color, border: '1px solid rgba(255, 255, 255, 0.14)', cursor: 'pointer',
+            width: '72px', height: '72px', borderRadius: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: '#FFFFFF', color: meta.color, border: '1px solid rgba(17, 19, 23, 0.08)', boxShadow: '0 10px 24px -8px rgba(17, 19, 23, 0.08)', cursor: 'pointer',
           }}
         >
           {meta.icon}
         </div>
         {cleanedSnippet && (
-          <div style={{ maxWidth: '320px', fontSize: '12px', color: '#cbd5e1', textAlign: 'center', lineHeight: 1.5 }}>
+          <div style={{ maxWidth: '320px', fontSize: '12px', color: '#5A606D', textAlign: 'center', lineHeight: 1.5 }}>
             {cleanedSnippet}
           </div>
         )}
@@ -191,38 +189,30 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
             <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={16} />
           </button>
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '13px', fontWeight: 500, color: '#111317', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {item.fileName}
             </span>
             {parentDir && (
-              <span style={{ fontSize: '10.5px', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '10.5px', color: '#5A606D', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {parentDir}
               </span>
             )}
           </div>
-          {duplicateCount > 1 && <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0 }}>+{duplicateCount - 1}</span>}
+          {duplicateCount > 1 && <span style={{ fontSize: '10px', color: '#5A606D', flexShrink: 0 }}>+{duplicateCount - 1}</span>}
         </div>
         <button
           type="button" onClick={() => openTarget()}
-          style={{ height: '28px', padding: '0 12px', borderRadius: '7px', background: '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}
+          style={{ height: '28px', padding: '0 14px', borderRadius: '999px', background: '#111317', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
         >
           Open
         </button>
       </div>
       {previewKind === 'text' && (
-        <StructuredTextPreview
-          fileName={item.fileName}
-          query={query}
-          snippet={cleanedSnippet || item.snippet}
-          loadedPreview={loadedPreview}
-        />
+        <StructuredTextPreview fileName={item.fileName} query={query} snippet={cleanedSnippet || item.snippet} loadedPreview={loadedPreview} />
       )}
       {previewKind === 'image' && <ImagePreview filePath={item.filePath} fileName={item.fileName} onOpenExternal={() => openTarget()} />}
       {(previewKind === 'video' || previewKind === 'audio') && (
-        <MediaPreview
-          filePath={item.filePath} fileName={item.fileName} modality={previewKind}
-          timestampOrPage={item.timestampOrPage} mediaActive={hudActive} embedReady={embedReady} onOpenExternal={() => openTarget()}
-        />
+        <MediaPreview filePath={item.filePath} fileName={item.fileName} modality={previewKind} timestampOrPage={item.timestampOrPage} mediaActive={hudActive} embedReady={embedReady} onOpenExternal={() => openTarget()} />
       )}
     </div>
   );

@@ -36,19 +36,9 @@ export const AskNodra: React.FC<AskNodraProps> = ({
     listPinnedMemories().then(setPinnedMemories).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    refreshPins();
-  }, [refreshPins]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-  }, [messages.length]);
-
-  useEffect(() => {
-    if (initialQuery && initialQuery !== input) {
-      setInput(initialQuery);
-    }
-  }, [initialQuery]);
+  useEffect(() => { refreshPins(); }, [refreshPins]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'auto' }); }, [messages.length]);
+  useEffect(() => { if (initialQuery && initialQuery !== input) setInput(initialQuery); }, [initialQuery]);
 
   const handleSend = async (_forceAsk = false, queryOverride?: string) => {
     const trimmed = (queryOverride ?? input).trim();
@@ -80,22 +70,13 @@ export const AskNodra: React.FC<AskNodraProps> = ({
             case 'sources':
               return { ...m, sources: event.chunks };
             case 'status':
-              return {
-                ...m,
-                modelUsed: event.model,
-                usedFallback: event.usedFallback,
-                warning: event.warning ?? null,
-              };
+              return { ...m, modelUsed: event.model, usedFallback: event.usedFallback, warning: event.warning ?? null };
             case 'flash':
               return { ...m, flash: { summary: event.summary, facts: event.facts } };
-            case 'token': {
-              const processed = tokenBuffer.processToken(event.text);
-              return { ...m, text: m.text + processed };
-            }
-            case 'done': {
-              const remaining = tokenBuffer.flush();
-              return { ...m, text: m.text + remaining, isStreaming: false };
-            }
+            case 'token':
+              return { ...m, text: m.text + tokenBuffer.processToken(event.text) };
+            case 'done':
+              return { ...m, text: m.text + tokenBuffer.flush(), isStreaming: false };
             case 'error':
               return {
                 ...m,
@@ -127,7 +108,7 @@ export const AskNodra: React.FC<AskNodraProps> = ({
     const saved = await pinMemoryItem(msg.text.slice(0, 800), 'Ask AI');
     if (saved) {
       refreshPins();
-      setToastMsg({ text: 'Pinned answer to context memory.', variant: 'success' });
+      setToastMsg({ text: 'Pinned answer to context.', variant: 'success' });
     }
   };
 
@@ -140,21 +121,19 @@ export const AskNodra: React.FC<AskNodraProps> = ({
     if (activeRequestId) {
       await cancelAsk(activeRequestId);
       setActiveRequestId(null);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === activeRequestId ? { ...m, isStreaming: false } : m))
-      );
+      setMessages((prev) => prev.map((m) => (m.id === activeRequestId ? { ...m, isStreaming: false } : m)));
     }
   };
 
   const isZeroState = messages.length === 0;
 
   return (
-    <div style={{ padding: '28px 40px', maxWidth: '860px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+    <div style={{ padding: '32px 44px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <NodraMark size={22} />
-          <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-            Ask AI
+          <NodraMark size={20} />
+          <span style={{ fontSize: '18px', fontWeight: 500, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+            Ask Nodra
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -184,20 +163,15 @@ export const AskNodra: React.FC<AskNodraProps> = ({
       {isZeroState ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '24px', minHeight: 0 }}>
           <div style={{ textAlign: 'center', marginBottom: '4px' }}>
-            <h1 style={{ fontSize: '30px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.025em', margin: '0 0 8px' }}>
-              What do you want to know?
+            <h1 style={{ fontSize: '36px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: '0 0 10px', lineHeight: 1.1 }}>
+              <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>What would you</span>{' '}
+              <span style={{ fontWeight: 500 }}>like to find?</span>
             </h1>
             <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: 0 }}>
-              Grounded answers synthesized strictly from your indexed documents, resumes, and notes.
+              Every answer comes directly from your own files, with links to the exact page or timestamp.
             </p>
           </div>
-          <AskInputBar
-            value={input}
-            onChange={setInput}
-            onSubmit={() => handleSend(false)}
-            onCancel={handleCancel}
-            isStreaming={Boolean(activeRequestId)}
-          />
+          <AskInputBar value={input} onChange={setInput} onSubmit={() => handleSend(false)} onCancel={handleCancel} isStreaming={Boolean(activeRequestId)} />
           <AskPromptSuggestions onSelectPrompt={(p) => handleSend(true, p)} />
         </div>
       ) : (
@@ -209,13 +183,7 @@ export const AskNodra: React.FC<AskNodraProps> = ({
             <div ref={messagesEndRef} />
           </div>
           <div style={{ marginTop: '16px', paddingTop: '10px' }}>
-            <AskInputBar
-              value={input}
-              onChange={setInput}
-              onSubmit={() => handleSend(false)}
-              onCancel={handleCancel}
-              isStreaming={Boolean(activeRequestId)}
-            />
+            <AskInputBar value={input} onChange={setInput} onSubmit={() => handleSend(false)} onCancel={handleCancel} isStreaming={Boolean(activeRequestId)} />
           </div>
         </>
       )}

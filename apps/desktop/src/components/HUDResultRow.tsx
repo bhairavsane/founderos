@@ -80,19 +80,20 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
       onMouseEnter={onHover}
       onDoubleClick={onOpen}
       style={{
-        padding: '8px 10px',
-        borderRadius: '10px',
-        background: selected ? 'rgba(59, 130, 246, 0.22)' : 'transparent',
-        border: selected ? '1px solid rgba(147, 197, 253, 0.35)' : '1px solid transparent',
-        boxShadow: selected ? 'inset 2px 0 0 #60a5fa' : 'none',
-        color: selected ? '#ffffff' : '#f8fafc',
+        padding: '10px 12px',
+        borderRadius: '16px',
+        background: selected ? '#FFFFFF' : 'transparent',
+        border: selected ? '1px solid rgba(17, 19, 23, 0.08)' : '1px solid transparent',
+        boxShadow: selected ? '0 8px 24px -6px rgba(17, 19, 23, 0.07)' : 'none',
+        color: '#111317',
         display: 'flex',
         flexDirection: 'column',
         gap: '3px',
         cursor: 'pointer',
+        transition: 'background 120ms ease, box-shadow 120ms ease',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
         <FileTypeBadge fileName={item.fileName} showLabel={false} iconSize={14} />
         <span
           style={{
@@ -103,7 +104,7 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
             whiteSpace: 'nowrap',
             fontSize: '13px',
             fontWeight: 500,
-            color: selected ? '#ffffff' : '#f8fafc',
+            color: '#111317',
           }}
         >
           {item.fileName}
@@ -111,11 +112,11 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
         {item.timestampOrPage && (
           <span
             style={{
-              fontSize: '10px',
-              padding: '1px 6px',
-              borderRadius: '4px',
-              background: selected ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)',
-              color: selected ? '#e2e8f0' : '#94a3b8',
+              fontSize: '10.5px',
+              padding: '2px 8px',
+              borderRadius: '999px',
+              background: selected ? '#F4F5F7' : 'rgba(17, 19, 23, 0.05)',
+              color: '#5A606D',
               flexShrink: 0,
             }}
           >
@@ -125,9 +126,9 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
       </div>
       <div
         style={{
-          paddingLeft: '30px',
+          paddingLeft: '31px',
           fontSize: '11.5px',
-          color: selected ? '#cbd5e1' : '#94a3b8',
+          color: '#5A606D',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',

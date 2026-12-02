@@ -26,7 +26,7 @@ const navItems: NavItemDef[] = [
   { tab: 'ask', label: 'Ask AI', icon: MessageSquare },
   { tab: 'meetings', label: 'Meetings', icon: Video },
   { tab: 'library', label: 'Library', icon: Folder },
-  { tab: 'models', label: 'Models & settings', icon: Cpu },
+  { tab: 'models', label: 'Settings', icon: Cpu },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -46,19 +46,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         width: isCollapsed ? 'var(--shell-sidebar-collapsed)' : 'var(--shell-sidebar-width)',
         minWidth: isCollapsed ? 'var(--shell-sidebar-collapsed)' : 'var(--shell-sidebar-width)',
         height: '100%',
-        background: 'var(--color-surface)',
+        background: 'rgba(255, 255, 255, 0.72)',
+        backdropFilter: 'blur(24px)',
         borderRight: '1px solid var(--color-hairline)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: isCollapsed ? '12px 8px' : '16px 12px',
+        padding: isCollapsed ? '16px 10px' : '20px 14px',
         transition: 'width var(--duration-ui) var(--ease-out), padding var(--duration-ui) var(--ease-out)',
         userSelect: 'none',
         flexShrink: 0,
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div
           style={{
             display: 'flex',
@@ -66,71 +67,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
             alignItems: 'center',
             justifyContent: isCollapsed ? 'center' : 'space-between',
             gap: isCollapsed ? '12px' : '8px',
-            padding: isCollapsed ? '4px 0' : '0 4px',
-            minHeight: '28px',
+            padding: isCollapsed ? '4px 0' : '0 6px',
+            minHeight: '32px',
           }}
         >
           {isCollapsed ? (
             <NodraMark size={20} />
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
               <NodraMark size={20} />
-              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.01em' }}>
+              <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
                 Nodra
               </span>
             </div>
           )}
-          {isCollapsed ? (
-            <Tooltip content="Expand sidebar" position="right">
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                aria-label="Expand sidebar"
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--color-secondary)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '6px',
-                  borderRadius: 'var(--radius-sm)',
-                  outline: 'none',
-                  transition: 'color var(--duration-micro), background var(--duration-micro)',
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-text)'; e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-secondary)'; e.currentTarget.style.background = 'transparent'; }}
-              >
-                <PanelLeft size={16} strokeWidth={1.5} />
-              </button>
-            </Tooltip>
-          ) : (
+
+          <Tooltip content={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} position="right">
             <button
               type="button"
               onClick={onToggleCollapse}
-              aria-label="Collapse sidebar"
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               style={{
-                background: 'transparent',
+                background: 'var(--color-panel)',
                 border: 'none',
                 color: 'var(--color-secondary)',
                 cursor: 'pointer',
+                width: '30px',
+                height: '30px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '6px',
-                borderRadius: 'var(--radius-sm)',
+                borderRadius: 'var(--radius-full)',
                 transition: 'color var(--duration-micro), background var(--duration-micro)',
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-text)'; e.currentTarget.style.background = 'var(--color-surface-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-secondary)'; e.currentTarget.style.background = 'transparent'; }}
             >
-              <PanelLeftClose size={16} strokeWidth={1.5} />
+              {isCollapsed ? <PanelLeft size={15} strokeWidth={1.6} /> : <PanelLeftClose size={15} strokeWidth={1.6} />}
             </button>
-          )}
+          </Tooltip>
         </div>
 
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {navItems.map((item) => (
             <SidebarItemButton
               key={item.tab}
@@ -147,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--color-hairline)' }}>
+      <div style={{ marginTop: 'auto', paddingTop: '14px', borderTop: '1px solid var(--color-hairline)' }}>
         {footerSlot}
       </div>
     </aside>
@@ -190,40 +166,28 @@ const SidebarItemButton: React.FC<SidebarItemButtonProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
-        height: '36px',
+        height: '40px',
         width: isCollapsed ? '40px' : '100%',
         margin: isCollapsed ? '0 auto' : undefined,
-        padding: isCollapsed ? '0' : '0 10px',
+        padding: isCollapsed ? '0' : '0 14px',
         justifyContent: isCollapsed ? 'center' : 'flex-start',
-        borderRadius: 'var(--radius-sm)',
+        borderRadius: 'var(--radius-full)',
         border: 'none',
         cursor: 'pointer',
-        background: isSelected ? 'var(--color-panel)' : showHover ? 'var(--color-surface-hover)' : 'transparent',
-        color: isSelected ? 'var(--color-text)' : showHover ? 'var(--color-text)' : 'var(--color-secondary)',
+        background: isSelected
+          ? '#111317'
+          : showHover
+            ? 'var(--color-panel)'
+            : 'transparent',
+        color: isSelected ? '#FFFFFF' : showHover ? 'var(--color-text)' : 'var(--color-secondary)',
         fontFamily: 'var(--font-sans)',
         fontSize: 'var(--text-sm)',
         fontWeight: isSelected ? 'var(--font-medium)' : 'var(--font-regular)',
-        position: 'relative',
-        outline: 'none',
-        boxShadow: forceFocus ? 'var(--color-focus-ring)' : 'none',
-        transition: 'background var(--duration-micro), color var(--duration-micro)',
+        boxShadow: forceFocus ? 'var(--color-focus-ring)' : isSelected ? '0 4px 14px rgba(17, 19, 23, 0.14)' : 'none',
+        transition: 'background var(--duration-micro), color var(--duration-micro), box-shadow var(--duration-micro)',
       }}
     >
-      {isSelected && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            left: isCollapsed ? '-8px' : '2px',
-            top: '8px',
-            bottom: '8px',
-            width: '3px',
-            borderRadius: isCollapsed ? '0 2px 2px 0' : '2px',
-            background: 'var(--color-accent)',
-          }}
-        />
-      )}
-      <IconComponent size={18} strokeWidth={1.5} />
+      <IconComponent size={17} strokeWidth={1.65} />
       {!isCollapsed && <span>{item.label}</span>}
     </button>
   );

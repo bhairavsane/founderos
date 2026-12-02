@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modality, SearchResultItem } from '../types';
-import { Sparkles } from './Icons';
+import { ArrowUpRight } from 'lucide-react';
 import { openSourceFile } from '../services/api';
 import { SearchResultPreviewModal } from './SearchResultPreviewModal';
 import { SearchField } from './ui/SearchField';
@@ -88,13 +88,14 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   };
 
   return (
-    <div onKeyDown={handleKeyDown} style={{ padding: '32px 40px', maxWidth: '960px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+    <div onKeyDown={handleKeyDown} style={{ padding: '36px 44px', maxWidth: '980px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '28px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em', margin: 0 }}>
-          Universal search
+        <h1 style={{ fontSize: '34px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: 0, lineHeight: 1.1 }}>
+          <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Search</span>{' '}
+          <span style={{ fontWeight: 500 }}>your computer</span>
         </h1>
-        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '4px' }}>
-          Search cross-modal company memory: text documents, screenshots, slide decks, and audio meetings.
+        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
+          Find moments inside your documents, screenshots, voice notes, and recorded calls.
         </p>
       </div>
 
@@ -103,19 +104,19 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery('')}
-        placeholder="Search files, notes, code, and documents..."
+        placeholder="Search files, slides, voice notes, and screenshots..."
         shortcutHint={formatShortcut('K')}
         sizeVariant="large"
       />
 
       <SearchModalityTabs activeModality={activeModality} onChange={setActiveModality} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '28px', marginBottom: '12px' }}>
-        <div style={{ fontSize: 'var(--text-xs)', color: '#94a3b8' }}>
-          {query.trim() && isSemanticPending && <span>Refining semantic matches…</span>}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '30px', marginBottom: '12px' }}>
+        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
+          {query.trim() && isSemanticPending && <span>Finding deeper matches…</span>}
           {query.trim() && !isSemanticPending && semanticOffline && (
-            <span style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '2px 8px' }}>
-              Lexical only
+            <span style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-full)', padding: '3px 10px' }}>
+              Keyword matches
             </span>
           )}
         </div>
@@ -123,22 +124,25 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
           <button
             onClick={() => onAskAboutResults(query)}
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: '6px',
-              background: 'var(--color-surface)', border: '1px solid var(--color-hairline)',
-              color: 'var(--color-text)', borderRadius: 'var(--radius-md)',
-              padding: '6px 14px', fontSize: 'var(--text-xs)', fontWeight: 500, cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: '8px',
+              background: '#111317', border: 'none',
+              color: '#FFFFFF', borderRadius: 'var(--radius-full)',
+              padding: '6px 8px 6px 14px', fontSize: 'var(--text-xs)', fontWeight: 500, cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(17, 19, 23, 0.1)',
             }}
           >
-            <Sparkles size={14} />
-            Ask Nodra about these results
+            <span>Ask about these results</span>
+            <span style={{ width: '20px', height: '20px', borderRadius: '50%', background: 'rgba(255, 255, 255, 0.16)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ArrowUpRight size={12} />
+            </span>
           </button>
         )}
       </div>
 
       {showSkeleton && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
           {[1, 2, 3].map((i) => (
-            <div key={i} style={{ height: '72px', borderRadius: 'var(--radius-md)', background: 'var(--color-surface)', animation: 'pulse 1.5s infinite' }} />
+            <div key={i} style={{ height: '78px', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)', animation: 'pulse 1.5s infinite' }} />
           ))}
         </div>
       )}
@@ -153,8 +157,8 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
       )}
 
       {query.trim() && results.length === 0 && !showSkeleton && phase === 'complete' && (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '36px 20px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)' }}>
-          No matching records found for "{query}". Try checking another modality or adding folders in Library.
+        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-lg)', padding: '40px 24px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', boxShadow: 'var(--shadow-raised)' }}>
+          No matches found for &ldquo;{query}&rdquo;. Try another phrase or add folders in Library.
         </div>
       )}
 
@@ -169,7 +173,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
           onPreview={setPreviewItem}
           onPin={async (item) => {
             const saved = await pinMemoryItem(`${item.fileName}: ${item.snippet}`, item.fileName);
-            if (saved) setToastMsg({ text: `Pinned "${item.fileName}" to memory.`, variant: 'success' });
+            if (saved) setToastMsg({ text: `Pinned "${item.fileName}".`, variant: 'success' });
           }}
         />
       )}

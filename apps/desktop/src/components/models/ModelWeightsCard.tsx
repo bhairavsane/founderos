@@ -23,16 +23,16 @@ export const ModelWeightsCard: React.FC<ModelWeightsCardProps> = ({
   onImport,
 }) => {
   return (
-    <Card variant="panel" style={{ padding: 'var(--space-5)' }}>
-      <div style={{ marginBottom: 'var(--space-3)' }}>
-        <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 'var(--font-medium)', color: 'var(--color-text)' }}>
-          Model weights
+    <Card variant="surface" style={{ padding: '24px' }}>
+      <div style={{ marginBottom: '16px' }}>
+        <h3 style={{ fontSize: '18px', fontWeight: 'var(--font-medium)', color: 'var(--color-text)', letterSpacing: '-0.01em' }}>
+          Offline models
         </h3>
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-          Downloaded weights are stored locally in the application cache.
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', marginTop: '2px' }}>
+          Stored privately on your computer so search and answers work without internet.
         </p>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         {models.map((m) => (
           <ModelDownloadRow
             key={m.filename}

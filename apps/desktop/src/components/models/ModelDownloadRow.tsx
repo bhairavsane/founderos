@@ -50,15 +50,15 @@ export const ModelDownloadRow: React.FC<ModelDownloadRowProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 'var(--space-3) var(--space-4)',
-        background: 'var(--color-surface)',
-        borderRadius: 'var(--radius-sm)',
+        padding: '14px 18px',
+        background: 'var(--color-canvas)',
+        borderRadius: 'var(--radius-md)',
         border: '1px solid var(--color-hairline)',
-        gap: 'var(--space-4)',
+        gap: '16px',
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text)' }}>
             {friendlyName}
           </span>
@@ -68,8 +68,8 @@ export const ModelDownloadRow: React.FC<ModelDownloadRowProps> = ({
         </div>
 
         {isDownloading && (
-          <div style={{ marginTop: 'var(--space-2)', maxWidth: '280px' }}>
-            <Progress value={progress} max={100} height={3} />
+          <div style={{ marginTop: '8px', maxWidth: '280px' }}>
+            <Progress value={progress} max={100} height={4} />
             <div style={{ fontSize: '11px', color: 'var(--color-secondary)', marginTop: '4px' }}>
               {progressText || `Downloading ${progress.toFixed(0)}%`}
             </div>
@@ -77,9 +77,9 @@ export const ModelDownloadRow: React.FC<ModelDownloadRowProps> = ({
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         {model.installed ? (
-          <Chip variant="default">
+          <Chip variant="success">
             <CheckCircle2 size={13} style={{ color: 'var(--color-success)', marginRight: '4px' }} />
             Installed
           </Chip>
@@ -89,12 +89,12 @@ export const ModelDownloadRow: React.FC<ModelDownloadRowProps> = ({
           </Button>
         ) : (
           <>
-            <Button variant="secondary" size="sm" onClick={() => onDownload(model.name)}>
+            <Button variant="primary" size="sm" onClick={() => onDownload(model.name)}>
               <Download size={13} style={{ marginRight: '4px' }} />
               Download
             </Button>
             <Button variant="ghost" size="sm" onClick={() => onImport(model.name)}>
-              Import
+              Import file
             </Button>
           </>
         )}
