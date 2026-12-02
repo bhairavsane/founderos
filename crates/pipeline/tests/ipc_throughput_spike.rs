@@ -76,14 +76,15 @@ async fn test_rate(hz: u64, duration_secs: u64) -> (usize, usize, f64, f64) {
         _received += 1;
     }
 
-    let avg_serialize_us = if !serialize_durations.is_empty() {
-        (serialize_durations.iter().sum::<f64>() / serialize_durations.len() as f64) * 1000.0
+    let median_serialize_us = if !serialize_durations.is_empty() {
+        serialize_durations.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        serialize_durations[serialize_durations.len() / 2] * 1000.0
     } else {
         0.0
     };
 
     let total_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    (sent, serialized_bytes, avg_serialize_us, total_ms)
+    (sent, serialized_bytes, median_serialize_us, total_ms)
 }
 
 #[tokio::test]
