@@ -2,7 +2,7 @@ use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
 use crate::sqlite_batch::insert_vectors_tx;
 use chrono::Utc;
-use founderos_domain::VectorRecord;
+use nodra_domain::VectorRecord;
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -168,11 +168,11 @@ impl SqliteStorage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::{Asset, Chunk};
+    use nodra_domain::{Asset, Chunk};
 
     #[test]
     fn migrate_adds_embed_status_to_legacy_chunks_table() {
-        let dir = std::env::temp_dir().join(format!("founderos_mig_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nodra_mig_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("legacy.db");
@@ -219,11 +219,11 @@ mod tests {
         assert_eq!(reopened.count_pending_embed_chunks().unwrap(), 1);
 
         // Duplicate-safe backfill on restart.
-        let sig = founderos_domain::VectorSignature::canonical("cpu", "canonical_v1");
+        let sig = nodra_domain::VectorSignature::canonical("cpu", "canonical_v1");
         let mut raw = vec![0.0f32; 768];
         raw[0] = 1.0;
-        let rec1 = VectorRecord::new(chunk.id, asset.id, founderos_domain::Modality::Text, &sig, raw.clone()).unwrap();
-        let rec2 = VectorRecord::new(chunk.id, asset.id, founderos_domain::Modality::Text, &sig, raw).unwrap();
+        let rec1 = VectorRecord::new(chunk.id, asset.id, nodra_domain::Modality::Text, &sig, raw.clone()).unwrap();
+        let rec2 = VectorRecord::new(chunk.id, asset.id, nodra_domain::Modality::Text, &sig, raw).unwrap();
         reopened.mark_chunks_embedded(&[rec1]).unwrap();
         reopened.mark_chunks_embedded(&[rec2]).unwrap();
         assert_eq!(reopened.load_vectors_by_signature(&sig).unwrap().len(), 1);

@@ -1,6 +1,6 @@
 # Security Policy
 
-FounderOS is designed from the ground up as a **100% offline, air-gapped AI copilot** for sensitive company records. We take security and privacy vulnerabilities with utmost priority.
+Nodra is designed from the ground up as a **100% offline, air-gapped AI copilot** for sensitive company records. We take security and privacy vulnerabilities with utmost priority.
 
 ---
 
@@ -22,7 +22,7 @@ Only the latest release and the current active `main` branch receive security pa
 To report a vulnerability privately, use one of the following methods:
 
 1. **GitHub Advisory (Preferred)**:
-   Submit a confidential report via [GitHub Private Vulnerability Reporting](https://github.com/bhairavsane/founderos/security/advisories/new).
+   Submit a confidential report via [GitHub Private Vulnerability Reporting](https://github.com/bhairavsane/nodra/security/advisories/new).
 2. **Direct Contact**:
    If private reporting is unavailable, reach out directly to the maintainers with encrypted details.
 
@@ -44,7 +44,7 @@ We adhere to coordinated disclosure and ask that you refrain from sharing detail
 
 ## Security Principles & Threat Model
 
-FounderOS enforces strict architectural guarantees:
+Nodra enforces strict architectural guarantees:
 
 1. **100% Local & Air-Gapped**:
    - Zero outbound cloud network calls or background telemetry.

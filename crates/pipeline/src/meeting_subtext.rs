@@ -1,4 +1,4 @@
-use founderos_domain::SubtextAdvisory;
+use nodra_domain::SubtextAdvisory;
 
 const HEDGE_LEXICON: &[&str] = &[
     "potentially", "might", "maybe", "try to", "circle back",

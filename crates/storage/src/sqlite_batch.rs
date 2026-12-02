@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
-use founderos_domain::{Asset, AssetStatus, Chunk, VectorRecord};
+use nodra_domain::{Asset, AssetStatus, Chunk, VectorRecord};
 use rusqlite::{params, Connection, Transaction};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn dedicated_wal_reader_never_blocks_when_writer_lock_held() {
-        let dir = std::env::temp_dir().join(format!("founderos_wal_lock_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nodra_wal_lock_{}", std::process::id()));
         let db = dir.join("lock_free_reader.db");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

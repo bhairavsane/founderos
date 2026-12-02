@@ -38,8 +38,8 @@ use connector_commands::*; use hud_commands::*; use hud_effects::*; use indexing
 use maintenance_commands::*; use meeting_commands::*; use memory_commands::*; use model_commands::*;
 use preview_commands::*; use search_commands::*; use stt_commands::*;
 use dto::{ActiveAskStreams, ActiveDownloads, ActiveIndexingRuns, ActiveSearchStream, SelectedChatModel, SharedCleanupStatus, SharedIndexingProgress, SharedStartupStatus, StartupStatusPayload};
-use founderos_domain::VectorSignature; use founderos_pipeline::HybridRetriever;
-use founderos_storage::{MmapVectorStore, SqliteStorage};
+use nodra_domain::VectorSignature; use nodra_pipeline::HybridRetriever;
+use nodra_storage::{MmapVectorStore, SqliteStorage};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 
@@ -49,9 +49,9 @@ fn spawn_background_init(
     app_handle: tauri::AppHandle,
     storage: SqliteStorage,
     vector_repo: Arc<MmapVectorStore>,
-    pipeline: Arc<founderos_pipeline::IngestionPipeline>,
-    _watcher: Option<Arc<founderos_pipeline::WatcherService>>,
-    engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>>,
+    pipeline: Arc<nodra_pipeline::IngestionPipeline>,
+    _watcher: Option<Arc<nodra_pipeline::WatcherService>>,
+    engine_state: Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>>,
     startup_status: SharedStartupStatus,
 ) {
     let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
@@ -74,20 +74,20 @@ fn spawn_background_init(
 
     tauri::async_runtime::spawn(async move {
         let t0 = std::time::Instant::now();
-        let mgr = founderos_runtime::InferenceEngineManager::init_or_attach().await;
+        let mgr = nodra_runtime::InferenceEngineManager::init_or_attach().await;
         let ready = mgr.is_ready();
         if let Ok(mut slot) = engine_state.lock() { *slot = Some(mgr); }
         let online = paths::check_ollama_online().await;
         let active_chat = if online {
             let p_backfill = pipeline.clone();
             tauri::async_runtime::spawn(async move {
-                match founderos_pipeline::backfill_with_backoff(&p_backfill, 32).await {
+                match nodra_pipeline::backfill_with_backoff(&p_backfill, 32).await {
                     Ok(n) if n > 0 => app_logger::log_event("INFO", "backfill", &format!("Embedded {n} pending chunks")),
                     Err(e) => app_logger::log_event("WARN", "backfill", &format!("Pending embed backfill paused: {e}")),
                     _ => {}
                 }
             });
-            Some(founderos_runtime::OllamaChatAdapter::new(OLLAMA_BASE_URL.to_string()).select_best_chat_model().await)
+            Some(nodra_runtime::OllamaChatAdapter::new(OLLAMA_BASE_URL.to_string()).select_best_chat_model().await)
         } else {
             None
         };
@@ -101,25 +101,25 @@ fn spawn_background_init(
 
 fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app_logger::init_and_prune(paths::get_logs_dir());
-    app_logger::install_panic_hook(paths::get_founderos_root().join("crash.log"));
+    app_logger::install_panic_hook(paths::get_nodra_root().join("crash.log"));
 
     let backend = if cfg!(target_os = "macos") { "metal" } else { "cpu" };
     let sig = VectorSignature::canonical(backend, "canonical_v1");
     let data_dir = paths::get_data_dir();
-    let db_path = data_dir.join("founderos.db");
-    let slab_path = data_dir.join("founderos.slab");
+    let db_path = data_dir.join("nodra.db");
+    let slab_path = data_dir.join("nodra.slab");
     let storage = SqliteStorage::open(&db_path.to_string_lossy())
         .or_else(|_| SqliteStorage::open_in_memory())
         .expect("Failed to initialize SQLite");
     let vector_repo = Arc::new(MmapVectorStore::new(slab_path, sig.clone()));
-    let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new(backend, OLLAMA_BASE_URL, "founderos-embed"));
-    let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone()));
+    let provider = Arc::new(nodra_runtime::HybridInferenceProvider::new(backend, OLLAMA_BASE_URL, "nodra-embed"));
+    let pipeline = Arc::new(nodra_pipeline::IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone()));
     let retriever = Arc::new(HybridRetriever::new(storage.clone(), vector_repo.clone(), provider.clone()));
     let clipboard_svc = clipboard_service::ClipboardService::start(storage.clone(), vector_repo.clone(), pipeline.clone());
     app.manage(tap_server::start_tap_server(pipeline.clone()));
     app.manage(provider);
     app.manage(clipboard_svc);
-    let engine_state: Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
+    let engine_state: Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
     let startup_status = SharedStartupStatus(Arc::new(std::sync::RwLock::new(StartupStatusPayload::default())));
     let cfg = shortcut_config::load_config();
     let hw_profile = memory_commands::parse_hardware_profile(&cfg.hardware_profile);
@@ -161,12 +161,12 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn start_watcher_in_runtime(
-    pipeline: Arc<founderos_pipeline::IngestionPipeline>,
-) -> Option<Arc<founderos_pipeline::WatcherService>> {
+    pipeline: Arc<nodra_pipeline::IngestionPipeline>,
+) -> Option<Arc<nodra_pipeline::WatcherService>> {
     tauri::async_runtime::block_on(async move {
-        founderos_pipeline::WatcherService::start(
+        nodra_pipeline::WatcherService::start(
             pipeline,
-            Arc::new(founderos_pipeline::DebouncedWatchQueue::new(
+            Arc::new(nodra_pipeline::DebouncedWatchQueue::new(
                 std::time::Duration::from_millis(900),
                 1024,
                 16,
@@ -229,13 +229,13 @@ mod tests {
     use super::*;
     #[test]
     fn watcher_starts_cleanly_inside_tauri_async_runtime_from_sync_thread() {
-        let dir = std::env::temp_dir().join(format!("founderos_tauri_w_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nodra_tauri_w_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let sig = VectorSignature::canonical("cpu", "canonical_v1");
         let storage = SqliteStorage::open_in_memory().unwrap();
         let vec_repo = Arc::new(MmapVectorStore::new(dir.join("s.slab"), sig));
-        let provider = Arc::new(founderos_runtime::HybridInferenceProvider::new("cpu", OLLAMA_BASE_URL, "founderos-embed"));
-        let pipeline = Arc::new(founderos_pipeline::IngestionPipeline::new(storage, vec_repo, provider));
+        let provider = Arc::new(nodra_runtime::HybridInferenceProvider::new("cpu", OLLAMA_BASE_URL, "nodra-embed"));
+        let pipeline = Arc::new(nodra_pipeline::IngestionPipeline::new(storage, vec_repo, provider));
         assert!(start_watcher_in_runtime(pipeline).is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }

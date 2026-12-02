@@ -1,4 +1,4 @@
-use founderos_domain::Modality;
+use nodra_domain::Modality;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 use tokio::sync::watch;

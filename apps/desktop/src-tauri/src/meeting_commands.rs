@@ -2,14 +2,14 @@ use crate::meeting_audio::now_epoch_secs_i64;
 use crate::meeting_native::apply_screen_share_stealth;
 use crate::meeting_session::{begin_recording_in_core, DetectorPhase, DetectorSnapshot, MeetingServiceState};
 use crate::meeting_stt_worker::{process_meeting_turn, spawn_live_stt_worker};
-use founderos_domain::{
+use nodra_domain::{
     ActionProofBundle, CommitmentStatus, MeetingDossier, MeetingPlatform, MeetingStatus,
     MeetingSummaryRow, SpeakerChannel,
 };
-use founderos_pipeline::meeting_compiler::{compile_meeting_dossier, CompileDossierInput};
-use founderos_pipeline::HybridRetriever;
-use founderos_storage::meeting_store::FinalizeMeetingInput;
-use founderos_storage::{MmapVectorStore, SqliteStorage};
+use nodra_pipeline::meeting_compiler::{compile_meeting_dossier, CompileDossierInput};
+use nodra_pipeline::HybridRetriever;
+use nodra_storage::meeting_store::FinalizeMeetingInput;
+use nodra_storage::{MmapVectorStore, SqliteStorage};
 use serde::Deserialize;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -101,7 +101,7 @@ pub async fn incinerate_last_minute(
         (s.meeting_id, max_end)
     };
     let removed = storage.incinerate_meeting_window(meeting_id, (now_sec - 60.0).max(0.0), now_sec).map_err(|e| e.to_string())?;
-    let u64_ids: Vec<u64> = removed.iter().map(founderos_storage::chunk_uuid_to_u64).collect();
+    let u64_ids: Vec<u64> = removed.iter().map(nodra_storage::chunk_uuid_to_u64).collect();
     if !u64_ids.is_empty() { let _ = vector_repo.remove_vector_ids(&u64_ids); }
     let snap = get_meeting_detector_status(state);
     let _ = app.emit("meeting-detector-updated", &snap);

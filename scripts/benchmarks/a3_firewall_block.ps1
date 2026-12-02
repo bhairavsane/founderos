@@ -9,7 +9,7 @@ param(
 Write-Host "=== A3: Host-Enforced Firewall Egress Block Test ===" -ForegroundColor Cyan
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$ruleNames = @("FounderOS-Block-App", "FounderOS-Block-WebView", "FounderOS-Block-Sidecar")
+$ruleNames = @("Nodra-Block-App", "Nodra-Block-WebView", "Nodra-Block-Sidecar")
 
 function Log-Action($msg) {
     New-Item -ItemType Directory -Path (Split-Path $LogFile) -Force | Out-Null
@@ -20,12 +20,12 @@ function Log-Action($msg) {
 
 switch ($Action) {
     "Status" {
-        Write-Host "Querying FounderOS firewall rules..." -ForegroundColor Gray
-        $rules = Get-NetFirewallRule -DisplayName "FounderOS-Block-*" -ErrorAction SilentlyContinue
+        Write-Host "Querying Nodra firewall rules..." -ForegroundColor Gray
+        $rules = Get-NetFirewallRule -DisplayName "Nodra-Block-*" -ErrorAction SilentlyContinue
         if ($rules) {
             $rules | Select-Object DisplayName, Direction, Action, Enabled | Format-Table -AutoSize
         } else {
-            Write-Host "No FounderOS firewall block rules currently installed." -ForegroundColor Yellow
+            Write-Host "No Nodra firewall block rules currently installed." -ForegroundColor Yellow
         }
     }
 
@@ -41,9 +41,9 @@ switch ($Action) {
         }
 
         Write-Host "Adding outbound blocking rules..." -ForegroundColor Cyan
-        New-NetFirewallRule -DisplayName "FounderOS-Block-App" -Direction Outbound -Action Block -Program "*\founderos*.exe" -ErrorAction SilentlyContinue | Out-Null
-        New-NetFirewallRule -DisplayName "FounderOS-Block-WebView" -Direction Outbound -Action Block -Program "*\msedgewebview2.exe" -ErrorAction SilentlyContinue | Out-Null
-        New-NetFirewallRule -DisplayName "FounderOS-Block-Sidecar" -Direction Outbound -Action Block -Program "*\llama-server.exe" -ErrorAction SilentlyContinue | Out-Null
+        New-NetFirewallRule -DisplayName "Nodra-Block-App" -Direction Outbound -Action Block -Program "*\nodra*.exe" -ErrorAction SilentlyContinue | Out-Null
+        New-NetFirewallRule -DisplayName "Nodra-Block-WebView" -Direction Outbound -Action Block -Program "*\msedgewebview2.exe" -ErrorAction SilentlyContinue | Out-Null
+        New-NetFirewallRule -DisplayName "Nodra-Block-Sidecar" -Direction Outbound -Action Block -Program "*\llama-server.exe" -ErrorAction SilentlyContinue | Out-Null
         Log-Action "INSTALLED: Added outbound block rules for App, WebView, and Sidecar."
         Write-Host "[PASS] Outbound rules installed successfully." -ForegroundColor Green
     }
@@ -57,20 +57,20 @@ switch ($Action) {
             exit 0
         }
 
-        Write-Host "Removing FounderOS firewall rules..." -ForegroundColor Cyan
+        Write-Host "Removing Nodra firewall rules..." -ForegroundColor Cyan
         foreach ($name in $ruleNames) {
             Remove-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Out-Null
         }
-        Log-Action "REMOVED: Cleaned up all FounderOS firewall rules."
+        Log-Action "REMOVED: Cleaned up all Nodra firewall rules."
         Write-Host "[PASS] Rules removed successfully." -ForegroundColor Green
     }
 
     "VerifyLocal" {
         Write-Host "Verifying local application performance under firewall isolation..." -ForegroundColor Gray
-        $testCmd = "cargo test -p founderos-pipeline --test multimodal_corpus_benchmark_test -- --nocapture"
+        $testCmd = "cargo test -p nodra-pipeline --test multimodal_corpus_benchmark_test -- --nocapture"
         $output = Invoke-Expression $testCmd
         if ($LASTEXITCODE -eq 0) {
-            Write-Host "`n[PASS] A3: FounderOS operates with zero degradation under local isolation." -ForegroundColor Green
+            Write-Host "`n[PASS] A3: Nodra operates with zero degradation under local isolation." -ForegroundColor Green
             exit 0
         } else {
             Write-Host "`n[FAIL] A3: Pipeline failed under local isolation." -ForegroundColor Red

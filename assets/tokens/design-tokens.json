@@ -1,5 +1,5 @@
 {
-  "brand": "FounderOS",
+  "brand": "Nodra",
   "concept": "04 \u2014 Offset Index Slice (Isometric Stack)",
   "colors": {
     "surface": {
@@ -27,8 +27,7 @@
   },
   "typography": {
     "wordmarkFont": "Inter, SF Pro Display, Geist, sans-serif",
-    "founderWeight": 600,
-    "osWeight": 400,
+    "wordmarkWeight": 600,
     "letterSpacing": "-0.02em"
   }
 }

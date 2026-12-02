@@ -1,4 +1,4 @@
-use founderos_storage::{
+use nodra_storage::{
     build_seeded_slab_pair, current_rss_bytes, generate_mrl_vector, generate_query_vector,
     MmapFlatIndex, VectorIndex,
 };
@@ -42,7 +42,7 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 #[test]
 #[ignore]
 fn perf_regression_100k_vectors() {
-    let dir = std::env::temp_dir().join(format!("founderos_100k_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_100k_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let slab_path = dir.join("bench100k.slab");
 

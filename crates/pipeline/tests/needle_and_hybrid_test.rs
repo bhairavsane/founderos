@@ -1,7 +1,7 @@
-use founderos_domain::{SearchQuery, VectorSignature};
-use founderos_pipeline::{HybridRetriever, IngestionPipeline};
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_domain::{SearchQuery, VectorSignature};
+use nodra_pipeline::{HybridRetriever, IngestionPipeline};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 
 #[tokio::test]
@@ -19,7 +19,7 @@ async fn test_needle_and_hybrid_search() {
         .ingest_text_document(
             "/workspace/docs/financial_plan.txt".to_string(),
             "financial_plan.txt".to_string(),
-            "FounderOS Q3 budget allocation for deep tech R&D and team hiring.",
+            "Nodra Q3 budget allocation for deep tech R&D and team hiring.",
         )
         .await
         .unwrap();

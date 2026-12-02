@@ -1,5 +1,5 @@
-use founderos_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 
 fn insert_doc(storage: &SqliteStorage, path: &str, name: &str, text: &str, sig: &VectorSignature) {
     let asset = Asset::new(path.to_string(), name.to_string(), "text/plain".to_string(), text.len() as u64, "h".into());

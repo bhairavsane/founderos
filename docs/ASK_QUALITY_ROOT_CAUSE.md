@@ -1,10 +1,10 @@
-# Ask FounderOS: Answer Quality and Source Presentation Root Cause Analysis
+# Ask Nodra: Answer Quality and Source Presentation Root Cause Analysis
 
 Date: 2026-11-23  
 Status: Investigation Complete (Step 0)
 
 ## Executive Summary
-Investigation into Ask FounderOS answer generation, retrieval, chunk formatting, and UI presentation identified six interrelated root causes across the pipeline, runtime, and desktop frontend. 
+Investigation into Ask Nodra answer generation, retrieval, chunk formatting, and UI presentation identified six interrelated root causes across the pipeline, runtime, and desktop frontend. 
 
 ---
 
@@ -12,10 +12,10 @@ Investigation into Ask FounderOS answer generation, retrieval, chunk formatting,
 
 | Stage | Location | Implementation |
 | :--- | :--- | :--- |
-| **Prompt Construction** | `crates/runtime/src/chat_adapter.rs` (`OllamaChatAdapter::generate_answer`) | Builds preamble `"You are FounderOS..."`, formats evidence as `[Evidence n]: <name>: <excerpt>`, appends `QUESTION: <q>`, and hardcodes `\n\n### Sources & Evidence:\n- [Source: ... | Type: ... | Evidence: ...]` after model generation. |
+| **Prompt Construction** | `crates/runtime/src/chat_adapter.rs` (`OllamaChatAdapter::generate_answer`) | Builds preamble `"You are Nodra..."`, formats evidence as `[Evidence n]: <name>: <excerpt>`, appends `QUESTION: <q>`, and hardcodes `\n\n### Sources & Evidence:\n- [Source: ... | Type: ... | Evidence: ...]` after model generation. |
 | **Context Assembly** | `crates/pipeline/src/rag.rs` (`RAGService::ask_stream`) | Takes raw top 5 search hits via `results.iter().take(5)` without deduplication, chunk overlap filtering, or per-file limits. |
 | **SourceChunk Excerpt Generation** | `crates/pipeline/src/rag_formatter.rs` (`sanitize_snippet`) & `crates/pipeline/src/retrieval.rs` | Excerpts are truncated to 400 chars with no XML/SVG stripping, no code normalization, and empty image text falling back to raw file names. |
-| **UI Answer & Sources Rendering** | `apps/desktop/src/components/ChatMessageBubble.tsx` & `AskFounderOS.tsx` | Message text is parsed only for `[n]` citations and rendered inside plain inline `<span>` tags without markdown/newline support; sources are rendered in an inline list with raw snippet strings. |
+| **UI Answer & Sources Rendering** | `apps/desktop/src/components/ChatMessageBubble.tsx` & `AskNodra.tsx` | Message text is parsed only for `[n]` citations and rendered inside plain inline `<span>` tags without markdown/newline support; sources are rendered in an inline list with raw snippet strings. |
 
 ---
 
@@ -45,7 +45,7 @@ Investigation into Ask FounderOS answer generation, retrieval, chunk formatting,
   - `crates/pipeline/src/rag_formatter.rs` (`sanitize_snippet`, lines 84–92): Only filters control characters and truncates to 400 characters. It does not sanitize XML/HTML tags, does not collapse excessive whitespace, and does not format code blocks.
 
 ### Problem 3: Query 'kautilai ai interviewer' Returns Image File Names & Model Rambles
-- **Symptom**: The model rambles about "FounderOS, a private company intelligence assistant, provides evidence-based responses. The evidence includes: 1. [Evidence 1]: kautilai_logomark.png ...".
+- **Symptom**: The model rambles about "Nodra, a private company intelligence assistant, provides evidence-based responses. The evidence includes: 1. [Evidence 1]: kautilai_logomark.png ...".
 - **Root Cause & Code Location**:
   - `crates/storage/src/fts.rs` (lines 83–114): Performs path/filename prefix matching on the first keyword `kautilai` (`WHERE a.file_path LIKE '%kautilai%' OR a.file_name LIKE '%kautilai%'`) with priority rank `-10.0`.
   - Image files lack textual chunk content (`text_content` is `NULL`), so `COALESCE(c.text_content, a.file_name)` produces just the filename (`"kautilai_logomark.png"`).
@@ -75,15 +75,15 @@ Investigation into Ask FounderOS answer generation, retrieval, chunk formatting,
 
 ## 3. Development-Only Prompt Dump Verification
 
-An environment-gated dump mechanism (`FOUNDEROS_DUMP_PROMPT=1`) was added to `OllamaChatAdapter` (`crates/runtime/src/chat_adapter.rs`). It is disabled by default and does not write to persistent logs.
+An environment-gated dump mechanism (`NODRA_DUMP_PROMPT=1`) was added to `OllamaChatAdapter` (`crates/runtime/src/chat_adapter.rs`). It is disabled by default and does not write to persistent logs.
 
 ### Exact Prompts Captured
 
 #### Query: `tacitly`
 ```
 [DEV_PROMPT_DUMP query="tacitly"]
-You are FounderOS, a private company intelligence assistant.
-Answer the founder's question using ONLY the provided context below.
+You are Nodra, a private company intelligence assistant.
+Answer the user's question using ONLY the provided context below.
 
 CONTEXT:
 [Evidence 1]: fts.rs: seen.insert(item.1); combined.push(item);
@@ -97,8 +97,8 @@ Provide a concise and grounded answer with precise citations.
 #### Query: `kautilai ai interviewer`
 ```
 [DEV_PROMPT_DUMP query="kautilai ai interviewer"]
-You are FounderOS, a private company intelligence assistant.
-Answer the founder's question using ONLY the provided context below.
+You are Nodra, a private company intelligence assistant.
+Answer the user's question using ONLY the provided context below.
 
 CONTEXT:
 [Evidence 1]: kautilai_logomark.png: kautilai_logomark.png

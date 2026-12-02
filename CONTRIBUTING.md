@@ -1,6 +1,6 @@
-# Contributing to FounderOS
+# Contributing to Nodra
 
-Thank you for your interest in contributing to **FounderOS**! We are building the private, 100% offline AI operating system for founders.
+Thank you for your interest in contributing to **Nodra**! We are building a private, 100% offline AI workspace for sensitive work.
 
 To keep the codebase maintainable, secure, and blazing fast, all contributors must adhere to our **Engineering Constitution**.
 
@@ -28,7 +28,7 @@ To keep the codebase maintainable, secure, and blazing fast, all contributors mu
      ```
      Exit code `0` is required.
 8. **100% Offline & Privacy First**:
-   - FounderOS is an air-gapped system. Any PR introducing unapproved cloud telemetry, external API calls, or leaky logging will be rejected immediately.
+   - Nodra is an air-gapped system. Any PR introducing unapproved cloud telemetry, external API calls, or leaky logging will be rejected immediately.
 
 ---
 

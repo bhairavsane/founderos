@@ -1,6 +1,6 @@
-use founderos_domain::Asset;
-use founderos_pipeline::WatcherQueue;
-use founderos_storage::SqliteStorage;
+use nodra_domain::Asset;
+use nodra_pipeline::WatcherQueue;
+use nodra_storage::SqliteStorage;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -23,7 +23,7 @@ async fn test_reconciliation_repairs_dropped_event_and_logs_activity() {
     let storage = SqliteStorage::open_in_memory().unwrap();
     let queue = WatcherQueue::new(50);
 
-    let temp_dir = std::env::temp_dir().join(format!("founderos_reconcile_{}", std::process::id()));
+    let temp_dir = std::env::temp_dir().join(format!("nodra_reconcile_{}", std::process::id()));
     std::fs::create_dir_all(&temp_dir).unwrap();
 
     let file_known = temp_dir.join("known.txt");

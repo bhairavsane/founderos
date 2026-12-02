@@ -1,6 +1,6 @@
 use crate::rag_grounding::extract_meaningful_keywords;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{CurveballRecallCard, QuestionStatus, SearchQuery, TrackedQuestion};
+use nodra_domain::{CurveballRecallCard, QuestionStatus, SearchQuery, TrackedQuestion};
 use uuid::Uuid;
 
 const WRAP_UP_CUES: &[&str] = &[

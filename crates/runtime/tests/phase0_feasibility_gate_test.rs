@@ -1,4 +1,4 @@
-use founderos_runtime::FeasibilityGateRunner;
+use nodra_runtime::FeasibilityGateRunner;
 use std::fs;
 use std::path::PathBuf;
 
@@ -44,7 +44,7 @@ async fn test_phase0_feasibility_gate_all_ten_tests() {
 
     // Write markdown report
     let mut md = String::new();
-    md.push_str("# FounderOS Phase 0 Feasibility Gate Report\n\n");
+    md.push_str("# Nodra Phase 0 Feasibility Gate Report\n\n");
     md.push_str(&format!("**Backend:** {}\n", report.backend));
     md.push_str(&format!(
         "**Status:** {}/{} Passed (STRICT PASS)\n\n",

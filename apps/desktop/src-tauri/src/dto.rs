@@ -1,4 +1,4 @@
-use founderos_domain::{CitationType, MatchType, Modality};
+use nodra_domain::{CitationType, MatchType, Modality};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -52,7 +52,7 @@ pub struct SharedStartupStatus(
 
 #[derive(Clone, Default)]
 pub struct SharedIndexingProgress(
-    pub std::sync::Arc<std::sync::RwLock<Option<founderos_pipeline::IndexingProgress>>>,
+    pub std::sync::Arc<std::sync::RwLock<Option<nodra_pipeline::IndexingProgress>>>,
 );
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -87,7 +87,7 @@ pub struct ActiveDownloads(
 pub struct ActiveIndexingRuns(
     pub  std::sync::Arc<
         std::sync::Mutex<
-            std::collections::HashMap<String, std::sync::Arc<founderos_pipeline::IndexingQueue>>,
+            std::collections::HashMap<String, std::sync::Arc<nodra_pipeline::IndexingQueue>>,
         >,
     >,
 );

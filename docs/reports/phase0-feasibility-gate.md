@@ -1,4 +1,4 @@
-# FounderOS Phase 0 Feasibility Gate Report
+# Nodra Phase 0 Feasibility Gate Report
 
 **Backend:** metal
 **Status:** 10/10 Passed (STRICT PASS)

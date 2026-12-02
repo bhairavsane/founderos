@@ -1,7 +1,7 @@
 use crate::error::StorageError;
 use crate::repository::{VectorRepository, VectorSearchResult};
 use async_trait::async_trait;
-use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use nodra_domain::{Modality, VectorRecord, VectorSignature};
 use std::collections::HashSet;
 use std::sync::RwLock;
 use uuid::Uuid;

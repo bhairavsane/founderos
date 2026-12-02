@@ -6,7 +6,7 @@ use crate::file_discovery::DiscoveredFile;
 use crate::ingestion::IngestionPipeline;
 use crate::media_processor::MediaProcessor;
 use crate::ocria_hook::try_extract_with_ocria;
-use founderos_domain::{Asset, Modality};
+use nodra_domain::{Asset, Modality};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

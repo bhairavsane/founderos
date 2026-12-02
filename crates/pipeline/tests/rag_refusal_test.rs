@@ -1,8 +1,8 @@
 use async_trait::async_trait;
-use founderos_domain::{AskStreamEvent, Citation, VectorSignature};
-use founderos_pipeline::{DocumentParser, HybridRetriever, IngestionPipeline, RAGService};
-use founderos_runtime::{ChatAdapter, DeterministicSidecarProvider, RuntimeError};
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_domain::{AskStreamEvent, Citation, VectorSignature};
+use nodra_pipeline::{DocumentParser, HybridRetriever, IngestionPipeline, RAGService};
+use nodra_runtime::{ChatAdapter, DeterministicSidecarProvider, RuntimeError};
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ impl ChatAdapter for RefusalMockChatAdapter {
 
 #[tokio::test]
 async fn llm_refusal_emits_zero_sources_and_non_paginated_files_omit_page_number() {
-    let dir = std::env::temp_dir().join(format!("founderos_w2_test_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_w2_test_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -31,11 +31,11 @@ async fn llm_refusal_emits_zero_sources_and_non_paginated_files_omit_page_number
 
     let dump_path = dir.join("kautilai_db_backup_20261101.sql");
     std::fs::write(&dump_path, "-- PostgreSQL database dump\nINSERT INTO users VALUES (1);\n").unwrap();
-    assert!(founderos_pipeline::is_sql_dump_or_backup(&dump_path));
+    assert!(nodra_pipeline::is_sql_dump_or_backup(&dump_path));
 
     let mig_path = dir.join("001_schema.sql");
     std::fs::write(&mig_path, "CREATE TABLE users (id INTEGER PRIMARY KEY);").unwrap();
-    assert!(!founderos_pipeline::is_sql_dump_or_backup(&mig_path));
+    assert!(!nodra_pipeline::is_sql_dump_or_backup(&mig_path));
 
     let storage = SqliteStorage::open_in_memory().unwrap();
     let sig = VectorSignature::canonical("cpu", "canonical_v1");
@@ -67,9 +67,9 @@ async fn llm_refusal_emits_zero_sources_and_non_paginated_files_omit_page_number
 #[test]
 fn purge_sql_dump_assets_cleans_indexed_backups() {
     let storage = SqliteStorage::open_in_memory().unwrap();
-    let mut a = founderos_domain::Asset::new("/tmp/prod_backup.sql".into(), "prod_backup.sql".into(), "text/plain".into(), 100, "h".into());
+    let mut a = nodra_domain::Asset::new("/tmp/prod_backup.sql".into(), "prod_backup.sql".into(), "text/plain".into(), 100, "h".into());
     a.mark_indexed();
-    let c = founderos_domain::Chunk::new_text(a.id, 0, "INSERT INTO users VALUES (1);".into(), None);
+    let c = nodra_domain::Chunk::new_text(a.id, 0, "INSERT INTO users VALUES (1);".into(), None);
     let chunk_id = c.id;
     storage.save_asset_bundle(&a, &[c], &[]).unwrap();
     let purged = storage.purge_sql_dump_assets().unwrap();

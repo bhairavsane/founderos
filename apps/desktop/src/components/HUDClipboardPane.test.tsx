@@ -15,9 +15,9 @@ const SAMPLE_ITEMS: ClipboardItem[] = [
   {
     id: '4611686018427387905',
     kind: 'link',
-    content: 'https://founderos.local/q4-plan',
+    content: 'https://nodra.local/q4-plan',
     sourceApp: 'Chrome',
-    sourceDomain: 'founderos.local',
+    sourceDomain: 'nodra.local',
     embedStatus: 'embedded',
     createdAt: 1_700_000_000,
     updatedAt: 1_700_000_000,

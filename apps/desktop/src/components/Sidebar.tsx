@@ -1,6 +1,6 @@
 import React from 'react';
 import { Search, MessageSquare, Video, Folder, Cpu, PanelLeftClose, PanelLeft, LucideIcon } from 'lucide-react';
-import { FounderOSMark } from './Icons';
+import { NodraMark } from './Icons';
 import { NavTab } from '../types';
 import { Tooltip } from './ui';
 
@@ -71,13 +71,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
         >
           {isCollapsed ? (
-            <FounderOSMark size={20} />
+            <NodraMark size={20} />
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FounderOSMark size={20} />
-              <span style={{ fontSize: '15px', color: 'var(--color-text)', letterSpacing: '-0.01em' }}>
-                <span style={{ fontWeight: 600 }}>Founder</span>
-                <span style={{ fontWeight: 400 }}>OS</span>
+              <NodraMark size={20} />
+              <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.01em' }}>
+                Nodra
               </span>
             </div>
           )}

@@ -1,9 +1,9 @@
 use crate::clipboard_filter::NativeClipboardSnapshot;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::clipboard_filter::ClipboardMarkers;
-use founderos_storage::MAX_CLIPBOARD_TEXT_BYTES;
+use nodra_storage::MAX_CLIPBOARD_TEXT_BYTES;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-use founderos_storage::truncate_utf8_bytes;
+use nodra_storage::truncate_utf8_bytes;
 
 pub fn current_clipboard_sequence() -> Option<u64> {
     #[cfg(target_os = "macos")]

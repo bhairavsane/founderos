@@ -6,11 +6,11 @@ use tauri::Emitter;
 #[tauri::command]
 pub async fn clean_index_bloat(
     window: tauri::Window,
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
-    vector_repo: tauri::State<'_, Arc<founderos_storage::MmapVectorStore>>,
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
+    vector_repo: tauri::State<'_, Arc<nodra_storage::MmapVectorStore>>,
     startup_status: tauri::State<'_, SharedStartupStatus>,
     cleanup_status: tauri::State<'_, SharedCleanupStatus>,
-) -> Result<founderos_storage::CleanupReport, String> {
+) -> Result<nodra_storage::CleanupReport, String> {
     {
         if let Ok(mut guard) = cleanup_status.0.write() {
             if guard.is_cleaning {

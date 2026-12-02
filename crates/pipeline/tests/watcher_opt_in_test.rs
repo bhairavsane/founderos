@@ -1,7 +1,7 @@
-use founderos_domain::VectorSignature;
-use founderos_pipeline::{DebouncedWatchQueue, IngestionPipeline, WatcherManager, WatcherService};
-use founderos_runtime::HybridInferenceProvider;
-use founderos_storage::{MmapVectorStore, SqliteStorage};
+use nodra_domain::VectorSignature;
+use nodra_pipeline::{DebouncedWatchQueue, IngestionPipeline, WatcherManager, WatcherService};
+use nodra_runtime::HybridInferenceProvider;
+use nodra_storage::{MmapVectorStore, SqliteStorage};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -21,7 +21,7 @@ async fn test_watcher_starts_with_zero_handles_and_supports_opt_in() {
 
     // 2. Opt-in to watch a specific temporary folder
     let temp_dir =
-        std::env::temp_dir().join(format!("founderos_watch_opt_in_{}", std::process::id()));
+        std::env::temp_dir().join(format!("nodra_watch_opt_in_{}", std::process::id()));
     std::fs::create_dir_all(&temp_dir).unwrap();
 
     manager.watch_folder(&temp_dir).unwrap();
@@ -64,12 +64,12 @@ async fn test_watcher_starts_with_zero_handles_and_supports_opt_in() {
 
 #[test]
 fn watcher_service_start_outside_tokio_returns_error_not_panic() {
-    let dir = std::env::temp_dir().join(format!("founderos_watch_no_rt_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_watch_no_rt_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let sig = VectorSignature::canonical("cpu", "canonical_v1");
     let storage = SqliteStorage::open_in_memory().unwrap();
     let vec_repo = Arc::new(MmapVectorStore::new(dir.join("idx.slab"), sig));
-    let provider = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:11434", "founderos-embed"));
+    let provider = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:11434", "nodra-embed"));
     let pipeline = Arc::new(IngestionPipeline::new(storage, vec_repo, provider));
     let queue = Arc::new(DebouncedWatchQueue::new(Duration::from_millis(50), 32, 4));
     let res = WatcherService::start(pipeline, queue);

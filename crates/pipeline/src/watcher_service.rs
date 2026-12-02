@@ -1,7 +1,7 @@
 use crate::error::PipelineError;
 use crate::ingestion::IngestionPipeline;
 use crate::watcher_filter::{
-    discover_watch_tree, is_founderos_internal_path,
+    discover_watch_tree, is_nodra_internal_path,
     is_hardcoded_ignored_path, is_ignored_by_ancestors, is_supported_watch_file,
     normalize_watch_path,
 };
@@ -80,8 +80,8 @@ impl WatcherService {
 
     pub fn watch_root(&self, root: &Path, explicit_priority: Option<WatchPriority>) -> Result<usize, PipelineError> {
         let canon = normalize_watch_path(&root.canonicalize().map_err(|e| PipelineError::Extraction(e.to_string()))?);
-        if is_founderos_internal_path(&canon) {
-            return Err(PipelineError::Extraction("Refusing to watch ~/.founderos directory".into()));
+        if is_nodra_internal_path(&canon) {
+            return Err(PipelineError::Extraction("Refusing to watch ~/.nodra directory".into()));
         }
         let prio = explicit_priority.unwrap_or_else(|| classify_folder_priority(&canon, &[]));
         {

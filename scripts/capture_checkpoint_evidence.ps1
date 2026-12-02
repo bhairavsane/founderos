@@ -32,7 +32,7 @@ Start-Sleep -Seconds 3
 
 try {
   $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-  $userData = "$env:TEMP\founderos_c_evidence_data"
+  $userData = "$env:TEMP\nodra_c_evidence_data"
 
   $c2Out = (Resolve-Path -Path ".").Path + "\docs\screenshots\checkpoint-2"
   if (-not (Test-Path $c2Out)) { New-Item -ItemType Directory -Force -Path $c2Out | Out-Null }

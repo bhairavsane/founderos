@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
-use founderos_domain::{
+use nodra_domain::{
     ActionProofBundle, BrainLoadFlashcard, CommitmentDirection, CommitmentStatus, MeetingDossier,
     MeetingPlatform, MeetingSegment, MeetingStatus, MeetingSummaryRow, SpeakerChannel,
 };

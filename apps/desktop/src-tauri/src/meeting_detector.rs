@@ -1,7 +1,7 @@
 use crate::meeting_audio::now_epoch_secs_i64;
 use crate::meeting_native::{probe_active_meeting_windows, DetectedWindowSignal};
 use crate::meeting_session::{DetectorCore, DetectorPhase, DetectorSnapshot, MeetingServiceState};
-use founderos_storage::SqliteStorage;
+use nodra_storage::SqliteStorage;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Emitter, Manager};
@@ -116,7 +116,7 @@ pub fn spawn_meeting_detector_loop(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::MeetingPlatform;
+    use nodra_domain::MeetingPlatform;
 
     #[test]
     fn three_signal_detector_requires_sustained_mic_call_and_ignores_transient() {

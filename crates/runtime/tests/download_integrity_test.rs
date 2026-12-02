@@ -1,15 +1,15 @@
-use founderos_runtime::{ModelArtifact, ModelDownloader, PinnedModelManifest};
+use nodra_runtime::{ModelArtifact, ModelDownloader, PinnedModelManifest};
 use sha2::{Digest, Sha256};
 use std::io::Write;
 
 #[test]
 fn test_a8_sha256_verification_and_tamper_detection() {
-    let dir = std::env::temp_dir().join(format!("founderos_bench_test_{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nodra_bench_test_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let file_path = dir.join("test_model.bin");
 
     // 1. Write authentic payload
-    let payload = b"AUTHENTIC_FOUNDEROS_GGUF_WEIGHTS_V1_DETERMINISTIC";
+    let payload = b"AUTHENTIC_NODRA_GGUF_WEIGHTS_V1_DETERMINISTIC";
     {
         let mut f = std::fs::File::create(&file_path).unwrap();
         f.write_all(payload).unwrap();
@@ -24,7 +24,7 @@ fn test_a8_sha256_verification_and_tamper_detection() {
     assert!(valid, "Authentic checksum must validate successfully");
 
     // 3. Corrupt single byte (tampered artifact)
-    let corrupted_payload = b"AUTHENTIC_FOUNDEROS_GGUF_WEIGHTS_V1_DETERMINISTIX";
+    let corrupted_payload = b"AUTHENTIC_NODRA_GGUF_WEIGHTS_V1_DETERMINISTIX";
     {
         let mut f = std::fs::File::create(&file_path).unwrap();
         f.write_all(corrupted_payload).unwrap();

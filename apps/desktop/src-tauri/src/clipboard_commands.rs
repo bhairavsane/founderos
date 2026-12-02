@@ -1,7 +1,7 @@
 use crate::clipboard_service::{now_epoch_secs, ClipboardService, ClipboardStatusPayload};
-use founderos_domain::Modality;
-use founderos_runtime::{HybridInferenceProvider, InferenceProvider, TaskType};
-use founderos_storage::{MemoryItem, MmapVectorStore, SqliteStorage};
+use nodra_domain::Modality;
+use nodra_runtime::{HybridInferenceProvider, InferenceProvider, TaskType};
+use nodra_storage::{MemoryItem, MmapVectorStore, SqliteStorage};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::Arc;

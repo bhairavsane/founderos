@@ -1,8 +1,8 @@
 use crate::clipboard_filter::{evaluate_clipboard_policy, CaptureDecision};
 use crate::clipboard_native::{current_clipboard_sequence, read_native_clipboard_snapshot};
 use crate::shortcut_config::{load_config, save_config_atomic};
-use founderos_pipeline::IngestionPipeline;
-use founderos_storage::{MmapVectorStore, SqliteStorage, MAX_CLIPBOARD_TEXT_BYTES};
+use nodra_pipeline::IngestionPipeline;
+use nodra_storage::{MmapVectorStore, SqliteStorage, MAX_CLIPBOARD_TEXT_BYTES};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};

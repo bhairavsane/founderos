@@ -1,5 +1,5 @@
 use crate::preview_reader::{extract_bounded_file_preview, is_pdf_path, BoundedPreviewResult};
-use founderos_storage::SqliteStorage;
+use nodra_storage::SqliteStorage;
 use std::path::Path;
 use std::process::Command;
 
@@ -110,7 +110,7 @@ pub async fn read_bounded_preview(
         if is_pdf_path(path) {
             let exists = path.exists();
             let disk_pages = exists
-                .then(|| founderos_pipeline::count_pdf_pages_from_file(path))
+                .then(|| nodra_pipeline::count_pdf_pages_from_file(path))
                 .flatten();
             let mut target_page = page.unwrap_or(1).max(1);
             if let Some(real_max) = disk_pages {
@@ -120,10 +120,10 @@ pub async fn read_bounded_preview(
                 .as_deref()
                 .filter(|id| !id.trim().is_empty())
                 .and_then(|id| storage.get_asset_page_preview(id, target_page).ok().flatten());
-            let clean_snip = snippet.as_deref().and_then(founderos_pipeline::sanitize_pdf_excerpt);
+            let clean_snip = snippet.as_deref().and_then(nodra_pipeline::sanitize_pdf_excerpt);
             let (excerpt_text, mut total_pages) = match page_data {
                 Some((text, max_p)) => (
-                    founderos_pipeline::sanitize_pdf_excerpt(&text).or(clean_snip),
+                    nodra_pipeline::sanitize_pdf_excerpt(&text).or(clean_snip),
                     Some(max_p),
                 ),
                 None => (clean_snip, None),
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn reveal_program_rejects_missing_and_avoids_shell() {
         assert!(reveal_program_and_args(Path::new("no_such_target_999.txt")).is_err());
-        let dir = std::env::temp_dir().join(format!("founderos rev $()_{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nodra rev $()_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("my doc.md");
         std::fs::write(&f, "hello").unwrap();

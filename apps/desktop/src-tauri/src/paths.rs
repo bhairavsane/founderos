@@ -1,24 +1,24 @@
 use std::path::{Path, PathBuf};
 
-pub fn get_founderos_root() -> PathBuf {
+pub fn get_nodra_root() -> PathBuf {
     let home = std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
         .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".founderos")
+    PathBuf::from(home).join(".nodra")
 }
 
 pub fn get_models_dir() -> PathBuf {
-    get_founderos_root().join("models")
+    get_nodra_root().join("models")
 }
 
 pub fn get_data_dir() -> PathBuf {
-    let dir = get_founderos_root().join("data");
+    let dir = get_nodra_root().join("data");
     std::fs::create_dir_all(&dir).unwrap_or_default();
     dir
 }
 
 pub fn get_logs_dir() -> PathBuf {
-    let dir = get_founderos_root().join("logs");
+    let dir = get_nodra_root().join("logs");
     std::fs::create_dir_all(&dir).unwrap_or_default();
     dir
 }

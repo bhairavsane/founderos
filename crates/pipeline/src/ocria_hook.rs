@@ -10,7 +10,7 @@ pub fn detect_ocria_binary() -> Option<&'static PathBuf> {
         let candidates = ["liteparse", "ocria-nano", "ocria"];
         let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).ok();
         if let Some(h) = home {
-            let bin_dir = PathBuf::from(h).join(".founderos").join("bin");
+            let bin_dir = PathBuf::from(h).join(".nodra").join("bin");
             for name in candidates {
                 let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
                 let p = bin_dir.join(exe);

@@ -1,4 +1,4 @@
-use founderos_domain::{Citation, CitationType, MatchType, SearchResult, SourceChunk};
+use nodra_domain::{Citation, CitationType, MatchType, SearchResult, SourceChunk};
 
 pub fn synthesize_answer(
     question: &str,
@@ -79,7 +79,7 @@ pub fn check_evidence_sufficiency(chunks: &[SourceChunk]) -> EvidenceSufficiency
         let trimmed = c.excerpt.trim();
         !trimmed.is_empty()
             && trimmed != c.display_name
-            && c.modality != founderos_domain::Modality::Image
+            && c.modality != nodra_domain::Modality::Image
     });
     if !has_text {
         let names = chunks.iter().map(|c| c.display_name.clone()).collect();

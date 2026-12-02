@@ -1,9 +1,9 @@
-use founderos_domain::{Modality, VectorSignature};
-use founderos_pipeline::{
+use nodra_domain::{Modality, VectorSignature};
+use nodra_pipeline::{
     DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher, RunState,
 };
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -38,7 +38,7 @@ fn setup_test_pipeline() -> (Arc<IngestionPipeline>, SqliteStorage) {
 
 #[tokio::test]
 async fn test_indexing_pause_resume_lifecycle() {
-    let temp_dir = std::env::temp_dir().join("founderos_lifecycle_pause");
+    let temp_dir = std::env::temp_dir().join("nodra_lifecycle_pause");
     let _ = std::fs::create_dir_all(&temp_dir);
     let (pipeline, _storage) = setup_test_pipeline();
     let queue = Arc::new(IndexingQueue::new(pipeline));
@@ -69,7 +69,7 @@ async fn test_indexing_pause_resume_lifecycle() {
 
 #[tokio::test]
 async fn test_indexing_cancel_lifecycle() {
-    let temp_dir = std::env::temp_dir().join("founderos_lifecycle_cancel");
+    let temp_dir = std::env::temp_dir().join("nodra_lifecycle_cancel");
     let _ = std::fs::create_dir_all(&temp_dir);
     let (pipeline, _storage) = setup_test_pipeline();
     let queue = Arc::new(IndexingQueue::new(pipeline));

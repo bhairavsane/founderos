@@ -71,7 +71,7 @@ pub use rag_grounding::{evaluate_ask_grounding, looks_like_refusal};
 pub use retrieval::{HybridRetriever, SearchHit, SemanticOutcome};
 pub use watcher_debouncer::{check_file_stability, is_ignored_path, PathDebouncer};
 pub use watcher_filter::{
-    discover_watch_tree, is_cloud_stub_metadata, is_cloud_stub_path, is_founderos_internal_path,
+    discover_watch_tree, is_cloud_stub_metadata, is_cloud_stub_path, is_nodra_internal_path,
     is_macos_dataless_flags, is_windows_cloud_stub_attrs, MACOS_SF_DATALESS,
     WIN_FILE_ATTRIBUTE_OFFLINE, WIN_FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
     WIN_FILE_ATTRIBUTE_RECALL_ON_OPEN,

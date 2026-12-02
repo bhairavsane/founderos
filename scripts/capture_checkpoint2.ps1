@@ -38,7 +38,7 @@ Start-Sleep -Seconds 3
 
 try {
   $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-  $userData = "$env:TEMP\founderos_c2_shot_data"
+  $userData = "$env:TEMP\nodra_c2_shot_data"
 
   $prodTargets = @(
     @{ Name = "t5.2-real-window-edges.png"; Width = 1360; Height = 940; Scale = 1; Path = "window-frame.html" },

@@ -1,5 +1,5 @@
 {
-  "name": "founderos-root",
+  "name": "nodra-root",
   "private": true,
   "scripts": {
     "build": "npm --prefix apps/desktop run build",

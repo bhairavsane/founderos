@@ -1,7 +1,7 @@
 use crate::error::PipelineError;
 use crate::snippet_extract::{extract_readable_snippet, is_corrupt_or_binary_text};
-use founderos_domain::{calculate_rrf_score, Asset, MatchType, Modality, SearchResult};
-use founderos_storage::SqliteStorage;
+use nodra_domain::{calculate_rrf_score, Asset, MatchType, Modality, SearchResult};
+use nodra_storage::SqliteStorage;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
@@ -155,7 +155,7 @@ fn collapse_duplicate_hits(hydrated: Vec<(String, SearchResult)>, limit: usize) 
     results
 }
 
-fn format_location_tuple(loc: founderos_storage::ChunkLocation) -> Option<String> {
+fn format_location_tuple(loc: nodra_storage::ChunkLocation) -> Option<String> {
     match loc {
         (Some(page), _, _) => Some(format!("Page {page}")),
         (_, Some(start), Some(end)) => Some(format!(

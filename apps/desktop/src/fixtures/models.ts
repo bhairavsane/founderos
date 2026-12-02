@@ -12,7 +12,7 @@ export const connectedModelConfig: ModelConfigState = {
   embeddingModel: 'embeddinggemma-2-740m-q8_0',
   dimension: 768,
   chatModel: 'llama-3.2-3b-instruct-q4_k_m',
-  availableChatModels: ['qwen2.5-coder:3b', 'founderos-chat'],
+  availableChatModels: ['qwen2.5-coder:3b', 'nodra-chat'],
   isChatMultimodal: false,
   storageBudgetGb: 10,
   storageUsedGb: 2.32,

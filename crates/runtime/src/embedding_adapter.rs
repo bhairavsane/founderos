@@ -1,7 +1,7 @@
 use crate::error::RuntimeError;
 use crate::types::{OllamaEmbedRequest, OllamaEmbedResponse};
 use async_trait::async_trait;
-use founderos_domain::VectorRecord;
+use nodra_domain::VectorRecord;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::RwLock;
 
@@ -89,7 +89,7 @@ impl OllamaEmbeddingAdapter {
     pub async fn select_best_embed_model(&self) -> String {
         let names = crate::ollama_tags::fetch_ollama_tags_cached(&self.client, &self.base_url).await;
         for pref in &[
-            "founderos-embed",
+            "nodra-embed",
             "embeddinggemma",
             "nomic-embed",
             "bge",

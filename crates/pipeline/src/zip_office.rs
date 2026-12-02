@@ -180,11 +180,11 @@ pub(crate) mod tests {
 
         let pptx = build_test_zip(&[
             ("ppt/slides/slide2.xml", b"<a:t>Financials $5M ARR</a:t>"),
-            ("ppt/slides/slide1.xml", b"<a:t>FounderOS Pitch</a:t>"),
+            ("ppt/slides/slide1.xml", b"<a:t>Nodra Pitch</a:t>"),
         ]);
         let slides = extract_pptx_pages(&pptx).unwrap();
         assert_eq!(slides.len(), 2);
-        assert_eq!(slides[0].text, "FounderOS Pitch");
+        assert_eq!(slides[0].text, "Nodra Pitch");
         assert_eq!(slides[1].text, "Financials $5M ARR");
     }
 }

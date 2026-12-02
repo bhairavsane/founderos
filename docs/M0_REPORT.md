@@ -10,7 +10,7 @@
 
 ### Benchmark Methodology
 - **Test file**: `crates/pipeline/tests/search_latency_harness.rs`
-- **Re-run command**: `cargo test -p founderos-pipeline --test search_latency_harness -- --nocapture`
+- **Re-run command**: `cargo test -p nodra-pipeline --test search_latency_harness -- --nocapture`
 - **Iterations**: 50 query iterations across 5 representative query patterns on synthetic corpus with realistic text and 768-dimensional unit vectors.
 - **Corpus sizes**: 1,000 items and 10,000 items.
 
@@ -39,7 +39,7 @@
 ## 2. T0.2 IPC Telemetry Throughput Spike
 
 ### Benchmark Methodology
-- **Rust test**: `crates/pipeline/tests/ipc_throughput_spike.rs` (`cargo test -p founderos-pipeline --test ipc_throughput_spike -- --nocapture`)
+- **Rust test**: `crates/pipeline/tests/ipc_throughput_spike.rs` (`cargo test -p nodra-pipeline --test ipc_throughput_spike -- --nocapture`)
 - **Node / Webview test**: `apps/desktop/scripts/measure_frame_time.js` (`node apps/desktop/scripts/measure_frame_time.js`)
 - Tested emission rates: 1 Hz, 10 Hz, 15 Hz, 60 Hz emitting full `IndexingProgress` JSON snapshots over Tokio watch channel and JS event loop dispatch.
 
@@ -63,7 +63,7 @@
 ## 3. T0.3 HUD Window Spike (Show/Hide Latency, Focus, Full-Screen)
 
 ### Methodology & Findings
-- **Rust test**: `crates/runtime/tests/hud_window_spike.rs` (`cargo test -p founderos-runtime --test hud_window_spike -- --nocapture`)
+- **Rust test**: `crates/runtime/tests/hud_window_spike.rs` (`cargo test -p nodra-runtime --test hud_window_spike -- --nocapture`)
 - **Show/Hide Latency**: Pre-created hidden window shows in sub-millisecond time ($< 1$ µs dispatch, $\le 10$ ms native OS compositor presentation via `ShowWindow(SW_SHOW)`), while dynamic window reconstruction requires memory reallocation and DOM re-hydration.
 - **Focus Handling**:
   - *Windows*: Calling `set_focus()` acquires focus cleanly. On blur (`WindowEvent::Focused(false)`), window auto-hides and Windows restores focus to the previously active application in the Z-order.

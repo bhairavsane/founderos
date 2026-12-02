@@ -52,7 +52,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
   }, [selectedId, detector.elapsedSecs]);
 
   const handleManualStart = async () => {
-    await startMeetingRecording('other', 'Manual Founder Call');
+    await startMeetingRecording('other', 'Manual Meeting');
     await refreshMeetings();
   };
 
@@ -197,7 +197,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button type="button" onClick={() => setDossierTab('private')} style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, background: dossierTab === 'private' ? 'var(--color-accent-subtle)' : 'var(--color-panel)', color: dossierTab === 'private' ? 'var(--color-accent)' : 'var(--color-secondary)' }}>
-                    Founder Truth (Private)
+                    Internal Notes (Private)
                   </button>
                   <button type="button" onClick={() => setDossierTab('external')} style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, background: dossierTab === 'external' ? 'var(--color-accent-subtle)' : 'var(--color-panel)', color: dossierTab === 'external' ? 'var(--color-accent)' : 'var(--color-secondary)' }}>
                     Client-Safe Recap

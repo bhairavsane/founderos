@@ -1,13 +1,13 @@
 use async_trait::async_trait;
-use founderos_domain::{AssetStatus, Modality, SearchQuery, VectorSignature};
-use founderos_pipeline::{
+use nodra_domain::{AssetStatus, Modality, SearchQuery, VectorSignature};
+use nodra_pipeline::{
     FileScanner, HybridRetriever, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher,
 };
-use founderos_runtime::{
+use nodra_runtime::{
     DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider,
     RuntimeError, TaskType,
 };
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -67,7 +67,7 @@ impl InferenceProvider for ToggleableProvider {
 
 #[tokio::test]
 async fn pending_embed_offline_strict_provider_never_returns_hash_vectors() {
-    let provider = HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "founderos-embed");
+    let provider = HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "nodra-embed");
     let err_single = provider
         .embed(b"confidential pitch deck", Modality::Text, TaskType::DocumentChunk)
         .await;
@@ -81,7 +81,7 @@ async fn pending_embed_offline_strict_provider_never_returns_hash_vectors() {
 
 #[tokio::test]
 async fn pending_embed_saves_fts_immediately_and_backfills_on_recovery() {
-    let dir = std::env::temp_dir().join(format!("founderos_pending_embed_test_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_pending_embed_test_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
 
@@ -153,7 +153,7 @@ async fn pending_embed_saves_fts_immediately_and_backfills_on_recovery() {
 
 #[tokio::test]
 async fn pending_embed_isolates_non_transient_poison_chunk_without_infinite_retry() {
-    let dir = std::env::temp_dir().join(format!("founderos_poison_embed_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_poison_embed_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
 

@@ -1,6 +1,6 @@
 use crate::dto::{ActiveSearchStream, SearchResultDto, SearchStreamEvent};
-use founderos_domain::Modality;
-use founderos_pipeline::{HybridRetriever, SemanticOutcome};
+use nodra_domain::Modality;
+use nodra_pipeline::{HybridRetriever, SemanticOutcome};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -18,7 +18,7 @@ pub(crate) fn parse_modalities(modality: Option<&str>) -> Vec<Modality> {
     }
 }
 
-pub(crate) fn map_hit_dto(r: founderos_domain::SearchResult) -> SearchResultDto {
+pub(crate) fn map_hit_dto(r: nodra_domain::SearchResult) -> SearchResultDto {
     SearchResultDto {
         id: r.chunk_id.to_string(),
         asset_id: r.asset_id.to_string(),

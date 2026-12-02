@@ -179,12 +179,12 @@ impl InferenceEngineManager {
 
     pub async fn register_downloaded_ggufs(port: u16) {
         let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-        let models_dir = PathBuf::from(home).join(".founderos").join("models");
+        let models_dir = PathBuf::from(home).join(".nodra").join("models");
         let existing = Self::list_registered_models(port).await;
         let bin = Self::discover_engine_binary();
         let pairs = [
-            ("founderos-chat", models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf")),
-            ("founderos-embed", models_dir.join("embeddinggemma-2-q8_0.gguf")),
+            ("nodra-chat", models_dir.join("smollm2-1.7b-instruct-q4_k_m.gguf")),
+            ("nodra-embed", models_dir.join("embeddinggemma-2-q8_0.gguf")),
         ];
 
         for (name, gguf_path) in pairs {

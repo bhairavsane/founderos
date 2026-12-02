@@ -62,7 +62,7 @@ mod tests {
             if let Ok((mut stream, _)) = listener.accept().await {
                 let mut buf = [0u8; 1024];
                 let _ = stream.read(&mut buf).await;
-                let body = r#"{"models":[{"name":"founderos-embed:latest"},{"name":"qwen2.5-coder:3b"}]}"#;
+                let body = r#"{"models":[{"name":"nodra-embed:latest"},{"name":"qwen2.5-coder:3b"}]}"#;
                 let resp = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                     body.len(),
@@ -76,7 +76,7 @@ mod tests {
         invalidate_ollama_tags_cache(&base_url);
 
         let first = fetch_ollama_tags_cached(&client, &base_url).await;
-        assert_eq!(first, vec!["founderos-embed:latest", "qwen2.5-coder:3b"]);
+        assert_eq!(first, vec!["nodra-embed:latest", "qwen2.5-coder:3b"]);
         let _ = server.await;
 
         // Listener is closed; second call within 30s must hit cache with zero network requests.

@@ -19,9 +19,9 @@ async fn get_cached_root_bytes() -> u64 {
             }
         }
     }
-    let root = get_founderos_root();
+    let root = get_nodra_root();
     let bytes = tokio::task::spawn_blocking(move || {
-        founderos_storage::StorageBudgetManager::default_for_dir(root)
+        nodra_storage::StorageBudgetManager::default_for_dir(root)
             .check_usage()
             .map(|u| u.total_used_bytes)
             .unwrap_or(0)
@@ -47,12 +47,12 @@ pub async fn get_model_status(
     let (bytes, is_ollama) = tokio::join!(get_cached_root_bytes(), check_ollama_online());
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
 
-    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
+    let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let manifest = downloader.manifest();
 
     // Prime /api/tags cache once and share across embed + chat selectors.
     let available_chat_models = if is_ollama {
-        founderos_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
+        nodra_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
             .list_chat_models()
             .await
     } else {
@@ -62,9 +62,9 @@ pub async fn get_model_status(
     let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
         format!("{} (installed)", manifest.embedding_text.name)
     } else if is_ollama {
-        let adapter = founderos_runtime::OllamaEmbeddingAdapter::new(
+        let adapter = nodra_runtime::OllamaEmbeddingAdapter::new(
             crate::OLLAMA_BASE_URL.to_string(),
-            "founderos-embed".to_string(),
+            "nodra-embed".to_string(),
         );
         format!("{} (Ollama)", adapter.select_best_embed_model().await)
     } else {
@@ -86,7 +86,7 @@ pub async fn get_model_status(
         "No chat model installed".to_string()
     };
     let is_chat_multimodal =
-        founderos_runtime::OllamaChatAdapter::check_multimodal_heuristic(&chat_name);
+        nodra_runtime::OllamaChatAdapter::check_multimodal_heuristic(&chat_name);
 
     Ok(ModelStatusPayload {
         ollama_connected: is_ollama,
@@ -112,7 +112,7 @@ pub fn set_preferred_chat_model(
 
 #[tauri::command]
 pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> {
-    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
+    let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let manifest = downloader.manifest();
     let artifacts = [
         &manifest.embedding_text,
@@ -140,7 +140,7 @@ pub async fn download_model(
     model_name: String,
 ) -> Result<String, String> {
     use tauri::Emitter;
-    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
+    let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
         .find_artifact(&model_name)
@@ -170,7 +170,7 @@ pub async fn download_model(
 
     let path = res.map_err(|e| e.to_string())?;
     invalidate_root_bytes_cache();
-    founderos_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
+    nodra_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -188,7 +188,7 @@ pub async fn cancel_download(
 
 #[tauri::command]
 pub async fn import_model(source_path: String, model_name: String) -> Result<String, String> {
-    let downloader = founderos_runtime::ModelDownloader::new(get_models_dir());
+    let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
         .find_artifact(&model_name)
@@ -197,6 +197,6 @@ pub async fn import_model(source_path: String, model_name: String) -> Result<Str
         .import_offline_model(Path::new(&source_path), artifact)
         .map_err(|e| e.to_string())?;
     invalidate_root_bytes_cache();
-    founderos_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
+    nodra_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
     Ok(path.to_string_lossy().to_string())
 }

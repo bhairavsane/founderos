@@ -3,7 +3,7 @@ Status: accepted
 Date: 2026-11-21
 
 ## Context
-FounderOS requires a local, privacy-preserving multimodal embedding model (EmbeddingGemma 2 740M) to map text, images, audio, and video into a shared 768-d vector space. Ollama is the default local LLM server, but its support for non-text embeddings (especially video containers and direct audio bytes) varies across versions. Furthermore, exact lexical needle searches (specific dollar amounts, rare names) in audio must be resolved without degrading acoustic semantic search.
+Nodra requires a local, privacy-preserving multimodal embedding model (EmbeddingGemma 2 740M) to map text, images, audio, and video into a shared 768-d vector space. Ollama is the default local LLM server, but its support for non-text embeddings (especially video containers and direct audio bytes) varies across versions. Furthermore, exact lexical needle searches (specific dollar amounts, rare names) in audio must be resolved without degrading acoustic semantic search.
 
 ## Decision
 1. **Model Tag & Primary Runtime:** Use `embeddinggemma-2:740m` as the canonical embedding model.

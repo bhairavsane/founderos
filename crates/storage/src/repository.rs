@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use async_trait::async_trait;
-use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use nodra_domain::{Modality, VectorRecord, VectorSignature};
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]

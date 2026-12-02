@@ -1,10 +1,10 @@
 use crate::rag_grounding::extract_meaningful_keywords;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{
+use nodra_domain::{
     ActionProofBundle, CommitmentDirection, CommitmentStatus, ContradictionAlert, MeetingSegment,
     SearchQuery, SpeakerChannel, SubtextAdvisory, TrackedQuestion,
 };
-use founderos_storage::SqliteStorage;
+use nodra_storage::SqliteStorage;
 use uuid::Uuid;
 
 const ACTION_VERBS: &[&str] = &[
@@ -82,7 +82,7 @@ pub async fn compile_meeting_dossier(
         let mut attached_file_names = Vec::new();
         if !q.is_empty() {
             if let Ok(hits) = retriever.search(&SearchQuery::new_text(q)).await {
-                for h in hits.into_iter().filter(|h| !h.file_path.starts_with("founderos://meetings/")).take(2) {
+                for h in hits.into_iter().filter(|h| !h.file_path.starts_with("nodra://meetings/")).take(2) {
                     if !attached_asset_ids.contains(&h.asset_id) {
                         attached_asset_ids.push(h.asset_id);
                         attached_file_names.push(h.file_name);
@@ -132,7 +132,7 @@ fn render_private_dossier(
     unresolved: &[TrackedQuestion],
     commitments: &[ActionProofBundle],
 ) -> String {
-    let mut md = format!("# Private Founder Dossier: {title}\n\n");
+    let mut md = format!("# Private Meeting Notes: {title}\n\n");
     if !contradictions.is_empty() {
         md.push_str("## Reality-Check Contradictions\n");
         for c in contradictions {

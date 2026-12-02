@@ -1,4 +1,4 @@
-use founderos_runtime::{EmbeddingAdapter, OllamaEmbeddingAdapter};
+use nodra_runtime::{EmbeddingAdapter, OllamaEmbeddingAdapter};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -29,7 +29,7 @@ async fn test_media_501_short_circuits_without_tags_or_repeat_requests() {
         }
     });
 
-    let adapter = OllamaEmbeddingAdapter::new(format!("http://{addr}"), "founderos-embed".into());
+    let adapter = OllamaEmbeddingAdapter::new(format!("http://{addr}"), "nodra-embed".into());
     for _ in 0..5 {
         let _ = adapter.embed_image(b"PNG_FAKE_BYTES", false).await;
     }

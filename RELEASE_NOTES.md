@@ -1,7 +1,7 @@
-# FounderOS v0.1.0 Release Notes
+# Nodra v0.1.0 Release Notes
 
 ## Overview
-FounderOS v0.1.0 is a local-first, privacy-grounded intelligence layer and search assistant for founders, developers, and engineering teams. Powered by Rust, Tauri v2, and React, it unifies lightning-fast desktop search (`Alt+Space` HUD) with private, zero-hallucination conversational RAG over local documents, resumes, and codebases.
+Nodra v0.1.0 is a local-first, privacy-grounded intelligence layer and search assistant for operators, developers, and engineering teams. Powered by Rust, Tauri v2, and React, it unifies lightning-fast desktop search (`Alt+Space` HUD) with private, zero-hallucination conversational RAG over local documents, resumes, and codebases.
 
 ---
 
@@ -31,7 +31,7 @@ FounderOS v0.1.0 is a local-first, privacy-grounded intelligence layer and searc
 - **Fast Token Delivery**: Removed artificial token streaming delays and reduced DOM layout thrashing during generation.
 - **Collapsible Verified Sources**: Verified source citations are neatly tucked into collapsible accordions beneath answers.
 - **Grok-Style Thinking State**: Clean thinking animations indicating background retrieval and reasoning phases.
-- **Founder Context Memory**: Ability to pin key answers and notes into persistent context memory for cross-turn grounding.
+- **Pinned Context Memory**: Ability to pin key answers and notes into persistent context memory for cross-turn grounding.
 
 ### 5. Production Reliability & Desktop Integration
 - **System Tray & Windows Autostart**: Seamless background running with minimize-to-tray and working-set memory trimming.

@@ -1,4 +1,4 @@
-use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use nodra_domain::{Modality, VectorRecord, VectorSignature};
 use uuid::Uuid;
 
 #[test]
@@ -76,10 +76,10 @@ fn synthetic_mrl_vector(seed: usize, dim: usize) -> Vec<f32> {
 
 #[test]
 fn test_mrl_truncation_int8_mmap_f16_rescore_recall_and_latency() {
-    use founderos_storage::{MmapFlatIndex, VectorIndex};
+    use nodra_storage::{MmapFlatIndex, VectorIndex};
     use std::time::Instant;
 
-    let dir = std::env::temp_dir().join(format!("founderos_mrl_bench_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_mrl_bench_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let slab = dir.join("bench.slab");

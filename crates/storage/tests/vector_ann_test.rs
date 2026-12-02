@@ -1,6 +1,6 @@
-use founderos_domain::{Asset, Chunk, Modality, VectorRecord, VectorSignature};
-use founderos_storage::vector_quant::{quantize_int8, truncate_and_normalize};
-use founderos_storage::{
+use nodra_domain::{Asset, Chunk, Modality, VectorRecord, VectorSignature};
+use nodra_storage::vector_quant::{quantize_int8, truncate_and_normalize};
+use nodra_storage::{
     chunk_uuid_to_u64, IndexError, MmapFlatIndex, SqliteStorage, VectorIndex,
 };
 use std::fs;
@@ -27,7 +27,7 @@ fn quant_zero_norm_and_small_amplitude_scale_safety() {
 
 #[test]
 fn vector_ann_empty_guard_upsert_overwrite_and_tombstone_delete() {
-    let dir = std::env::temp_dir().join(format!("founderos_vann_crud_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_vann_crud_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let slab = dir.join("test.slab");
@@ -82,7 +82,7 @@ fn vector_ann_empty_guard_upsert_overwrite_and_tombstone_delete() {
 
 #[test]
 fn vector_ann_corrupt_header_and_model_mismatch_rebuild_from_sqlite() {
-    let dir = std::env::temp_dir().join(format!("founderos_vann_reb_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_vann_reb_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let db_path = dir.join("idx.db");
@@ -150,7 +150,7 @@ fn vector_ann_corrupt_header_and_model_mismatch_rebuild_from_sqlite() {
 
 #[test]
 fn vector_ann_upsert_batch_and_sqlite_hydrate_cache() {
-    let dir = std::env::temp_dir().join(format!("founderos_vann_batch_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_vann_batch_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let slab = dir.join("batch.slab");
@@ -173,7 +173,7 @@ fn vector_ann_upsert_batch_and_sqlite_hydrate_cache() {
     assert_eq!(assets.get(&asset.id).unwrap().file_name, "b.txt");
     assert_eq!(chunks.get(&chunk.id).unwrap().1 .0, Some(2));
 
-    let h = founderos_storage::hash_chunk_text("Batch hydration text");
+    let h = nodra_storage::hash_chunk_text("Batch hydration text");
     let mut cached_vec = vec![0.0f32; 768];
     cached_vec[0] = 1.0;
     storage.store_embed_cache(&[(h.clone(), cached_vec.as_slice())], &sig).unwrap();

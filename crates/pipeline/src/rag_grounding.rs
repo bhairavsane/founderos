@@ -1,5 +1,5 @@
 use crate::rag_formatter::{check_evidence_sufficiency, EvidenceSufficiency};
-use founderos_domain::{MatchType, SearchResult, SourceChunk};
+use nodra_domain::{MatchType, SearchResult, SourceChunk};
 use std::collections::HashSet;
 
 const MIN_SEMANTIC_COSINE_FOR_ASK: f32 = 0.35;
@@ -105,7 +105,7 @@ pub fn looks_like_refusal(answer: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::Modality;
+    use nodra_domain::Modality;
     use uuid::Uuid;
 
     fn mk_res(score: f32, sem: Option<f32>, mt: MatchType, name: &str, snip: &str) -> (SearchResult, SourceChunk) {

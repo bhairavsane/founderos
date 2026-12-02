@@ -1,4 +1,4 @@
-use founderos_storage::SqliteStorage;
+use nodra_storage::SqliteStorage;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -10,7 +10,7 @@ pub struct AssetScopeRegistry(pub Mutex<HashSet<PathBuf>>);
 pub fn is_forbidden_scope_root(path: &Path) -> bool {
     let raw = path.to_string_lossy();
     let lower = raw.to_ascii_lowercase();
-    lower.contains(".founderos")
+    lower.contains(".nodra")
         || path.components().count() <= 1
 }
 
@@ -102,11 +102,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scope_guard_rejects_founderos_home_and_filesystem_roots() {
+    fn scope_guard_rejects_nodra_home_and_filesystem_roots() {
         assert!(is_forbidden_scope_root(Path::new("/")));
-        assert!(is_forbidden_scope_root(Path::new("/Users/alice/.founderos/data")));
+        assert!(is_forbidden_scope_root(Path::new("/Users/alice/.nodra/data")));
         assert!(!is_forbidden_scope_root(Path::new("/Users/alice/Documents/Deck")));
         assert_eq!(normalize_scope_root(Path::new("")), None);
-        assert_eq!(normalize_scope_root(Path::new("/Users/alice/.founderos")), None);
+        assert_eq!(normalize_scope_root(Path::new("/Users/alice/.nodra")), None);
     }
 }

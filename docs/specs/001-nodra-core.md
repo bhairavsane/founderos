@@ -1,8 +1,8 @@
-# Spec: founderos-core
+# Spec: nodra-core
 Status: draft
 
 ## Problem
-Founders and small teams struggle to search and connect their local digital assets across mixed modalities (documents, screenshots, slide decks, audio memos, and videos) without surrendering data privacy to cloud AI vendors or maintaining fragmented search tools.
+Individuals and small teams struggle to search and connect their local digital assets across mixed modalities (documents, screenshots, slide decks, audio memos, and videos) without surrendering data privacy to cloud AI vendors or maintaining fragmented search tools.
 
 ## Non-goals
 - Cloud AI sync or remote telemetry.
@@ -17,7 +17,7 @@ Founders and small teams struggle to search and connect their local digital asse
 - AC3: Vector records strictly pin model tag, quantization, and prefix config; mismatched vectors are rejected at query and ingestion time.
 - AC4: Hybrid retrieval fuses LanceDB vector similarity and SQLite FTS5 lexical scores via Reciprocal Rank Fusion (RRF).
 - AC5: Needle test succeeds: exact dollar amounts and rare proper nouns in 10-minute audio recordings are retrieved via STT+FTS5, while semantic audio concepts are retrieved via native audio embeddings.
-- AC6: Ask FounderOS detects if the configured chat model is multimodal; passes images directly if multimodal, or performs query-time enrichment (OCR/caption/STT) on top-K chunks only.
+- AC6: Ask Nodra detects if the configured chat model is multimodal; passes images directly if multimodal, or performs query-time enrichment (OCR/caption/STT) on top-K chunks only.
 - AC7: Every citation clearly distinguishes whether evidence was native or derived with exact timestamps/pages.
 - AC8: Universal Search UI delivers text, image, and audio query inputs with preview and "Open Original Source" action.
 
@@ -38,9 +38,9 @@ Founders and small teams struggle to search and connect their local digital asse
 
 ## Tasks
 - T1 -> AC1,AC3 | Scaffold 4 crates (`domain`, `storage`, `runtime`, `pipeline`) with vector pinning | verify: cargo check --all | files: ~8
-- T2 -> AC2,AC3 | Implement `VectorRepository` with LanceDB and SQLite FTS5 in `storage` | verify: cargo test -p founderos-storage | files: ~6
-- T3 -> AC1,AC2 | Implement `runtime` with Ollama adapter and sidecar pre-approval | verify: cargo test -p founderos-runtime | files: ~5
-- T4 -> AC2,AC5 | Implement `pipeline` with media processors (FFmpeg, pdfium, chunking, STT) | verify: cargo test -p founderos-pipeline | files: ~8
-- T5 -> AC4,AC5 | Implement RRF query router and fusion engine | verify: cargo test -p founderos-pipeline | files: ~4
-- T6 -> AC6,AC7 | Implement Ask FounderOS engine with chat modality detector and citations | verify: cargo test -p founderos-runtime | files: ~4
+- T2 -> AC2,AC3 | Implement `VectorRepository` with LanceDB and SQLite FTS5 in `storage` | verify: cargo test -p nodra-storage | files: ~6
+- T3 -> AC1,AC2 | Implement `runtime` with Ollama adapter and sidecar pre-approval | verify: cargo test -p nodra-runtime | files: ~5
+- T4 -> AC2,AC5 | Implement `pipeline` with media processors (FFmpeg, pdfium, chunking, STT) | verify: cargo test -p nodra-pipeline | files: ~8
+- T5 -> AC4,AC5 | Implement RRF query router and fusion engine | verify: cargo test -p nodra-pipeline | files: ~4
+- T6 -> AC6,AC7 | Implement Ask Nodra engine with chat modality detector and citations | verify: cargo test -p nodra-runtime | files: ~4
 - T7 -> AC8 | Build desktop shell and Universal Search UI | verify: npm run build | files: ~8

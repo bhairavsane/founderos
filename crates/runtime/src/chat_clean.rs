@@ -33,7 +33,7 @@ pub fn clean_model_answer(raw: &str) -> String {
                 && !t.starts_with("[Evidence")
                 && !t.starts_with("Evidence:")
                 && !t.starts_with(
-                    "FounderOS, a private company intelligence assistant, provides evidence-based",
+                    "Nodra, a private company intelligence assistant, provides evidence-based",
                 )
         })
         .collect();

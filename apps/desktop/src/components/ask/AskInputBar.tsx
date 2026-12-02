@@ -17,7 +17,7 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
   onSubmit,
   onCancel,
   isStreaming,
-  placeholder = 'Ask FounderOS about meetings, decisions, financials, or code...',
+  placeholder = 'Ask Nodra about meetings, decisions, financials, or code...',
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 

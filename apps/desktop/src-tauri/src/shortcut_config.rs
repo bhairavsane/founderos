@@ -10,7 +10,7 @@ fn default_retention_days() -> u32 { 7 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
-pub struct FounderOsConfig {
+pub struct NodraConfig {
     pub hud_shortcut: String,
     pub resident_mode: bool,
     pub cmd_space_confirmed: bool,
@@ -23,11 +23,11 @@ pub struct FounderOsConfig {
     pub hardware_profile: String,
 }
 
-impl Default for FounderOsConfig {
+impl Default for NodraConfig {
     fn default() -> Self { Self::default_for_os(current_os()) }
 }
 
-impl FounderOsConfig {
+impl NodraConfig {
     pub fn default_for_os(os: &str) -> Self {
         Self {
             hud_shortcut: default_shortcut_for_os(os).to_string(),
@@ -92,26 +92,26 @@ pub fn normalize_token(shortcut: &str) -> String {
 }
 
 pub fn config_path() -> PathBuf {
-    crate::paths::get_founderos_root().join("config.json")
+    crate::paths::get_nodra_root().join("config.json")
 }
 
-pub fn load_config() -> FounderOsConfig {
+pub fn load_config() -> NodraConfig {
     load_config_from(&config_path())
 }
 
-pub fn load_config_from(path: &Path) -> FounderOsConfig {
-    let Ok(raw) = fs::read_to_string(path) else { return FounderOsConfig::default(); };
+pub fn load_config_from(path: &Path) -> NodraConfig {
+    let Ok(raw) = fs::read_to_string(path) else { return NodraConfig::default(); };
     serde_json::from_str(&raw).unwrap_or_else(|e| {
         crate::app_logger::log_event("WARN", "config", &format!("Invalid {}: {e}", path.display()));
-        FounderOsConfig::default()
+        NodraConfig::default()
     })
 }
 
-pub fn save_config_atomic(cfg: &FounderOsConfig) -> Result<(), String> {
+pub fn save_config_atomic(cfg: &NodraConfig) -> Result<(), String> {
     save_config_atomic_to(&config_path(), cfg)
 }
 
-pub fn save_config_atomic_to(path: &Path, cfg: &FounderOsConfig) -> Result<(), String> {
+pub fn save_config_atomic_to(path: &Path, cfg: &NodraConfig) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("create config dir failed: {e}"))?;
     }
@@ -133,7 +133,7 @@ mod tests {
     use crate::spotlight_check::parse_spotlight_plist_bytes;
 
     fn tmp_cfg(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("founderos_cfg_{}_{}", std::process::id(), name));
+        let dir = std::env::temp_dir().join(format!("nodra_cfg_{}_{}", std::process::id(), name));
         let _ = fs::remove_dir_all(&dir);
         dir.join("config.json")
     }
@@ -141,16 +141,16 @@ mod tests {
     #[test]
     fn config_atomic_round_trip_and_overwrite() {
         let p = tmp_cfg("round_trip");
-        let a = FounderOsConfig { hud_shortcut: "Alt+Shift+Space".into(), resident_mode: true, cmd_space_confirmed: false, ..Default::default() };
+        let a = NodraConfig { hud_shortcut: "Alt+Shift+Space".into(), resident_mode: true, cmd_space_confirmed: false, ..Default::default() };
         save_config_atomic_to(&p, &a).unwrap(); assert_eq!(load_config_from(&p), a);
-        let b = FounderOsConfig { hud_shortcut: "Ctrl+Shift+Space".into(), resident_mode: false, cmd_space_confirmed: true, clipboard_paused: true, clipboard_retention_days: 30, ..Default::default() };
+        let b = NodraConfig { hud_shortcut: "Ctrl+Shift+Space".into(), resident_mode: false, cmd_space_confirmed: true, clipboard_paused: true, clipboard_retention_days: 30, ..Default::default() };
         save_config_atomic_to(&p, &b).unwrap(); assert_eq!(load_config_from(&p), b);
         let _ = fs::remove_dir_all(p.parent().unwrap());
     }
     #[test]
     fn corrupt_json_recovers_to_os_defaults() {
         let p = tmp_cfg("corrupt"); fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(&p, "{not-valid-json").unwrap(); assert_eq!(load_config_from(&p), FounderOsConfig::default());
+        fs::write(&p, "{not-valid-json").unwrap(); assert_eq!(load_config_from(&p), NodraConfig::default());
         let _ = fs::remove_dir_all(p.parent().unwrap());
     }
 
@@ -175,7 +175,7 @@ mod tests {
         let st = build_wayland_degraded_status("Alt+Space");
         assert!(!st.registered);
         assert_eq!(st.status, ShortcutStatus::WaylandDegraded);
-        assert!(st.error.as_deref().unwrap_or("").contains("founderos --summon"));
+        assert!(st.error.as_deref().unwrap_or("").contains("nodra --summon"));
         assert_eq!(serde_json::to_value(&st).unwrap()["status"], "wayland_degraded");
     }
 

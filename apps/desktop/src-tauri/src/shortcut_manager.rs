@@ -1,6 +1,6 @@
 use crate::shortcut_config::{
     self, current_os, default_shortcut_for_os, fallback_chain_for_os, is_cmd_space_alias,
-    next_suggested_fallback, save_config_atomic, FounderOsConfig, ShortcutRegistrationStatus,
+    next_suggested_fallback, save_config_atomic, NodraConfig, ShortcutRegistrationStatus,
     ShortcutStatus,
 };
 use crate::spotlight_check::{
@@ -12,7 +12,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 #[derive(Default)]
 struct InnerShortcutState {
-    config: FounderOsConfig,
+    config: NodraConfig,
     status: Option<ShortcutRegistrationStatus>,
 }
 
@@ -42,7 +42,7 @@ pub fn build_wayland_degraded_status(attempted: &str) -> ShortcutRegistrationSta
         registered: false,
         active_shortcut: None,
         status: ShortcutStatus::WaylandDegraded,
-        error: Some(format!("Wayland blocks global hotkey capture ({attempted}). Bind `founderos --summon` in your desktop environment settings.")),
+        error: Some(format!("Wayland blocks global hotkey capture ({attempted}). Bind `nodra --summon` in your desktop environment settings.")),
         suggested_fallback: None,
     }
 }
@@ -168,7 +168,7 @@ fn bind_shortcut(app: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
         .map_err(|e| format!("Failed to register {shortcut}: {e}"))
 }
 
-fn startup_candidates(config: &FounderOsConfig, app: &tauri::AppHandle) -> Vec<String> {
+fn startup_candidates(config: &NodraConfig, app: &tauri::AppHandle) -> Vec<String> {
     let os = current_os();
     let mut list = Vec::new();
     let allow_saved = !cfg!(target_os = "macos") || !is_cmd_space_alias(&config.hud_shortcut) || is_cmd_space_confirmed(app);
@@ -209,7 +209,7 @@ fn active_status(shortcut: &str) -> ShortcutRegistrationStatus {
     }
 }
 
-fn persist_and_store(app: &tauri::AppHandle, base: &FounderOsConfig, shortcut: &str, status: &ShortcutRegistrationStatus) {
+fn persist_and_store(app: &tauri::AppHandle, base: &NodraConfig, shortcut: &str, status: &ShortcutRegistrationStatus) {
     let mut updated = base.clone();
     updated.hud_shortcut = shortcut.to_string();
     if cfg!(target_os = "macos") && is_cmd_space_alias(shortcut) { updated.cmd_space_confirmed = true; }
@@ -217,7 +217,7 @@ fn persist_and_store(app: &tauri::AppHandle, base: &FounderOsConfig, shortcut: &
     store_only(app, &updated, status);
 }
 
-fn store_only(app: &tauri::AppHandle, config: &FounderOsConfig, status: &ShortcutRegistrationStatus) {
+fn store_only(app: &tauri::AppHandle, config: &NodraConfig, status: &ShortcutRegistrationStatus) {
     if let Some(mgr) = app.try_state::<ShortcutManagerState>() {
         if let Ok(mut g) = mgr.inner.lock() { g.config = config.clone(); g.status = Some(status.clone()); }
     }

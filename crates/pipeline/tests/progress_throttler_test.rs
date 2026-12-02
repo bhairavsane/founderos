@@ -1,4 +1,4 @@
-use founderos_pipeline::{IndexingProgress, IndexingStage, ProgressPublisher, RunState};
+use nodra_pipeline::{IndexingProgress, IndexingStage, ProgressPublisher, RunState};
 use std::time::Duration;
 
 #[tokio::test]

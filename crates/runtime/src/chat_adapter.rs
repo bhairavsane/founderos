@@ -4,7 +4,7 @@ use crate::embedding_adapter::to_base64;
 use crate::error::RuntimeError;
 use crate::types::{OllamaChatMessage, OllamaChatRequest, OllamaChatResponse};
 use async_trait::async_trait;
-use founderos_domain::Citation;
+use nodra_domain::Citation;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -57,7 +57,7 @@ pub trait ChatAdapter: Send + Sync {
 }
 
 pub const RAG_SYSTEM_PROMPT: &str = "\
-You are FounderOS, a concise private company intelligence assistant.\n\
+You are Nodra, a concise private company intelligence assistant.\n\
 Summarize and answer using ONLY the numbered sources [1]..[N] and the [Corpus Inventory] below.\n\
 When asked how many matching files or resumes exist, state the exact count from [Corpus Inventory] first.\n\
 For resumes or candidates, lead each bullet with the person's Full Name and Role (never use raw hash filenames as headings), followed by concrete skills, companies, and location with inline citation [1].\n\

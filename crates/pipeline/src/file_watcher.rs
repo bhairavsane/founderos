@@ -80,8 +80,8 @@ impl WatcherManager {
         let canonical = crate::watcher_filter::normalize_watch_path(
             &path.canonicalize().map_err(|e| PipelineError::Extraction(e.to_string()))?,
         );
-        if crate::watcher_filter::is_founderos_internal_path(&canonical) {
-            return Err(PipelineError::Extraction("Cannot watch internal ~/.founderos directory".into()));
+        if crate::watcher_filter::is_nodra_internal_path(&canonical) {
+            return Err(PipelineError::Extraction("Cannot watch internal ~/.nodra directory".into()));
         }
         let tree = crate::watcher_filter::discover_watch_tree(&canonical);
         let mut watcher_guard = self.watcher.lock().map_err(|e| PipelineError::Extraction(e.to_string()))?;

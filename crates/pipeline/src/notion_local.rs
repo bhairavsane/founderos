@@ -1,7 +1,7 @@
 use crate::archive_export::VirtualBundle;
 use crate::error::PipelineError;
-use crate::watcher_filter::founderos_home_dir;
-use founderos_storage::{read_notion_blocks_readonly, NotionBlockRow};
+use crate::watcher_filter::nodra_home_dir;
+use nodra_storage::{read_notion_blocks_readonly, NotionBlockRow};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -35,7 +35,7 @@ pub fn read_notion_cache_bundles(source_db: &Path) -> Result<Vec<VirtualBundle>,
     if !source_db.is_file() {
         return Err(PipelineError::Extraction(format!("Notion DB not found: {}", source_db.display())));
     }
-    let scratch = founderos_home_dir().join("scratch").join(format!("notion_{}", uuid::Uuid::new_v4()));
+    let scratch = nodra_home_dir().join("scratch").join(format!("notion_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&scratch).map_err(|e| PipelineError::Extraction(e.to_string()))?;
     let snap_db = copy_db_with_wal(source_db, &scratch)?;
     let rows_res = read_notion_blocks_readonly(&snap_db);

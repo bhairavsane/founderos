@@ -1,4 +1,4 @@
-# A1: Offline Run Verification Script for FounderOS
+# A1: Offline Run Verification Script for Nodra
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
@@ -32,10 +32,10 @@ if ($isOnline -and -not $Simulate) {
     exit 0
 }
 
-Write-Host "[STATUS] Verifying FounderOS offline pipeline execution..." -ForegroundColor Green
+Write-Host "[STATUS] Verifying Nodra offline pipeline execution..." -ForegroundColor Green
 
 # 2. Execute offline cargo test verification
-$testCmd = "cargo test -p founderos-pipeline --test multimodal_corpus_benchmark_test -- --nocapture"
+$testCmd = "cargo test -p nodra-pipeline --test multimodal_corpus_benchmark_test -- --nocapture"
 Write-Host "Running: $testCmd" -ForegroundColor Gray
 $output = Invoke-Expression $testCmd
 $exitCode = $LASTEXITCODE
