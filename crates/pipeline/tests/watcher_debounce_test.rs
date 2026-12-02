@@ -150,7 +150,8 @@ async fn watcher_debounce_delete_and_rename_purges_fts_and_tombstones_vectors() 
     assert_eq!(vec_repo.count().await.unwrap(), 0);
 
     let _ = std::fs::remove_file(&new_path);
-    svc.submit_raw_event(EventKind::Remove(RemoveKind::File), vec![new_path]);
+    svc.submit_raw_event(EventKind::Remove(RemoveKind::File), vec![new_path.clone()]);
+    svc.submit_raw_event(EventKind::Create(CreateKind::File), vec![new_path]);
     let deadline2 = Instant::now() + Duration::from_millis(2500);
     while !storage.search_fts("renamed", 5).unwrap().is_empty() && Instant::now() < deadline2 {
         tokio::time::sleep(Duration::from_millis(20)).await;

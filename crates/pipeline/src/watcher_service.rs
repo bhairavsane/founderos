@@ -151,7 +151,8 @@ impl WatcherService {
 
     fn enqueue_create_or_modify(&self, path: &Path, roots: &[PathBuf], now: Instant) {
         let norm = normalize_watch_path(path);
-        let is_dir = std::fs::symlink_metadata(&norm).map(|m| m.is_dir()).unwrap_or(false);
+        let Ok(meta) = std::fs::symlink_metadata(&norm) else { return; };
+        let is_dir = meta.is_dir();
         if is_ignored_by_ancestors(roots, &norm, is_dir) { return; }
         if is_dir { let _ = self.meta_tx.send(norm); return; }
         if is_supported_watch_file(&norm) {
