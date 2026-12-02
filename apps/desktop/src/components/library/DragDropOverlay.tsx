@@ -24,7 +24,7 @@ export const DragDropOverlay: React.FC<DragDropOverlayProps> = ({ isVisible }) =
       }}
     >
       <Chip variant="default" style={{ fontSize: '13px', padding: '8px 16px', background: 'var(--color-panel)' }}>
-        Drop folder to index into FounderOS
+        Drop folder to index into Nodra
       </Chip>
     </div>
   );

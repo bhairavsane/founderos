@@ -1,9 +1,9 @@
 use crate::clipboard_commands::ClipboardItemDto;
 use crate::clipboard_service::{now_epoch_secs, ClipboardService};
 use crate::shortcut_config::{load_config, save_config_atomic};
-use founderos_pipeline::WatcherService;
-use founderos_runtime::HardwareProfile;
-use founderos_storage::{MemoryItem, SqliteStorage};
+use nodra_pipeline::WatcherService;
+use nodra_runtime::HardwareProfile;
+use nodra_storage::{MemoryItem, SqliteStorage};
 use std::sync::{Arc, RwLock};
 
 #[derive(Clone, Default)]

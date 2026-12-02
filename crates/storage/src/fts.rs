@@ -177,8 +177,8 @@ mod tests {
     #[test]
     fn test_fts5_sanitizes_special_chars_without_syntax_errors() {
         let storage = crate::SqliteStorage::open_in_memory().unwrap();
-        let asset = founderos_domain::Asset::new("/c.txt".into(), "c.txt".into(), "text/plain".into(), 10, "h".into());
-        let chunk = founderos_domain::Chunk::new_text(asset.id, 0, "C++ foo:bar guide".into(), Some(1));
+        let asset = nodra_domain::Asset::new("/c.txt".into(), "c.txt".into(), "text/plain".into(), 10, "h".into());
+        let chunk = nodra_domain::Chunk::new_text(asset.id, 0, "C++ foo:bar guide".into(), Some(1));
         storage.save_asset_bundles(&[(&asset, std::slice::from_ref(&chunk), &[])]).unwrap();
 
         for raw in ["\"", "(", ")", "*", "-", "C++", "foo:bar", "((foo*bar))", "a\"b"] {

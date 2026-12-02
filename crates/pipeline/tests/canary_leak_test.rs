@@ -1,7 +1,7 @@
-use founderos_domain::{SearchQuery, VectorSignature};
-use founderos_pipeline::{HybridRetriever, IndexingProgress, IngestionPipeline};
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_domain::{SearchQuery, VectorSignature};
+use nodra_pipeline::{HybridRetriever, IndexingProgress, IngestionPipeline};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 
 #[tokio::test]

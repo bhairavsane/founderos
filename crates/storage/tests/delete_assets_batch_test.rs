@@ -1,5 +1,5 @@
-use founderos_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 use std::time::Instant;
 
 fn insert_bundle(storage: &SqliteStorage, path: &str, name: &str, text: &str, sig: &VectorSignature) -> Asset {
@@ -53,7 +53,7 @@ async fn delete_assets_batch_and_replace_remove_children_atomically() {
 
 #[test]
 fn wal_dedicated_reader_completes_under_15ms_with_writer_holding_lock() {
-    let dir = std::env::temp_dir().join(format!("founderos_wal_reader_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_wal_reader_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let db = dir.join("reader_nonblocking.db");

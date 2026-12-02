@@ -5,7 +5,7 @@ use crate::vector_ann::MmapFlatIndex;
 use crate::vector_index::VectorIndex;
 use crate::vector_rebuild::chunk_uuid_to_u64;
 use async_trait::async_trait;
-use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use nodra_domain::{Modality, VectorRecord, VectorSignature};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::RwLock;

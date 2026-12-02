@@ -1,15 +1,15 @@
-use founderos_domain::{Modality, VectorSignature};
-use founderos_pipeline::{
+use nodra_domain::{Modality, VectorSignature};
+use nodra_pipeline::{
     DiscoveredFile, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher,
 };
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::fs;
 use std::sync::Arc;
 
 #[tokio::test]
 async fn test_skipped_and_failed_fixtures_tracking() {
-    let temp_dir = std::env::temp_dir().join("founderos_t1_3_test");
+    let temp_dir = std::env::temp_dir().join("nodra_t1_3_test");
     fs::create_dir_all(&temp_dir).unwrap();
 
     // 1. Zero-byte file

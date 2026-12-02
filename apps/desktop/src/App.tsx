@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { IndexingStatusPill } from './components/IndexingStatusPill';
 import { UniversalSearch } from './components/UniversalSearch';
-import { AskFounderOS } from './components/AskFounderOS';
+import { AskNodra } from './components/AskNodra';
 import { MeetingsView } from './components/MeetingsView';
 import { MeetingAutoPopup } from './components/MeetingAutoPopup';
 import { Library } from './components/Library';
@@ -127,11 +127,11 @@ export const App: React.FC = () => {
       if ((e.ctrlKey || e.metaKey) && key === 'k') {
         e.preventDefault();
         if (currentTab === 'home' || currentTab === 'search') {
-          window.dispatchEvent(new CustomEvent('founderos:focus-search'));
+          window.dispatchEvent(new CustomEvent('nodra:focus-search'));
         } else {
           setCurrentTab('search');
           window.setTimeout(() => {
-            window.dispatchEvent(new CustomEvent('founderos:focus-search'));
+            window.dispatchEvent(new CustomEvent('nodra:focus-search'));
           }, 40);
         }
       }
@@ -203,7 +203,7 @@ export const App: React.FC = () => {
             />
           )}
           {currentTab === 'ask' && (
-            <AskFounderOS
+            <AskNodra
               initialQuery={askInitialQuery}
               modelStatus={modelStatus}
               onModelChange={refreshModelStatus}

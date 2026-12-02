@@ -2,7 +2,7 @@ use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
 use crate::vector_ann::{companion_paths, MmapFlatIndex};
 use crate::vector_index::{IndexError, VectorIndex};
-use founderos_domain::{VectorRecord, VectorSignature};
+use nodra_domain::{VectorRecord, VectorSignature};
 use std::path::Path;
 use uuid::Uuid;
 

@@ -68,7 +68,7 @@ if [ -f Cargo.toml ]; then detected=1
     gate lint cargo clippy --all-targets -- -D warnings
     gate test cargo test --all
     [ $FAST -eq 0 ] && gate build cargo build --all
-    [ $PERF -eq 1 ] && gate perf cargo test --release -p founderos-storage --test perf_regression_100k -- --ignored --nocapture
+    [ $PERF -eq 1 ] && gate perf cargo test --release -p nodra-storage --test perf_regression_100k -- --ignored --nocapture
   else
     skip cargo "cargo not installed"
   fi

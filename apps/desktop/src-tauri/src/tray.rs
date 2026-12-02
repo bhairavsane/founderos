@@ -13,14 +13,14 @@ const TRAY_QUIT: &str = "quit_app";
 pub fn init_tray_and_lifecycle(app: &tauri::App, show_main_on_startup: bool) -> tauri::Result<()> {
     let menu = MenuBuilder::new(app)
         .text(TRAY_OPEN_HUD, "Open HUD")
-        .text(TRAY_SHOW_MAIN, "Show FounderOS")
+        .text(TRAY_SHOW_MAIN, "Show Nodra")
         .separator()
-        .text(TRAY_QUIT, "Quit FounderOS")
+        .text(TRAY_QUIT, "Quit Nodra")
         .build()?;
 
-    let mut builder = TrayIconBuilder::with_id("founderos-tray")
+    let mut builder = TrayIconBuilder::with_id("nodra-tray")
         .menu(&menu)
-        .tooltip("FounderOS")
+        .tooltip("Nodra")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             TRAY_OPEN_HUD => {
@@ -85,7 +85,7 @@ fn wire_main_window(app: &tauri::App, show_main_on_startup: bool) {
 }
 
 fn shrink_storage_memory(app: &tauri::AppHandle) {
-    if let Some(st) = app.try_state::<founderos_storage::SqliteStorage>() {
+    if let Some(st) = app.try_state::<nodra_storage::SqliteStorage>() {
         st.shrink_memory();
     }
 }
@@ -102,7 +102,7 @@ pub fn ensure_autostart_registered() {
                     "add",
                     r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
                     "/v",
-                    "FounderOS",
+                    "Nodra",
                     "/t",
                     "REG_SZ",
                     "/d",
@@ -144,8 +144,8 @@ fn is_resident_mode(app: &tauri::AppHandle) -> bool {
 }
 
 fn cleanup_before_quit(app: &tauri::AppHandle) {
-    app_logger::log_event("INFO", "app", "Exiting FounderOS cleanly");
-    if let Some(engine) = app.try_state::<Arc<Mutex<Option<founderos_runtime::InferenceEngineManager>>>>() {
+    app_logger::log_event("INFO", "app", "Exiting Nodra cleanly");
+    if let Some(engine) = app.try_state::<Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>>>() {
         if let Ok(mut guard) = engine.inner().lock() {
             if let Some(mut mgr) = guard.take() {
                 mgr.stop();

@@ -182,7 +182,7 @@ mod tests {
     #[tokio::test]
     async fn test_model_downloader_manifest_and_simulation() {
         let temp_dir =
-            std::env::temp_dir().join(format!("founderos_models_{}", std::process::id()));
+            std::env::temp_dir().join(format!("nodra_models_{}", std::process::id()));
         let downloader = ModelDownloader::new(temp_dir.clone());
 
         let artifact = downloader.manifest().embedding_text.clone();

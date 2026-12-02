@@ -101,9 +101,9 @@ fn is_minified_blob(bytes: &[u8]) -> bool {
 mod tests {
     #[test]
     fn test_extract_text_from_xml() {
-        let xml = "<w:p><w:r><w:t>Hello FounderOS Team!</w:t></w:r></w:p>";
+        let xml = "<w:p><w:r><w:t>Hello Nodra Team!</w:t></w:r></w:p>";
         let text = crate::zip_office::extract_text_from_xml(xml);
-        assert_eq!(text, "Hello FounderOS Team!");
+        assert_eq!(text, "Hello Nodra Team!");
     }
 
     #[test]

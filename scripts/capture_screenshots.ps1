@@ -37,7 +37,7 @@ Start-Sleep -Milliseconds 600
 
 try {
   $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-  $userData = "$env:TEMP\founderos_shot_data"
+  $userData = "$env:TEMP\nodra_shot_data"
 
   $targets = @(
     @{ Name = "t5.1-shell-1280x800.png"; Width = 1280; Height = 800; Scale = 1; Path = "" },

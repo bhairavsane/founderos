@@ -1,6 +1,6 @@
 use crate::error::RuntimeError;
 use crate::provider::{DeterministicSidecarProvider, InferenceProvider, TaskType};
-use founderos_domain::Modality;
+use nodra_domain::Modality;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -208,11 +208,11 @@ impl FeasibilityGateRunner {
     }
 
     async fn test_9_persistence_spike() -> GateTestResult {
-        let sig = founderos_domain::VectorSignature::canonical("cpu", "test_v1");
-        let rec = founderos_domain::VectorRecord::new(
+        let sig = nodra_domain::VectorSignature::canonical("cpu", "test_v1");
+        let rec = nodra_domain::VectorRecord::new(
             uuid::Uuid::new_v4(),
             uuid::Uuid::new_v4(),
-            founderos_domain::Modality::Text,
+            nodra_domain::Modality::Text,
             &sig,
             vec![0.1; 768],
         );

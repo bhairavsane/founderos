@@ -1,11 +1,11 @@
 use crate::meeting_audio::LiveAudioState;
 use crate::meeting_native::DetectedWindowSignal;
-use founderos_domain::{
+use nodra_domain::{
     BrainLoadFlashcard, ContradictionAlert, CurveballRecallCard, MeetingPlatform, MeetingSegment,
     MeetingStatus, TrackedQuestion,
 };
-use founderos_pipeline::meeting_questions::QuestionTracker;
-use founderos_storage::SqliteStorage;
+use nodra_pipeline::meeting_questions::QuestionTracker;
+use nodra_storage::SqliteStorage;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;

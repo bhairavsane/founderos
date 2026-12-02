@@ -1,4 +1,4 @@
-use founderos_pipeline::{check_file_stability, is_ignored_path, PathDebouncer};
+use nodra_pipeline::{check_file_stability, is_ignored_path, PathDebouncer};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -78,7 +78,7 @@ fn test_ignored_patterns_never_enter_queue() {
 #[tokio::test]
 async fn test_file_stability_check_on_stable_and_growing_file() {
     let temp_file =
-        std::env::temp_dir().join(format!("founderos_stability_{}.txt", std::process::id()));
+        std::env::temp_dir().join(format!("nodra_stability_{}.txt", std::process::id()));
     {
         let mut f = std::fs::File::create(&temp_file).unwrap();
         f.write_all(b"initial payload").unwrap();

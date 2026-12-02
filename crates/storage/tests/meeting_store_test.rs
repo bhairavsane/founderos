@@ -1,8 +1,8 @@
-use founderos_domain::{
+use nodra_domain::{
     ActionProofBundle, CommitmentDirection, CommitmentStatus, ContradictionAlert, MeetingPlatform,
     MeetingSegment, MeetingStatus, QuestionStatus, SpeakerChannel, SubtextAdvisory, TrackedQuestion,
 };
-use founderos_storage::{meeting_store::FinalizeMeetingInput, SqliteStorage};
+use nodra_storage::{meeting_store::FinalizeMeetingInput, SqliteStorage};
 use uuid::Uuid;
 
 #[test]

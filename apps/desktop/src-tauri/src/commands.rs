@@ -1,6 +1,6 @@
 use crate::dto::*;
-use founderos_domain::{Modality, SearchQuery};
-use founderos_pipeline::HybridRetriever;
+use nodra_domain::{Modality, SearchQuery};
+use nodra_pipeline::HybridRetriever;
 use std::process::Command;
 use std::sync::Arc;
 
@@ -48,10 +48,10 @@ pub async fn ask(
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
     question: String,
 ) -> Result<AskResponsePayload, String> {
-    let adapter = std::sync::Arc::new(founderos_runtime::OllamaChatAdapter::new(
+    let adapter = std::sync::Arc::new(nodra_runtime::OllamaChatAdapter::new(
         crate::OLLAMA_BASE_URL.to_string(),
     ));
-    let rag = founderos_pipeline::RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
+    let rag = nodra_pipeline::RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
     let grounded = rag.ask(&question).await.map_err(|e| e.to_string())?;
     let citations = grounded
         .citations
@@ -83,12 +83,12 @@ pub async fn ask(
     })
 }
 
-fn map_asset_dto(a: founderos_domain::Asset) -> AssetItemDto {
+fn map_asset_dto(a: nodra_domain::Asset) -> AssetItemDto {
     let status = match a.status {
-        founderos_domain::AssetStatus::Indexed => "indexed",
-        founderos_domain::AssetStatus::Processing => "processing",
-        founderos_domain::AssetStatus::Failed => "failed",
-        founderos_domain::AssetStatus::Pending => "pending",
+        nodra_domain::AssetStatus::Indexed => "indexed",
+        nodra_domain::AssetStatus::Processing => "processing",
+        nodra_domain::AssetStatus::Failed => "failed",
+        nodra_domain::AssetStatus::Pending => "pending",
     };
     AssetItemDto {
         id: a.id.to_string(),
@@ -107,7 +107,7 @@ fn map_asset_dto(a: founderos_domain::Asset) -> AssetItemDto {
 
 #[tauri::command]
 pub async fn list_assets(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
 ) -> Result<Vec<AssetItemDto>, String> {
     let s = storage.inner().clone();
     let assets = tokio::task::spawn_blocking(move || s.list_all_assets())
@@ -119,7 +119,7 @@ pub async fn list_assets(
 
 #[tauri::command]
 pub async fn list_assets_page(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
     offset: usize,
     limit: usize,
     search: Option<String>,
@@ -147,8 +147,8 @@ pub async fn list_assets_page(
 
 #[tauri::command]
 pub async fn get_library_summary(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
-) -> Result<founderos_storage::LibrarySummary, String> {
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
+) -> Result<nodra_storage::LibrarySummary, String> {
     let s = storage.inner().clone();
     tokio::task::spawn_blocking(move || s.query_library_summary())
         .await
@@ -158,7 +158,7 @@ pub async fn get_library_summary(
 
 #[tauri::command]
 pub async fn get_attention_assets(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
 ) -> Result<Vec<AssetItemDto>, String> {
     let s = storage.inner().clone();
     let list = tokio::task::spawn_blocking(move || s.list_attention_assets(100))

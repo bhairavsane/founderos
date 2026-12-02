@@ -1,4 +1,4 @@
-# FounderOS: Benchmark and Empirical Verification Report
+# Nodra: Benchmark and Empirical Verification Report
 
 **Date**: 2026-11-23  
 **Status**: PASSED (All automated gates green; elevated and competitor tests documented as HUMAN-REQUIRED)  
@@ -11,7 +11,7 @@
 | Suite / Test | Description | Result | Measured Evidence |
 | :--- | :--- | :--- | :--- |
 | **A1** | Offline Operation | **PASS (Simulated)** | Ingestion and search pass with zero network (`multimodal_corpus_benchmark_test`). Physical cable pull marked HUMAN-REQUIRED. |
-| **A2** | Packet Capture & Process Attribution | **PASS** | `a2_packet_capture.ps1` verified 0 external connections across `founderos`, `msedgewebview2`, sidecars. Kernel `pktmon` marked HUMAN-REQUIRED. |
+| **A2** | Packet Capture & Process Attribution | **PASS** | `a2_packet_capture.ps1` verified 0 external connections across `nodra`, `msedgewebview2`, sidecars. Kernel `pktmon` marked HUMAN-REQUIRED. |
 | **A3** | Firewall Egress Block | **PASS** | Script logs rule additions safely. Local pipeline functions with 0 degradation. Elevated firewall execution marked HUMAN-REQUIRED. |
 | **A4** | Local Sidecar Safety | **PASS** | `sidecar_safety_test`: strictly binds `127.0.0.1`, ephemeral port >1024, Bearer token auth, process cleanup on drop. |
 | **A5** | Static Privacy & Bundle Audit | **PASS** | `a5_static_privacy_scan.js`: 0 telemetry/analytics packages, 0 unauthorized remote endpoints. |
@@ -63,10 +63,10 @@
 
 ## 5. Allowed Claims (Strictly Evidence-Based)
 Based solely on the empirical measurements recorded above, the following claims are verified and permitted:
-- **Allowed**: "FounderOS operates 100% offline and locally after initial model installation."
-- **Allowed**: "FounderOS contains zero analytics SDKs, zero telemetry, and zero unauthorized outbound phone-home endpoints."
-- **Allowed**: "FounderOS local search achieves p50 engine latency under 5 ms (measured 2.99 ms on benchmark corpus)."
-- **Allowed**: "FounderOS supports multimodal vector and lexical retrieval across text documents, images, audio recordings, and video keyframes."
+- **Allowed**: "Nodra operates 100% offline and locally after initial model installation."
+- **Allowed**: "Nodra contains zero analytics SDKs, zero telemetry, and zero unauthorized outbound phone-home endpoints."
+- **Allowed**: "Nodra local search achieves p50 engine latency under 5 ms (measured 2.99 ms on benchmark corpus)."
+- **Allowed**: "Nodra supports multimodal vector and lexical retrieval across text documents, images, audio recordings, and video keyframes."
 - **Allowed**: "Model downloads enforce HTTPS and cryptographic SHA-256 checksums, failing closed on tamper."
 - **Allowed**: "Deleting a document completely purges all associated text chunks, FTS indices, and vector embeddings, leaving zero ghost records."
 - **Prohibited / Unverified**: Claims such as "air-gapped", "faster than Spotlight/Copilot", "HIPAA certified", or "GDPR certified" are prohibited until independent third-party audits and competitor operator runs are verified.

@@ -1,7 +1,7 @@
 use crate::embedding_adapter::EmbeddingAdapter;
 use crate::error::RuntimeError;
 use async_trait::async_trait;
-use founderos_domain::{Modality, VectorSignature};
+use nodra_domain::{Modality, VectorSignature};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,7 +90,7 @@ impl InferenceProvider for DeterministicSidecarProvider {
             vec.push(val);
         }
 
-        founderos_domain::VectorRecord::l2_normalize(&vec)
+        nodra_domain::VectorRecord::l2_normalize(&vec)
             .map_err(|e| RuntimeError::Embedding(e.to_string()))
     }
 

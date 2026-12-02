@@ -1,8 +1,8 @@
 use crate::error::PipelineError;
 use crate::retrieval_lexical::{hydrate_candidates, RankedCandidate};
-use founderos_domain::{calculate_rrf_score, MatchType, Modality, SearchResult};
-use founderos_runtime::{InferenceProvider, TaskType};
-use founderos_storage::{SqliteStorage, VectorRepository};
+use nodra_domain::{calculate_rrf_score, MatchType, Modality, SearchResult};
+use nodra_runtime::{InferenceProvider, TaskType};
+use nodra_storage::{SqliteStorage, VectorRepository};
 use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;

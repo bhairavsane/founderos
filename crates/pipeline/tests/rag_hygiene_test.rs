@@ -1,5 +1,5 @@
-use founderos_domain::{Modality, SourceChunk};
-use founderos_pipeline::{
+use nodra_domain::{Modality, SourceChunk};
+use nodra_pipeline::{
     check_evidence_sufficiency, deduplicate_chunks, escape_injection, format_chunk_context,
     sanitize_snippet, EvidenceSufficiency,
 };

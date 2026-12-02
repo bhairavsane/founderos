@@ -1,7 +1,7 @@
 use crate::embedding_adapter::EmbeddingAdapter;
 use crate::error::RuntimeError;
 use async_trait::async_trait;
-use founderos_domain::VectorRecord;
+use nodra_domain::VectorRecord;
 
 pub struct SidecarEmbeddingAdapter {
     sidecar_path: String,

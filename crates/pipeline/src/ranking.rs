@@ -1,7 +1,7 @@
 use crate::pdf_text_clean::clean_pdf_metadata_noise;
 use crate::rag_grounding::extract_meaningful_keywords;
-use founderos_domain::{Modality, SourceChunk};
-use founderos_storage::SqliteStorage;
+use nodra_domain::{Modality, SourceChunk};
+use nodra_storage::SqliteStorage;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};

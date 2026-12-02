@@ -1,4 +1,4 @@
-use founderos_domain::SearchResult;
+use nodra_domain::SearchResult;
 use std::collections::HashMap;
 
 pub fn normalize_doc_stem(name: &str) -> String {
@@ -48,7 +48,7 @@ pub fn apply_version_lineage_rerank(results: &mut [SearchResult]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::{MatchType, Modality};
+    use nodra_domain::{MatchType, Modality};
     use uuid::Uuid;
 
     #[test]

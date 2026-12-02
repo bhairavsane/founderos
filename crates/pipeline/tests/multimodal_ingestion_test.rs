@@ -1,13 +1,13 @@
-use founderos_domain::{AssetStatus, Modality, VectorSignature};
-use founderos_pipeline::{DocumentParser, IngestionPipeline, ParsedDocument, ParsedPage};
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_domain::{AssetStatus, Modality, VectorSignature};
+use nodra_pipeline::{DocumentParser, IngestionPipeline, ParsedDocument, ParsedPage};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::Arc;
 
 #[tokio::test]
 async fn test_video_and_multipage_document_ingestion() {
     let temp_db =
-        std::env::temp_dir().join(format!("founderos_ingest_test_{}.db", std::process::id()));
+        std::env::temp_dir().join(format!("nodra_ingest_test_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&temp_db);
 
     let storage = SqliteStorage::open(temp_db.to_str().unwrap()).unwrap();

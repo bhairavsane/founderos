@@ -1228,99 +1228,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "founderos-domain"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
- "uuid",
-]
-
-[[package]]
-name = "founderos-pipeline"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "flate2",
- "founderos-domain",
- "founderos-runtime",
- "founderos-storage",
- "ignore",
- "notify",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
- "walkdir",
-]
-
-[[package]]
-name = "founderos-runtime"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "founderos-domain",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 1.0.69",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "founderos-storage"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "founderos-domain",
- "half",
- "memmap2",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 1.0.69",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "founderos-tauri"
-version = "0.1.0"
-dependencies = [
- "founderos-domain",
- "founderos-pipeline",
- "founderos-runtime",
- "founderos-storage",
- "objc2-app-kit",
- "objc2-foundation",
- "plist",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-nspanel",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-single-instance",
- "tokio",
- "uuid",
- "window-vibrancy",
- "windows-sys 0.59.0",
- "x11rb",
-]
-
-[[package]]
 name = "fsevent-sys"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2727,6 +2634,99 @@ name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+
+[[package]]
+name = "nodra-domain"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "uuid",
+]
+
+[[package]]
+name = "nodra-pipeline"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "flate2",
+ "ignore",
+ "nodra-domain",
+ "nodra-runtime",
+ "nodra-storage",
+ "notify",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+ "walkdir",
+]
+
+[[package]]
+name = "nodra-runtime"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "nodra-domain",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "nodra-storage"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "half",
+ "memmap2",
+ "nodra-domain",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "nodra-tauri"
+version = "0.1.0"
+dependencies = [
+ "nodra-domain",
+ "nodra-pipeline",
+ "nodra-runtime",
+ "nodra-storage",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "plist",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-nspanel",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-single-instance",
+ "tokio",
+ "uuid",
+ "window-vibrancy",
+ "windows-sys 0.59.0",
+ "x11rb",
+]
 
 [[package]]
 name = "notify"

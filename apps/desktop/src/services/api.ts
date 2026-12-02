@@ -40,7 +40,7 @@ async function getInvoke() {
   }
 }
 
-export async function searchFounderOS(queryText: string, modality: Modality | 'all'): Promise<SearchResultItem[]> {
+export async function searchNodra(queryText: string, modality: Modality | 'all'): Promise<SearchResultItem[]> {
   const invoke = await getInvoke();
   if (invoke) return invoke<SearchResultItem[]>('search', { queryText, modality });
   return [];
@@ -63,7 +63,7 @@ export async function searchStream(
   await invoke('search_stream', { query, requestId, modality, onEvent: channel });
 }
 
-export async function askFounderOS(question: string): Promise<{ answer: string; citations: CitationItem[] }> {
+export async function askNodra(question: string): Promise<{ answer: string; citations: CitationItem[] }> {
   const invoke = await getInvoke();
   if (invoke) return invoke<{ answer: string; citations: CitationItem[] }>('ask', { question });
   return {
@@ -83,7 +83,7 @@ export async function openSourceFile(filePath: string): Promise<void> {
   if (invoke) {
     await invoke('open_source_file', { filePath });
   } else {
-    alert(`[FounderOS Desktop] Opening source file locally: ${filePath}`);
+    alert(`[Nodra Desktop] Opening source file locally: ${filePath}`);
   }
 }
 

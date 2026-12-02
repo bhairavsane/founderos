@@ -1,5 +1,5 @@
 use crate::dto::{ActiveIndexingRuns, SharedIndexingProgress};
-use founderos_pipeline::{
+use nodra_pipeline::{
     FileRef, FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher,
     RunState,
 };
@@ -28,7 +28,7 @@ pub struct FolderSourceInfo {
 pub async fn index_directory(
     window: tauri::Window,
     pipeline: tauri::State<'_, Arc<IngestionPipeline>>,
-    watcher: tauri::State<'_, Option<Arc<founderos_pipeline::WatcherService>>>,
+    watcher: tauri::State<'_, Option<Arc<nodra_pipeline::WatcherService>>>,
     runs: tauri::State<'_, ActiveIndexingRuns>,
     progress_state: tauri::State<'_, SharedIndexingProgress>,
     dir_path: String,
@@ -202,7 +202,7 @@ pub fn get_projector_status() -> Result<ProjectorInfo, String> {
 
 #[tauri::command]
 pub async fn get_folder_sources(
-    storage: tauri::State<'_, founderos_storage::SqliteStorage>,
+    storage: tauri::State<'_, nodra_storage::SqliteStorage>,
 ) -> Result<Vec<FolderSourceInfo>, String> {
     let s = storage.inner().clone();
     let summary = tokio::task::spawn_blocking(move || s.query_library_summary())

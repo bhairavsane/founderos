@@ -105,7 +105,7 @@ impl MediaProcessor {
     }
 
     pub fn extract_video_keyframes_bytes(&self, input_path: &Path) -> Vec<(f64, Vec<u8>)> {
-        let tmp_dir = std::env::temp_dir().join(format!("founderos_kf_{}", uuid::Uuid::new_v4()));
+        let tmp_dir = std::env::temp_dir().join(format!("nodra_kf_{}", uuid::Uuid::new_v4()));
         if std::fs::create_dir_all(&tmp_dir).is_err() {
             return Vec::new();
         }

@@ -9,7 +9,7 @@ pub const WIN_FILE_ATTRIBUTE_OFFLINE: u32 = 0x0000_1000;
 
 const IGNORED_DIRS: &[&str] = &[
     "node_modules", ".git", "target", "dist", "build", ".venv", "venv",
-    "__pycache__", ".turbo", ".next", ".nuxt", "coverage", ".founderos",
+    "__pycache__", ".turbo", ".next", ".nuxt", "coverage", ".nodra",
     "whatsapp", "instagram", "facebook", "messenger", "telegram", "signal", "imessage",
 ];
 
@@ -41,19 +41,19 @@ pub fn normalize_watch_path(path: &Path) -> PathBuf {
     raw.strip_prefix(r"\\?\").map(PathBuf::from).unwrap_or(chosen)
 }
 
-pub fn founderos_home_dir() -> PathBuf {
+pub fn nodra_home_dir() -> PathBuf {
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_else(|_| ".".to_string());
-    normalize_watch_path(&PathBuf::from(home).join(".founderos"))
+    normalize_watch_path(&PathBuf::from(home).join(".nodra"))
 }
 
-pub fn is_founderos_internal_path(path: &Path) -> bool {
+pub fn is_nodra_internal_path(path: &Path) -> bool {
     let norm = normalize_watch_path(path);
-    norm.starts_with(founderos_home_dir())
-        || norm.components().any(|c| c.as_os_str().to_str().is_some_and(|s| s.eq_ignore_ascii_case(".founderos")))
+    norm.starts_with(nodra_home_dir())
+        || norm.components().any(|c| c.as_os_str().to_str().is_some_and(|s| s.eq_ignore_ascii_case(".nodra")))
 }
 
 pub fn is_hardcoded_ignored_path(path: &Path) -> bool {
-    if is_founderos_internal_path(path) { return true; }
+    if is_nodra_internal_path(path) { return true; }
     if path.components().any(|c| c.as_os_str().to_str().is_some_and(|n| IGNORED_DIRS.contains(&n.to_ascii_lowercase().as_str()))) {
         return true;
     }
@@ -192,9 +192,9 @@ mod tests {
     }
 
     #[test]
-    fn founderos_home_and_bloat_dirs_are_always_ignored() {
-        let internal = founderos_home_dir().join("data").join("founderos.db-wal");
-        assert!(is_founderos_internal_path(&internal));
+    fn nodra_home_and_bloat_dirs_are_always_ignored() {
+        let internal = nodra_home_dir().join("data").join("nodra.db-wal");
+        assert!(is_nodra_internal_path(&internal));
         assert!(is_hardcoded_ignored_path(&internal));
         assert!(is_hardcoded_ignored_path(Path::new("/repo/.venv/bin/python")));
         assert!(is_hardcoded_ignored_path(Path::new("/repo/node_modules/x/a.js")));

@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn detects_summon_cli_flag() {
-        assert!(has_summon_flag(&["founderos".into(), "--summon".into()]));
-        assert!(!has_summon_flag(&["founderos".into()]));
+        assert!(has_summon_flag(&["nodra".into(), "--summon".into()]));
+        assert!(!has_summon_flag(&["nodra".into()]));
     }
 }

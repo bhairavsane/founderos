@@ -1,19 +1,19 @@
-use founderos_domain::{
+use nodra_domain::{
     Asset, AssetStatus, Chunk, CommitmentDirection, CommitmentStatus, MeetingPlatform,
     MeetingSegment, MeetingStatus, Modality, SpeakerChannel, SubtextAdvisory, VectorRecord,
 };
-use founderos_pipeline::meeting_claims::{verify_claim_against_vault, verify_document_claims};
-use founderos_pipeline::meeting_compiler::{compile_meeting_dossier, CompileDossierInput};
-use founderos_pipeline::meeting_questions::{silent_ear_recall, QuestionTracker};
-use founderos_pipeline::HybridRetriever;
-use founderos_runtime::{DeterministicSidecarProvider, InferenceProvider, TaskType};
-use founderos_storage::{MmapVectorStore, SqliteStorage, VectorRepository};
+use nodra_pipeline::meeting_claims::{verify_claim_against_vault, verify_document_claims};
+use nodra_pipeline::meeting_compiler::{compile_meeting_dossier, CompileDossierInput};
+use nodra_pipeline::meeting_questions::{silent_ear_recall, QuestionTracker};
+use nodra_pipeline::HybridRetriever;
+use nodra_runtime::{DeterministicSidecarProvider, InferenceProvider, TaskType};
+use nodra_storage::{MmapVectorStore, SqliteStorage, VectorRepository};
 use std::sync::Arc;
 use uuid::Uuid;
 
 #[tokio::test]
 async fn pipeline_verifies_contradictions_silent_ear_action_proofs_and_bifurcated_dossier() {
-    let dir = std::env::temp_dir().join(format!("founderos_mtg_pipe_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_mtg_pipe_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
 

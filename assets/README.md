@@ -1,4 +1,4 @@
-# FounderOS — Icon & Brand Asset Kit
+# Nodra — Icon & Brand Asset Kit
 
 Drop-in icon bundle for **Tauri 2** (macOS, Windows, Linux), system tray / menu bar, and web.
 
@@ -33,10 +33,10 @@ Drop-in icon bundle for **Tauri 2** (macOS, Windows, Linux), system tray / menu 
 }
 ```
 
-## Integration Mapping in FounderOS
+## Integration Mapping in Nodra
 
 - **Tauri Bundle**: `assets/src-tauri/icons/` -> `apps/desktop/src-tauri/icons/`
 - **System Tray**: `assets/tray/` -> `apps/desktop/src-tauri/icons/tray/`
 - **Web Favicons & PWA**: `assets/web/` -> `apps/desktop/public/`
-- **Brand Mark in UI**: `assets/svg/founderos-mark.svg` -> `apps/desktop/src/components/Icons.tsx` (`<FounderOSMark />`)
+- **Brand Mark in UI**: `assets/svg/nodra-mark.svg` -> `apps/desktop/src/components/Icons.tsx` (`<NodraMark />`)
 - **Theme Variables**: `assets/tokens/design-tokens.json` -> `apps/desktop/index.html` (`:root` CSS custom properties)

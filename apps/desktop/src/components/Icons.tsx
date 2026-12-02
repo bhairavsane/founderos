@@ -40,7 +40,7 @@ export const ExternalLink: React.FC<IconProps> = ({ size = 14 }) => (
   </svg>
 );
 
-export const FounderOSMark: React.FC<IconProps> = ({ size = 28 }) => (
+export const NodraMark: React.FC<IconProps> = ({ size = 28 }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" fill="none">
     <defs>
       <linearGradient id="metalTop" x1="12" y1="10" x2="52" y2="28" gradientUnits="userSpaceOnUse">

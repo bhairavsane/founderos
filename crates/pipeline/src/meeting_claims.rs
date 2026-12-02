@@ -1,7 +1,7 @@
 use crate::ingestion::IngestionPipeline;
 use crate::rag_grounding::extract_meaningful_keywords;
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{Asset, Chunk, ContradictionAlert, MeetingSegment, SearchQuery};
+use nodra_domain::{Asset, Chunk, ContradictionAlert, MeetingSegment, SearchQuery};
 use uuid::Uuid;
 
 const DEICTIC_PHRASES: &[&str] = &[
@@ -133,7 +133,7 @@ pub(crate) async fn annotate_doc_contradictions(pipeline: &IngestionPipeline, as
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::SpeakerChannel;
+    use nodra_domain::SpeakerChannel;
 
     #[test]
     fn detects_deictic_cues_numeric_tokens_and_binds_keyframes() {

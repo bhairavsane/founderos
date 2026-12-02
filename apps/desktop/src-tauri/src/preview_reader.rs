@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn bounded_preview_caps_output_to_32kb_and_centers_match() {
-        let dir = std::env::temp_dir().join(format!("founderos_prev_{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nodra_prev_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("big.rs");
         let content: String = (1..=300)
@@ -181,7 +181,7 @@ mod tests {
     fn bounded_preview_detects_binary_non_utf8_and_missing_file() {
         let missing = extract_bounded_file_preview(Path::new("missing_xyz_99.txt"), None, None);
         assert!(!missing.exists && missing.error.is_some());
-        let dir = std::env::temp_dir().join(format!("founderos_bin_{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("nodra_bin_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("blob.bin");
         std::fs::write(&bin, [0xFFu8, 0xFE, 0x80, 0x90]).unwrap();

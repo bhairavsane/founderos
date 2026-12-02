@@ -1,4 +1,4 @@
-# FounderOS: Interaction and Performance Plan v2 (for Antigravity)
+# Nodra: Interaction and Performance Plan v2 (for Antigravity)
 
 A unified, agent-executable plan that merges the original enterprise plan with two independent reviews. It fixes the identified bugs, removes unmeasured claims, and defines deterministic gates. Numeric values marked (proposed) are starting points to calibrate in Milestone 0, not established figures.
 
@@ -12,7 +12,7 @@ A unified, agent-executable plan that merges the original enterprise plan with t
 - Never use mock behavior in production paths. Test doubles live under test directories only.
 
 ## 2. Goal and non-goals
-**Goal**: make FounderOS feel instant and trustworthy: live indexing feedback, search that does not jump around, streamed grounded answers with valid citations, opt-in background indexing, and a fast summonable search window.
+**Goal**: make Nodra feel instant and trustworthy: live indexing feedback, search that does not jump around, streamed grounded answers with valid citations, opt-in background indexing, and a fast summonable search window.
 
 **Non-goals (rejected)**: 3D or WebGL visualizations, cloud sync or accounts, telemetry, multi-agent orchestration for search, in-app document editors, heavy PDF or code-editor bundles, terminal actions triggered by model output, object detection or bounding boxes on images (that is a derived-label feature outside this plan).
 

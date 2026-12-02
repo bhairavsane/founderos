@@ -78,7 +78,7 @@ export const DevPrimitivesSection: React.FC = () => {
           <ListRow
             leftIcon={<Folder size={16} />}
             title="financial_report_2026.pdf"
-            subtitle="/Users/founder/Documents/Legal/financial_report_2026.pdf"
+            subtitle="/Users/alex/Documents/Legal/financial_report_2026.pdf"
             rightContent={<span className="tabular">2.4 MB</span>}
             onClick={() => {}}
           />

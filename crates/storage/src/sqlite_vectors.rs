@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
-use founderos_domain::{Modality, VectorRecord, VectorSignature};
+use nodra_domain::{Modality, VectorRecord, VectorSignature};
 use rusqlite::{params, Connection};
 use uuid::Uuid;
 

@@ -35,7 +35,7 @@ pub fn log_event(level: &str, component: &str, message: &str) {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let (y, m, d, hh, mm, ss) = utc_components(secs);
-    let file_path = sink.dir.join(format!("founderos-{y:04}-{m:02}-{d:02}.log"));
+    let file_path = sink.dir.join(format!("nodra-{y:04}-{m:02}-{d:02}.log"));
     let clean_msg = message.replace(['\r', '\n'], " ");
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&file_path) {
         let _ = writeln!(file, "{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z [{level}] [{component}] {clean_msg}");
@@ -48,7 +48,7 @@ pub fn read_recent_log_lines(logs_dir: &Path, max_lines: usize) -> Vec<String> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let (y, m, d, ..) = utc_components(secs);
-    let today_file = logs_dir.join(format!("founderos-{y:04}-{m:02}-{d:02}.log"));
+    let today_file = logs_dir.join(format!("nodra-{y:04}-{m:02}-{d:02}.log"));
     let Ok(content) = fs::read_to_string(&today_file) else {
         return Vec::new();
     };
@@ -118,12 +118,12 @@ mod tests {
 
     #[test]
     fn prune_old_logs_removes_stale_log_files_and_keeps_recent() {
-        let base = std::env::temp_dir().join(format!("founderos_log_test_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("nodra_log_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).unwrap();
 
-        let recent_log = base.join("founderos-recent.log");
-        let stale_log = base.join("founderos-stale.log");
+        let recent_log = base.join("nodra-recent.log");
+        let stale_log = base.join("nodra-stale.log");
         let non_log = base.join("notes.txt");
         fs::write(&recent_log, "ok").unwrap();
         fs::write(&stale_log, "old").unwrap();

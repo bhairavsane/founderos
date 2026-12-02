@@ -1,5 +1,5 @@
 use crate::clipboard_filter::extract_url_domain;
-use founderos_pipeline::archive_export::VirtualBundle;
+use nodra_pipeline::archive_export::VirtualBundle;
 use serde::Deserialize;
 
 pub const WORK_TAP_ALLOWLIST: &[&str] = &[

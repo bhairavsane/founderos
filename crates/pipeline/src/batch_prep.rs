@@ -1,7 +1,7 @@
 use crate::progress::{FileIssue, FileRef, IndexingProgress, IndexingStage, ProgressPublisher, RunState};
 use crate::file_discovery::DiscoveredFile;
-use founderos_domain::{Asset, AssetStatus, Chunk, Modality};
-use founderos_storage::IndexedAssetState;
+use nodra_domain::{Asset, AssetStatus, Chunk, Modality};
+use nodra_storage::IndexedAssetState;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;

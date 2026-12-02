@@ -1,7 +1,7 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
 use chrono::{TimeZone, Utc};
-use founderos_domain::{
+use nodra_domain::{
     ActionProofBundle, Asset, AssetStatus, CommitmentStatus, ContradictionAlert, MeetingPlatform,
     MeetingSegment, MeetingStatus, TrackedQuestion,
 };
@@ -64,7 +64,7 @@ impl SqliteStorage {
         started_at: i64,
         status: MeetingStatus,
     ) -> Result<(), StorageError> {
-        let virtual_path = format!("founderos://meetings/{meeting_id}");
+        let virtual_path = format!("nodra://meetings/{meeting_id}");
         let ts = Utc.timestamp_opt(started_at, 0).single().unwrap_or_else(Utc::now);
         let asset = Asset {
             id: asset_id,

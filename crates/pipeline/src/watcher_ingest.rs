@@ -3,7 +3,7 @@ use crate::document_parser::DocumentParser;
 use crate::file_discovery::detect_mime_type;
 use crate::ingestion::IngestionPipeline;
 use crate::watcher_filter::{is_cloud_stub_path, normalize_watch_path};
-use founderos_domain::{Asset, AssetStatus, Chunk};
+use nodra_domain::{Asset, AssetStatus, Chunk};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;

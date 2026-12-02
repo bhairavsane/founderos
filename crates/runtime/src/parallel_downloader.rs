@@ -23,7 +23,7 @@ pub async fn download_parallel(
     }
 
     let client = reqwest::Client::builder()
-        .user_agent("FounderOS/0.1.0")
+        .user_agent("Nodra/0.1.0")
         .build()
         .map_err(|e| RuntimeError::Embedding(format!("HTTP client error: {e}")))?;
 

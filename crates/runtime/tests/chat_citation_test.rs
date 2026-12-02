@@ -1,5 +1,5 @@
-use founderos_domain::{Citation, CitationType};
-use founderos_runtime::OllamaChatAdapter;
+use nodra_domain::{Citation, CitationType};
+use nodra_runtime::OllamaChatAdapter;
 use uuid::Uuid;
 
 #[test]
@@ -51,13 +51,13 @@ fn test_citation_native_vs_derived() {
 #[test]
 fn test_clean_model_answer_defensive_post_processing() {
     let dirty = "Here is the answer based on records [1].\n\n### Sources & Evidence:\n- [Source: fts.rs (Page 1) | Type: Derived | Evidence: test code]";
-    let cleaned = founderos_runtime::chat_adapter::clean_model_answer(dirty);
+    let cleaned = nodra_runtime::chat_adapter::clean_model_answer(dirty);
     assert_eq!(cleaned, "Here is the answer based on records [1].");
     assert!(!cleaned.contains("### Sources"));
     assert!(!cleaned.contains("[Source:"));
 
-    let dirty_lines = "FounderOS, a private company intelligence assistant, provides evidence-based responses.\n[Evidence 1]: notes.txt\nActual answer text [2].\n[Source: foo.txt | Type: Native]";
-    let cleaned_lines = founderos_runtime::chat_adapter::clean_model_answer(dirty_lines);
+    let dirty_lines = "Nodra, a private company intelligence assistant, provides evidence-based responses.\n[Evidence 1]: notes.txt\nActual answer text [2].\n[Source: foo.txt | Type: Native]";
+    let cleaned_lines = nodra_runtime::chat_adapter::clean_model_answer(dirty_lines);
     assert_eq!(cleaned_lines, "Actual answer text [2].");
 }
 
@@ -80,7 +80,7 @@ fn test_dev_prompt_dump_tacitly_and_kautilai() {
     assert!(kautilai_prompt.contains("Question: kautilai ai interviewer"));
     assert!(kautilai_prompt.contains("[1] kautilai_logomark.png"));
 
-    if std::env::var("FOUNDEROS_DUMP_PROMPT").as_deref() == Ok("1") {
+    if std::env::var("NODRA_DUMP_PROMPT").as_deref() == Ok("1") {
         eprintln!("[DEV_PROMPT_DUMP query=\"tacitly\"]\n{tacitly_prompt}\n[/DEV_PROMPT_DUMP]");
         eprintln!("[DEV_PROMPT_DUMP query=\"kautilai ai interviewer\"]\n{kautilai_prompt}\n[/DEV_PROMPT_DUMP]");
     }
@@ -89,6 +89,6 @@ fn test_dev_prompt_dump_tacitly_and_kautilai() {
 #[test]
 fn test_strips_think_blocks_from_reasoning_models() {
     let raw = "<think>Let me analyze the context carefully...</think>\n\nRevenue grew 25% YoY [1].\n\nSources:\n[Source: q3.pdf]";
-    let cleaned = founderos_runtime::chat_adapter::clean_model_answer(raw);
+    let cleaned = nodra_runtime::chat_adapter::clean_model_answer(raw);
     assert_eq!(cleaned, "Revenue grew 25% YoY [1].");
 }

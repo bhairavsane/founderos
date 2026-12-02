@@ -1,11 +1,11 @@
 use async_trait::async_trait;
-use founderos_domain::{MatchType, Modality, VectorSignature};
-use founderos_pipeline::{FileScanner, HybridRetriever, IndexingQueue, IngestionPipeline, SemanticOutcome};
-use founderos_runtime::{
+use nodra_domain::{MatchType, Modality, VectorSignature};
+use nodra_pipeline::{FileScanner, HybridRetriever, IndexingQueue, IngestionPipeline, SemanticOutcome};
+use nodra_runtime::{
     DeterministicSidecarProvider, HealthStatus, HybridInferenceProvider, InferenceProvider,
     RuntimeError, TaskType,
 };
-use founderos_storage::{InMemoryVectorStore, MmapVectorStore, SqliteStorage};
+use nodra_storage::{InMemoryVectorStore, MmapVectorStore, SqliteStorage};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -59,7 +59,7 @@ impl InferenceProvider for DelayedProvider {
 
 #[tokio::test]
 async fn two_phase_search_phase1_emits_before_phase2_and_includes_pending_embed() {
-    let dir = std::env::temp_dir().join(format!("founderos_tp1_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_tp1_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let db_path = dir.join("test.db");
@@ -68,7 +68,7 @@ async fn two_phase_search_phase1_emits_before_phase2_and_includes_pending_embed(
     let storage = SqliteStorage::open(db_path.to_str().unwrap()).unwrap();
 
     let mmap_repo = Arc::new(MmapVectorStore::new(slab_path.clone(), sig.clone()));
-    let offline_p = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "founderos-embed"));
+    let offline_p = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "nodra-embed"));
     let pipe_off = IngestionPipeline::new(storage.clone(), mmap_repo.clone(), offline_p);
 
     std::fs::write(dir.join("pending_note.txt"), "Runbook treasury quorum approval rule.").unwrap();
@@ -179,10 +179,10 @@ async fn two_phase_search_offline_ollama_returns_phase1_and_semantic_offline() {
     let storage = SqliteStorage::open_in_memory().unwrap();
     let sig = VectorSignature::canonical("cpu", "canonical_v1");
     let vector_repo = Arc::new(InMemoryVectorStore::new(sig));
-    let provider = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "founderos-embed"));
+    let provider = Arc::new(HybridInferenceProvider::new("cpu", "http://127.0.0.1:9", "nodra-embed"));
 
     let pipe = IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone());
-    let tmp = std::env::temp_dir().join(format!("founderos_tp_off_{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("nodra_tp_off_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
     std::fs::write(tmp.join("investor_update.md"), "Monthly burn rate and runway milestone update.").unwrap();

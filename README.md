@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/svg/founderos-mark.svg" width="84" alt="Nodra Logo" />
+  <img src="assets/svg/nodra-mark.svg" width="84" alt="Nodra Logo" />
 </p>
 
 <h1 align="center">Nodra</h1>
 
 <p align="center">
-  <strong>Your private, local-first AI workspace for company memory, files, and meetings.</strong><br>
-  Instant search, grounded answers with source citations, and live call intelligence across macOS, Windows, and Linux — without uploading your work to the cloud.
+  <strong>Nodra is a private, local intelligence layer for your work.</strong><br>
+  Instant search, cited answers, and live meeting intelligence across files, PDFs, audio, video recordings, and clipboard — on macOS, Windows, and Linux with zero cloud uploads.
 </p>
 
 <p align="center">
@@ -16,15 +16,13 @@
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/tauri-v2-24c8db.svg" alt="Tauri v2" /></a>
 </p>
 
-> **Note:** Nodra was recently renamed from `FounderOS`. Crate names (`founderos-*`), app identifiers, and some internal asset filenames (`assets/svg/founderos-mark.svg`) still use `founderos` while the codebase rename is completed.
-
 ---
 
 ## Why Nodra?
 
-Founders and teams keep their most sensitive context scattered across pitch decks, spreadsheets, PDFs, email archives, design files, and live customer calls. Uploading all of that to third-party servers — or relying on OS cloud-backed scrapers — creates unnecessary privacy risk and cloud latency.
+Teams and builders keep critical knowledge scattered across pitch decks, spreadsheets, PDFs, email archives, design files, screen recordings, and live calls. Sending all of that to third-party clouds — or relying on cloud-backed OS scrapers — creates unnecessary privacy exposure and network lag.
 
-Nodra runs the entire search, transcription, and Q&A stack **on your own computer**:
+Nodra runs the entire search, transcription, and Q&A engine **directly on your computer**:
 
 - **Works offline after setup:** Once local AI models are downloaded over verified HTTPS (or imported offline from disk), indexing, search, Q&A, and live meeting transcription need zero internet access, zero cloud accounts, and include zero analytics telemetry.
 - **Instant answers you can verify:** Every claim cites the exact file, page, or audio/video timestamp on your machine — or honestly refuses when local evidence isn't there.
@@ -41,13 +39,13 @@ Summon Nodra from anywhere with a global shortcut (`Alt+Space` on Windows/Linux,
 - **Inline grounded previews:** View text excerpts, PDF pages with a page stepper, images, and timestamped audio/video playback (`07:20 - 07:50`), plus a keyboard Action Drawer (`Tab`).
 
 ### 2. Grounded Ask AI
-Ask natural-language questions across your indexed company memory (or auto-route between Search and Ask from the unified home bar):
+Ask natural-language questions across your indexed memory (or auto-route between Search and Ask from the unified home bar):
 - **Verified citations:** Clickable `[n]` citations link straight to **Native** (direct semantic/acoustic/visual) or **Derived** (transcript/OCR/FTS5) sources.
 - **Prompt-injection protection:** Indexed files and transcripts are wrapped as untrusted data and can never trigger shell or tool actions.
 - **Insufficient-evidence refusal:** Refuses cleanly instead of guessing when local sources do not support an answer.
 
 ### 3. Live Meeting Co-Pilot & Private Dossiers
-Turn calls into structured, private company memory without inviting a bot into your meeting:
+Turn calls into structured, private memory without inviting a bot into your meeting:
 - **Passive call detection & 30s pre-roll:** Detects Zoom, Google Meet, and Microsoft Teams activity and keeps a rolling 30-second memory buffer so you never miss the start of a call — plus a one-click **60s Incinerate** wipe to discard the recent audio tail immediately.
 - **Local speech-to-text:** Transcribes locally with **Parakeet-TDT-0.6B-v3** (via `sherpa-onnx`, default) or **Whisper Large-v3-Turbo** fallback.
 - **In-call co-pilot cues:** Surfaces live memory recall from past files/calls, contradiction alerts, soft alignment advisories (pauses, vocal energy shifts, tentative phrasing), monologue nudges, and wrap-up rescue prompts.

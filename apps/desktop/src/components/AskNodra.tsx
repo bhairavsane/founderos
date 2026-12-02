@@ -7,18 +7,18 @@ import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { AskInputBar } from './ask/AskInputBar';
 import { PinnedMemoryStrip } from './ask/PinnedMemoryStrip';
-import { FounderOSMark } from './Icons';
+import { NodraMark } from './Icons';
 import { Button, Toast } from './ui';
 import { ChatHealthPill } from './ui/ChatHealthPill';
 
-interface AskFounderOSProps {
+interface AskNodraProps {
   initialQuery?: string;
   modelStatus?: ModelConfigState | null;
   onModelChange?: () => void;
   onNavigateToSearch?: (query: string) => void;
 }
 
-export const AskFounderOS: React.FC<AskFounderOSProps> = ({
+export const AskNodra: React.FC<AskNodraProps> = ({
   initialQuery = '',
   modelStatus = null,
   onModelChange,
@@ -152,7 +152,7 @@ export const AskFounderOS: React.FC<AskFounderOSProps> = ({
     <div style={{ padding: '28px 40px', maxWidth: '860px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
       <div style={{ marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <FounderOSMark size={22} />
+          <NodraMark size={22} />
           <span style={{ fontSize: '18px', fontWeight: 600, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
             Ask AI
           </span>

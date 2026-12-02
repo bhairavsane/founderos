@@ -1,8 +1,8 @@
 use async_trait::async_trait;
-use founderos_domain::{Modality, VectorSignature};
-use founderos_pipeline::{FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher};
-use founderos_runtime::{DeterministicSidecarProvider, HealthStatus, InferenceProvider, RuntimeError, TaskType};
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_domain::{Modality, VectorSignature};
+use nodra_pipeline::{FileScanner, IndexingProgress, IndexingQueue, IngestionPipeline, ProgressPublisher};
+use nodra_runtime::{DeterministicSidecarProvider, HealthStatus, InferenceProvider, RuntimeError, TaskType};
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -59,7 +59,7 @@ impl InferenceProvider for CountingProvider {
 
 #[tokio::test]
 async fn test_incremental_skip_and_cross_file_batching() {
-    let dir = std::env::temp_dir().join(format!("founderos_perf_test_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_perf_test_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
 
@@ -71,7 +71,7 @@ async fn test_incremental_skip_and_cross_file_batching() {
     let queue = IndexingQueue::new(pipeline);
 
     for i in 0..25 {
-        fs::write(dir.join(format!("doc_{i:02}.txt")), format!("FounderOS strategic record {i}")).unwrap();
+        fs::write(dir.join(format!("doc_{i:02}.txt")), format!("Nodra strategic record {i}")).unwrap();
     }
 
     // First pass: 25 separate small text files should pack into 1 cross-file batch call!
@@ -96,7 +96,7 @@ async fn test_incremental_skip_and_cross_file_batching() {
 
     // Third pass: modify 1 file size -> ONLY that 1 file re-embeds, total assets stays 25!
     provider.reset_counts();
-    fs::write(dir.join("doc_05.txt"), "FounderOS updated longer strategic record with new revenue metrics").unwrap();
+    fs::write(dir.join("doc_05.txt"), "Nodra updated longer strategic record with new revenue metrics").unwrap();
     let files3 = FileScanner::default().scan_directory(&dir).unwrap();
     let (pub3, _rx3) = ProgressPublisher::new(IndexingProgress::new_initial("run-3".into()), 50);
     queue.process_batch(files3, Some(pub3), "run-3".into()).await.unwrap();
@@ -112,7 +112,7 @@ async fn test_incremental_skip_and_cross_file_batching() {
 
 #[test]
 fn test_bloat_and_lockfile_exclusions() {
-    let dir = std::env::temp_dir().join(format!("founderos_bloat_filter_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_bloat_filter_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("graphify-out")).unwrap();
     fs::create_dir_all(dir.join(".next")).unwrap();
@@ -139,7 +139,7 @@ fn test_bloat_and_lockfile_exclusions() {
 
 #[tokio::test]
 async fn test_wal_batched_throughput_and_zero_partial_on_cancel() {
-    let dir = std::env::temp_dir().join(format!("founderos_wal_cancel_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nodra_wal_cancel_{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
 

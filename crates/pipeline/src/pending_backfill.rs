@@ -1,8 +1,8 @@
 use crate::error::PipelineError;
 use crate::ingestion::IngestionPipeline;
-use founderos_domain::{Modality, VectorRecord};
-use founderos_runtime::{RuntimeError, TaskType};
-use founderos_storage::PendingEmbedChunk;
+use nodra_domain::{Modality, VectorRecord};
+use nodra_runtime::{RuntimeError, TaskType};
+use nodra_storage::PendingEmbedChunk;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -97,7 +97,7 @@ async fn backfill_pending_memory_items(pipeline: &IngestionPipeline, limit: usiz
     let vecs = pipeline.provider().embed_text_batch(&texts, TaskType::DocumentChunk).await.map_err(|e| PipelineError::Extraction(e.to_string()))?;
     if vecs.len() != pending.len() { return Ok(0); }
     let sig = pipeline.vector_repo().active_signature();
-    let stored: Vec<(u64, &founderos_domain::VectorSignature, &[f32])> = pending.iter().zip(vecs.iter()).map(|((id, _), v)| (*id, sig, v.as_slice())).collect();
+    let stored: Vec<(u64, &nodra_domain::VectorSignature, &[f32])> = pending.iter().zip(vecs.iter()).map(|((id, _), v)| (*id, sig, v.as_slice())).collect();
     let raw_entries: Vec<(u64, &[f32])> = pending.iter().zip(vecs.iter()).map(|((id, _), v)| (*id, v.as_slice())).collect();
     let n = pipeline.storage().mark_memory_items_embedded(&stored).map_err(|e| PipelineError::Extraction(e.to_string()))?;
     let _ = pipeline.vector_repo().upsert_raw_vectors(&raw_entries).await;

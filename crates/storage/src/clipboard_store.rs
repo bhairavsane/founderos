@@ -2,7 +2,7 @@ use crate::error::StorageError;
 use crate::fts::{build_fts_query, extract_active_keywords};
 use crate::sqlite::SqliteStorage;
 use crate::vector_rebuild::chunk_uuid_to_u64;
-use founderos_domain::VectorSignature;
+use nodra_domain::VectorSignature;
 use rusqlite::{params, Connection, Transaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

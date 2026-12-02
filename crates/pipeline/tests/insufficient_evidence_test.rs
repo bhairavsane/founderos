@@ -1,7 +1,7 @@
-use founderos_domain::{AskStreamEvent, VectorSignature};
-use founderos_pipeline::{HybridRetriever, RAGService};
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage};
+use nodra_domain::{AskStreamEvent, VectorSignature};
+use nodra_pipeline::{HybridRetriever, RAGService};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 

@@ -3,13 +3,13 @@ use crate::rag_ask::emit_fallback_tokens;
 use crate::rag_formatter::*;
 use crate::rag_grounding::{evaluate_ask_grounding, looks_like_refusal};
 use crate::retrieval::HybridRetriever;
-use founderos_domain::{AskStreamEvent, SearchQuery, SourceChunk};
+use nodra_domain::{AskStreamEvent, SearchQuery, SourceChunk};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 pub struct RAGService {
     retriever: Arc<HybridRetriever>,
-    chat_adapter: Option<Arc<dyn founderos_runtime::ChatAdapter>>,
+    chat_adapter: Option<Arc<dyn nodra_runtime::ChatAdapter>>,
 }
 
 impl RAGService {
@@ -22,7 +22,7 @@ impl RAGService {
 
     pub fn with_chat_adapter(
         retriever: Arc<HybridRetriever>,
-        chat_adapter: Arc<dyn founderos_runtime::ChatAdapter>,
+        chat_adapter: Arc<dyn nodra_runtime::ChatAdapter>,
     ) -> Self {
         Self {
             retriever,
@@ -34,7 +34,7 @@ impl RAGService {
         &self.retriever
     }
 
-    pub(crate) fn chat_adapter(&self) -> Option<&Arc<dyn founderos_runtime::ChatAdapter>> {
+    pub(crate) fn chat_adapter(&self) -> Option<&Arc<dyn nodra_runtime::ChatAdapter>> {
         self.chat_adapter.as_ref()
     }
 

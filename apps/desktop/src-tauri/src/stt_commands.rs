@@ -1,6 +1,6 @@
 use crate::dto::{ActiveDownloads, InstalledModelInfo};
 use crate::paths::get_models_dir;
-use founderos_runtime::{LocalSttAdapter, ModelDownloader, PinnedSttManifest, SttStatusPayload};
+use nodra_runtime::{LocalSttAdapter, ModelDownloader, PinnedSttManifest, SttStatusPayload};
 use tauri::Emitter;
 
 #[tauri::command]
@@ -15,7 +15,7 @@ pub fn list_stt_models() -> Vec<InstalledModelInfo> {
     vec![
         InstalledModelInfo {
             name: "parakeet-tdt-0.6b-v3".to_string(),
-            filename: founderos_runtime::stt_manifest::PARAKEET_MODEL_DIR.to_string(),
+            filename: nodra_runtime::stt_manifest::PARAKEET_MODEL_DIR.to_string(),
             installed: manifest.is_parakeet_installed(&models_dir),
             size_bytes: manifest.parakeet_total_bytes(),
             engine_version: manifest.parakeet_encoder.engine_version.clone(),
@@ -38,8 +38,8 @@ pub async fn download_stt_model(
 ) -> Result<String, String> {
     let models_dir = get_models_dir();
     let stt = PinnedSttManifest::default();
-    let artifacts: Vec<founderos_runtime::ModelArtifact> = if model_name.eq_ignore_ascii_case("parakeet-tdt-0.6b-v3") {
-        let dir = models_dir.join(founderos_runtime::stt_manifest::PARAKEET_MODEL_DIR);
+    let artifacts: Vec<nodra_runtime::ModelArtifact> = if model_name.eq_ignore_ascii_case("parakeet-tdt-0.6b-v3") {
+        let dir = models_dir.join(nodra_runtime::stt_manifest::PARAKEET_MODEL_DIR);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         stt.parakeet_bundle().into_iter().cloned().collect()
     } else if let Some(a) = stt.find_artifact(&model_name) {
@@ -57,7 +57,7 @@ pub async fn download_stt_model(
     let mut last_path = String::new();
 
     for artifact in artifacts {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<founderos_runtime::DownloadProgress>();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<nodra_runtime::DownloadProgress>();
         let win = window.clone();
         let display_name = model_name.clone();
         tokio::spawn(async move {

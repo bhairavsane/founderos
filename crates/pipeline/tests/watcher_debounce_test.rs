@@ -1,14 +1,14 @@
 use async_trait::async_trait;
-use founderos_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
-use founderos_pipeline::watcher_filter::founderos_home_dir;
-use founderos_pipeline::{
+use nodra_domain::{Asset, AssetStatus, Chunk, Modality, VectorRecord, VectorSignature};
+use nodra_pipeline::watcher_filter::nodra_home_dir;
+use nodra_pipeline::{
     is_cloud_stub_path, is_macos_dataless_flags, is_windows_cloud_stub_attrs, DebouncedWatchQueue,
     IngestionPipeline, WatchOpKind, WatchPriority, WatcherService, MACOS_SF_DATALESS,
     WIN_FILE_ATTRIBUTE_OFFLINE, WIN_FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
     WIN_FILE_ATTRIBUTE_RECALL_ON_OPEN,
 };
-use founderos_runtime::{HealthStatus, InferenceProvider, RuntimeError, TaskType};
-use founderos_storage::{MmapVectorStore, SqliteStorage, VectorRepository};
+use nodra_runtime::{HealthStatus, InferenceProvider, RuntimeError, TaskType};
+use nodra_storage::{MmapVectorStore, SqliteStorage, VectorRepository};
 use notify::{event::{CreateKind, ModifyKind, RemoveKind, RenameMode}, EventKind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -37,8 +37,8 @@ impl InferenceProvider for OfflineCountingProvider {
 }
 
 fn make_test_env(name: &str) -> (PathBuf, SqliteStorage, Arc<MmapVectorStore>, Arc<OfflineCountingProvider>, Arc<IngestionPipeline>) {
-    let base = founderos_pipeline::watcher_filter::normalize_watch_path(&std::env::temp_dir());
-    let dir = base.join(format!("founderos_w_{name}_{}", uuid::Uuid::new_v4()));
+    let base = nodra_pipeline::watcher_filter::normalize_watch_path(&std::env::temp_dir());
+    let dir = base.join(format!("nodra_w_{name}_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let sig = VectorSignature::canonical("cpu", "canonical_v1");
     let storage = SqliteStorage::open(dir.join("idx.db").to_str().unwrap()).unwrap();
@@ -90,7 +90,7 @@ async fn watcher_debounce_respects_gitignore_bloat_and_attaches_new_subdir() {
     std::fs::write(root.join("kept/hello.md"), "public note").unwrap();
 
     let svc = WatcherService::start(pipeline, Arc::new(DebouncedWatchQueue::new(Duration::from_millis(80), 256, 4))).unwrap();
-    assert!(svc.watch_root(&founderos_home_dir().join("data"), None).is_err());
+    assert!(svc.watch_root(&nodra_home_dir().join("data"), None).is_err());
     svc.watch_root(&root, Some(WatchPriority::Hot)).unwrap();
 
     assert!(svc.is_dir_watched(&root.join("kept")));

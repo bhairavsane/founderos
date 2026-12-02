@@ -1,7 +1,7 @@
 use crate::error::StorageError;
 use crate::sqlite::{ChunkLocation, SqliteStorage};
 use chrono::{DateTime, Utc};
-use founderos_domain::{Asset, AssetStatus};
+use nodra_domain::{Asset, AssetStatus};
 use rusqlite::{types::Value, Connection};
 use std::collections::HashMap;
 use uuid::Uuid;

@@ -34,7 +34,7 @@ Start-Sleep -Milliseconds 600
 
 try {
   $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-  $userData = "$env:TEMP\founderos_c3_shot_data"
+  $userData = "$env:TEMP\nodra_c3_shot_data"
 
   $targets = @(
     @{ Name = "t5.3-library-populated.png"; Width = 1280; Height = 800; Query = "tab=library" },

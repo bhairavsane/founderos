@@ -84,7 +84,7 @@ pub fn encode_pcm16_wav(samples: &[i16], sample_rate_hz: u32) -> Vec<u8> {
 pub fn discover_stt_binary(candidates: &[&str]) -> Option<PathBuf> {
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).ok();
     if let Some(h) = home {
-        let bin_dir = PathBuf::from(h).join(".founderos").join("bin");
+        let bin_dir = PathBuf::from(h).join(".nodra").join("bin");
         for name in candidates {
             let exe = if cfg!(windows) { format!("{name}.exe") } else { (*name).to_string() };
             let p = bin_dir.join(exe);
@@ -159,7 +159,7 @@ impl SttProvider for LocalSttAdapter {
     async fn transcribe_pcm_i16(&self, samples: &[i16], sample_rate_hz: u32, language_hint: Option<&str>) -> Result<String, RuntimeError> {
         if samples.is_empty() { return Ok(String::new()); }
         let st = self.status(language_hint);
-        let wav_path = std::env::temp_dir().join(format!("founderos_stt_{}.wav", uuid::Uuid::new_v4()));
+        let wav_path = std::env::temp_dir().join(format!("nodra_stt_{}.wav", uuid::Uuid::new_v4()));
         std::fs::write(&wav_path, encode_pcm16_wav(samples, sample_rate_hz))
             .map_err(|e| RuntimeError::Embedding(format!("WAV write failed: {e}")))?;
         let wav_str = wav_path.to_string_lossy().to_string();

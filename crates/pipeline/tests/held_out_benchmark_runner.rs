@@ -1,7 +1,7 @@
-use founderos_domain::{SearchQuery, VectorSignature};
-use founderos_pipeline::{HybridRetriever, IngestionPipeline};
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_domain::{SearchQuery, VectorSignature};
+use nodra_pipeline::{HybridRetriever, IngestionPipeline};
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Instant;

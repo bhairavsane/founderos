@@ -1,6 +1,6 @@
 use crate::dto::{ActiveAskStreams, SelectedChatModel};
-use founderos_domain::AskStreamEvent;
-use founderos_pipeline::{HybridRetriever, RAGService};
+use nodra_domain::AskStreamEvent;
+use nodra_pipeline::{HybridRetriever, RAGService};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::{ipc::Channel, Manager};
@@ -29,7 +29,7 @@ pub async fn ask_stream(
         .or_else(|| selected_chat_model.0.read().ok().and_then(|g| g.clone()))
         .unwrap_or_else(|| "auto".to_string());
 
-    let adapter = Arc::new(founderos_runtime::OllamaChatAdapter::new(
+    let adapter = Arc::new(nodra_runtime::OllamaChatAdapter::new(
         crate::OLLAMA_BASE_URL.to_string(),
     ));
     let rag = RAGService::with_chat_adapter(retriever.inner().clone(), adapter);
@@ -44,7 +44,7 @@ pub async fn ask_stream(
             .ask_stream_with_context(&question, &chosen_model, &hist, cancel_flag, |event| {
                 on_event
                     .send(event)
-                    .map_err(|e| founderos_pipeline::PipelineError::Search(e.to_string()))
+                    .map_err(|e| nodra_pipeline::PipelineError::Search(e.to_string()))
             })
             .await;
 

@@ -1,6 +1,6 @@
 use crate::ingestion::IngestionPipeline;
-use founderos_runtime::{RuntimeError, TaskType};
-use founderos_storage::hash_chunk_text;
+use nodra_runtime::{RuntimeError, TaskType};
+use nodra_storage::hash_chunk_text;
 use std::collections::HashMap;
 
 /// Resolves text embeddings using SHA-256 chunk deduplication + length-bucketed batching.

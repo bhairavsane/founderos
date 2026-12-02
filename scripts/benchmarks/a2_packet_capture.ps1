@@ -8,7 +8,7 @@ param(
 Write-Host "=== A2: Packet Capture & Process Network Attribution ===" -ForegroundColor Cyan
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$targetNames = @("founderos-tauri", "founderos", "msedgewebview2", "llama-server")
+$targetNames = @("nodra-tauri", "nodra", "msedgewebview2", "llama-server")
 
 # 1. Discover target processes
 $processes = Get-Process -ErrorAction SilentlyContinue | Where-Object {
@@ -50,7 +50,7 @@ foreach ($conn in $connections) {
 
 # 3. Log results cleanly
 New-Item -ItemType Directory -Path (Split-Path $LogFile) -Force | Out-Null
-$logHeader = "# FounderOS Process Network Attribution Audit Log`n# Generated: $(Get-Date)`n"
+$logHeader = "# Nodra Process Network Attribution Audit Log`n# Generated: $(Get-Date)`n"
 if (-not (Test-Path $LogFile)) { Set-Content -Path $LogFile -Value $logHeader }
 $auditEntries | Out-String | Add-Content -Path $LogFile
 
@@ -62,11 +62,11 @@ if (-not $isAdmin) {
     Write-Host "`n[HUMAN-REQUIRED STEP: Packet Capture with pktmon]" -ForegroundColor Magenta
     Write-Host "Kernel-level packet capture requires an Elevated PowerShell prompt:" -ForegroundColor Yellow
     Write-Host "  1. Open PowerShell as Administrator."
-    Write-Host "  2. Run the following commands to trace packets for FounderOS & WebView:"
+    Write-Host "  2. Run the following commands to trace packets for Nodra & WebView:"
     Write-Host "     pktmon filter remove"
     Write-Host "     pktmon filter add -p $($pids -join ' -p ')"
     Write-Host "     pktmon start --etw -m real-time"
-    Write-Host "     # Execute queries in FounderOS"
+    Write-Host "     # Execute queries in Nodra"
     Write-Host "     pktmon stop"
     Write-Host "     pktmon format pktmon.etl -o docs/benchmarks/pktmon_summary.txt"
 }

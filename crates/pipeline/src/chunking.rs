@@ -1,4 +1,4 @@
-use founderos_domain::Chunk;
+use nodra_domain::Chunk;
 use uuid::Uuid;
 
 pub struct TextChunker {
@@ -128,7 +128,7 @@ mod tests {
             overlap_chars: 5,
         };
         let aid = Uuid::new_v4();
-        let chunks = chunker.chunk_text(aid, "Hello world. This is FounderOS test.", None);
+        let chunks = chunker.chunk_text(aid, "Hello world. This is Nodra test.", None);
         assert!(chunks.len() >= 2);
     }
 

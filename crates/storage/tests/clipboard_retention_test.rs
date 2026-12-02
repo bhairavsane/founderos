@@ -1,9 +1,9 @@
-use founderos_domain::VectorSignature;
-use founderos_storage::{MmapVectorStore, SqliteStorage, MAX_CLIPBOARD_TEXT_BYTES};
+use nodra_domain::VectorSignature;
+use nodra_storage::{MmapVectorStore, SqliteStorage, MAX_CLIPBOARD_TEXT_BYTES};
 use std::path::PathBuf;
 
 fn temp_store(name: &str) -> (PathBuf, SqliteStorage, MmapVectorStore, VectorSignature) {
-    let dir = std::env::temp_dir().join(format!("founderos_clip_{name}_{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("nodra_clip_{name}_{}", uuid::Uuid::new_v4()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let storage = SqliteStorage::open(dir.join("clip.db").to_str().unwrap()).unwrap();
@@ -70,7 +70,7 @@ fn clipboard_retention_window_switching_and_clear_purges_all() {
     let (dir, storage, vec_store, sig) = temp_store("clear");
     let now = 1_700_000_000i64;
     let a = storage.upsert_memory_item("text", "short 7d entry", None, None, now, 7 * 86_400).unwrap();
-    let b = storage.upsert_memory_item("link", "https://founderos.local/deck", Some("Chrome"), Some("founderos.local"), now, 30 * 86_400).unwrap();
+    let b = storage.upsert_memory_item("link", "https://nodra.local/deck", Some("Chrome"), Some("nodra.local"), now, 30 * 86_400).unwrap();
     let mut unit = vec![0.0f32; 768];
     unit[1] = 1.0;
     storage.mark_memory_items_embedded(&[(a.id, &sig, &unit), (b.id, &sig, &unit)]).unwrap();

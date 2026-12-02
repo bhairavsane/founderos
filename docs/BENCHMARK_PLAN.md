@@ -1,7 +1,7 @@
-# FounderOS: Benchmark and Verification Plan
+# Nodra: Benchmark and Verification Plan
 
 ## 1. Overview and Core Philosophy
-This document establishes the empirical evaluation harness for FounderOS. FounderOS is a local, multimodal desktop search and grounded answer engine.
+This document establishes the empirical evaluation harness for Nodra. Nodra is a local, multimodal desktop search and grounded answer engine.
 
 ### Core Tenets
 1. **Zero Measurement Fabrication**: Every metric must originate from real program execution. No mock latency numbers or fabricated quality metrics.
@@ -15,8 +15,8 @@ This document establishes the empirical evaluation harness for FounderOS. Founde
 
 ### Suite A: Offline Operation and Privacy Assurance
 - **A1: Offline Run**: Full indexing, hybrid retrieval, and grounded Q&A with network disconnected.
-- **A2: Packet Capture**: Continuous network capture with per-process attribution (`founderos-tauri`, `msedgewebview2`, sidecars). Confirms 0 outbound packets during local operations.
-- **A3: Firewall Block**: Host firewall rule blocking all egress for FounderOS processes. App functions 100% locally.
+- **A2: Packet Capture**: Continuous network capture with per-process attribution (`nodra-tauri`, `msedgewebview2`, sidecars). Confirms 0 outbound packets during local operations.
+- **A3: Firewall Block**: Host firewall rule blocking all egress for Nodra processes. App functions 100% locally.
 - **A4: Local Sidecar Safety**: Validates sidecars bind strictly to `127.0.0.1`, use ephemeral ports, require bearer tokens, and terminate cleanly on parent drop.
 - **A5: Static Bundle & Dependency Scan**: Asserts zero analytics/telemetry SDKs (PostHog, Google Analytics, Segment, Sentry) and zero unauthorized external URLs.
 - **A6: Canary-String Leak Test**: Ingests high-entropy synthetic tokens; runs queries; verifies zero leakage across logs, stderr, and temp files.

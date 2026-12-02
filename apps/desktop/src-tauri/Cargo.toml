@@ -1,14 +1,14 @@
 [package]
-name = "founderos-tauri"
+name = "nodra-tauri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-founderos-domain = { path = "../../../crates/domain" }
-founderos-storage = { path = "../../../crates/storage" }
-founderos-runtime = { path = "../../../crates/runtime" }
-founderos-pipeline = { path = "../../../crates/pipeline" }
+nodra-domain = { path = "../../../crates/domain" }
+nodra-storage = { path = "../../../crates/storage" }
+nodra-runtime = { path = "../../../crates/runtime" }
+nodra-pipeline = { path = "../../../crates/pipeline" }
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

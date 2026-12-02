@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use crate::sqlite::SqliteStorage;
-use founderos_domain::VectorSignature;
+use nodra_domain::VectorSignature;
 use rusqlite::{params, types::Value, Connection};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;

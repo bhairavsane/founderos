@@ -22,7 +22,7 @@ function generateSyntheticAssets(count = 17420, dirCount = 820) {
     assets[i] = {
       id: `synthetic-${i}`,
       fileName: name,
-      filePath: `/Users/founder/Workspace/Project_${dirIdx}/${name}`,
+      filePath: `/Users/alex/Workspace/Project_${dirIdx}/${name}`,
       mimeType: mimes[ext] || 'application/octet-stream',
       fileSize: 1024 + ((i * 37) % 50000000),
       status: i % 100 === 0 ? 'failed' : 'indexed',

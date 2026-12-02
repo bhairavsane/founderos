@@ -2,8 +2,8 @@ use crate::pdf_text_clean::clean_pdf_metadata_noise;
 use crate::rag_formatter::{format_chunk_context, normalize_whitespace, sanitize_snippet, strip_markup_and_control};
 use crate::rag_grounding::extract_meaningful_keywords;
 use crate::snippet_extract::is_corrupt_or_binary_text;
-use founderos_domain::{SearchResult, SourceChunk};
-use founderos_storage::SqliteStorage;
+use nodra_domain::{SearchResult, SourceChunk};
+use nodra_storage::SqliteStorage;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
@@ -34,7 +34,7 @@ pub(crate) fn build_source_chunks(
             let loc = chunk_map.get(&r.chunk_id).map(|(_, l)| *l).unwrap_or((None, None, None));
             let ext = std::path::Path::new(&r.file_name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
             let paginated = matches!(ext.as_str(), "pdf" | "docx" | "pptx");
-            let is_media = matches!(r.modality, founderos_domain::Modality::Audio | founderos_domain::Modality::Video);
+            let is_media = matches!(r.modality, nodra_domain::Modality::Audio | nodra_domain::Modality::Video);
             let db_txt = if paginated {
                 let all = storage.list_chunks_for_asset(r.asset_id).unwrap_or_default();
                 let joined: String = all.iter().filter_map(|c| c.text_content.as_deref()).collect::<Vec<_>>().join(" ");
@@ -100,7 +100,7 @@ pub fn contextualize_query(question: &str, history: &[(String, String)]) -> Stri
     format!("{trimmed} {}", extra.join(" "))
 }
 
-/// Hydrates chunk text (up to 820 chars) and appends matching Founder Memory pins.
+/// Hydrates chunk text (up to 820 chars) and appends matching Saved Memory pins.
 pub fn hydrate_rag_context(
     storage: &SqliteStorage,
     query: &str,
@@ -147,14 +147,14 @@ pub fn hydrate_rag_context(
     if let Ok(pinned) = storage.list_pinned_memory_items(now, 2) {
         for item in pinned {
             if seen_mem.insert(item.id) {
-                out.push(format!("[Founder Memory - Pinned]: {}", item.content.chars().take(400).collect::<String>()));
+                out.push(format!("[Saved Memory - Pinned]: {}", item.content.chars().take(400).collect::<String>()));
             }
         }
     }
     if let Ok(mem_hits) = storage.search_memory_fts(query, now, 2) {
         for (item, _) in mem_hits {
             if seen_mem.insert(item.id) {
-                out.push(format!("[Founder Memory - {}]: {}", item.kind, item.content.chars().take(350).collect::<String>()));
+                out.push(format!("[Saved Memory - {}]: {}", item.kind, item.content.chars().take(350).collect::<String>()));
             }
         }
     }
@@ -212,7 +212,7 @@ fn detect_version_conflict(chunks: &[SourceChunk]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use founderos_domain::Modality;
+    use nodra_domain::Modality;
 
     #[test]
     fn contextualize_follow_up_and_extract_flash_with_version_radar() {

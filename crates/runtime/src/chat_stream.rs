@@ -104,7 +104,7 @@ pub(crate) fn is_embed_only_model(name: &str) -> bool {
 
 pub(crate) fn chat_model_priority(name: &str) -> (usize, i32) {
     let l = name.to_ascii_lowercase();
-    let tier = if l.contains("founderos-chat") || l.contains("smollm2") {
+    let tier = if l.contains("nodra-chat") || l.contains("smollm2") {
         99
     } else if l.contains("qwen3") {
         0
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn capable_instruct_models_rank_ahead_of_tiny_fallbacks() {
         let mut models = [
-            "founderos-chat:latest",
+            "nodra-chat:latest",
             "smollm2:1.7b",
             "llama3.2:3b",
             "qwen3:4b",
@@ -200,9 +200,9 @@ mod tests {
         assert_eq!(models[1], "qwen3:4b");
         assert!(
             models.iter().position(|m| *m == "llama3.2:3b").unwrap()
-                < models.iter().position(|m| *m == "founderos-chat:latest").unwrap()
+                < models.iter().position(|m| *m == "nodra-chat:latest").unwrap()
         );
         assert_eq!(models[4], "smollm2:1.7b");
-        assert_eq!(models[5], "founderos-chat:latest");
+        assert_eq!(models[5], "nodra-chat:latest");
     }
 }

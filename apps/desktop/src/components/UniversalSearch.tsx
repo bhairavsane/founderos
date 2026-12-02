@@ -12,7 +12,7 @@ import { useTwoPhaseSearch } from '../hooks/useTwoPhaseSearch';
 import { pinMemoryItem } from '../services/memoryApi';
 import { Toast } from './ui';
 
-const RECENT_KEY = 'founderos:recent-searches';
+const RECENT_KEY = 'nodra:recent-searches';
 
 interface UniversalSearchProps {
   initialQuery?: string;
@@ -59,8 +59,8 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
   useEffect(() => {
     inputRef.current?.focus();
     const handleFocusSearch = () => { inputRef.current?.focus(); inputRef.current?.select(); };
-    window.addEventListener('founderos:focus-search', handleFocusSearch);
-    return () => window.removeEventListener('founderos:focus-search', handleFocusSearch);
+    window.addEventListener('nodra:focus-search', handleFocusSearch);
+    return () => window.removeEventListener('nodra:focus-search', handleFocusSearch);
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -130,7 +130,7 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
             }}
           >
             <Sparkles size={14} />
-            Ask FounderOS about these results
+            Ask Nodra about these results
           </button>
         )}
       </div>

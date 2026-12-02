@@ -3,7 +3,7 @@ use crate::rag::RAGService;
 use crate::rag_formatter::{
     build_citations, escape_injection, synthesize_answer, synthesize_stream_text,
 };
-use founderos_domain::{AskStreamEvent, Citation, SearchQuery, SourceChunk};
+use nodra_domain::{AskStreamEvent, Citation, SearchQuery, SourceChunk};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

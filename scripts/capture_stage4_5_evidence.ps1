@@ -28,7 +28,7 @@ Start-Sleep -Milliseconds 600
 
 try {
   $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-  $userData = "$env:TEMP\founderos_stage45_data"
+  $userData = "$env:TEMP\nodra_stage45_data"
 
   $s4Out = (Resolve-Path -Path ".").Path + "\docs\screenshots\stage-4"
   if (-not (Test-Path $s4Out)) { New-Item -ItemType Directory -Force -Path $s4Out | Out-Null }

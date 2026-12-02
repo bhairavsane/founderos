@@ -1,5 +1,5 @@
-use founderos_domain::{Asset, Chunk};
-use founderos_storage::SqliteStorage;
+use nodra_domain::{Asset, Chunk};
+use nodra_storage::SqliteStorage;
 
 #[test]
 fn test_sqlite_fts5_needle_search() {

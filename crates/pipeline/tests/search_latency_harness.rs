@@ -1,9 +1,9 @@
-use founderos_domain::{
+use nodra_domain::{
     Asset, AssetStatus, Chunk, Modality, SearchQuery, VectorRecord, VectorSignature,
 };
-use founderos_pipeline::HybridRetriever;
-use founderos_runtime::DeterministicSidecarProvider;
-use founderos_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
+use nodra_pipeline::HybridRetriever;
+use nodra_runtime::DeterministicSidecarProvider;
+use nodra_storage::{InMemoryVectorStore, SqliteStorage, VectorRepository};
 use std::sync::Arc;
 use std::time::Instant;
 use uuid::Uuid;

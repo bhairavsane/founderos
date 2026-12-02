@@ -103,7 +103,7 @@ export async function listenToDownloadProgress(callback: (progress: DownloadProg
 export async function downloadModel(modelName: string): Promise<string> {
   const invoke = await getInvoke();
   if (invoke) return invoke<string>('download_model', { modelName });
-  throw new Error('Tauri backend is not available. Please run inside the FounderOS desktop app.');
+  throw new Error('Tauri backend is not available. Please run inside the Nodra desktop app.');
 }
 
 export async function cancelDownload(modelName: string): Promise<void> {

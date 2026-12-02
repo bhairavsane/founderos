@@ -1,4 +1,4 @@
-use founderos_domain::MeetingPlatform;
+use nodra_domain::MeetingPlatform;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectedWindowSignal {
