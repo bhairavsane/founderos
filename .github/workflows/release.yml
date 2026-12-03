@@ -96,7 +96,39 @@ jobs:
       - name: Install frontend dependencies
         run: npm --prefix apps/desktop ci
 
+      - name: Detect Apple signing certificate
+        id: apple_signing
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          RAW_CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          RAW_PASS: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -n "$RAW_CERT" ] && printf '%s' "$RAW_CERT" | tr -d '[:space:]' | openssl base64 -d -A 2>/dev/null | openssl pkcs12 -info -noout -passin env:RAW_PASS >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No valid PKCS#12 APPLE_CERTIFICATE secret configured; building unsigned macOS bundle."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build Tauri release bundles
+        if: steps.apple_signing.outputs.enabled != 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+        with:
+          projectPath: ./apps/desktop
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && 'v__VERSION__' || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && 'Nodra v__VERSION__' || '' }}
+          releaseBody: 'See CHANGELOG for Nodra release notes.'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      - name: Build Tauri release bundles (Apple signed)
+        if: steps.apple_signing.outputs.enabled == 'true'
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
