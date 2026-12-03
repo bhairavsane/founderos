@@ -28,7 +28,7 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
   };
 
   return (
-    <Card variant="panel" style={{ padding: 'var(--space-4) var(--space-5)' }}>
+    <Card variant="surface" style={{ padding: '18px 22px' }}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -50,7 +50,7 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
           <Info size={16} />
           <span style={{ fontWeight: 'var(--font-medium)', color: 'var(--color-text)' }}>
-            Technical specifications & architecture
+            Diagnostics &amp; local storage
           </span>
         </div>
         {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -70,40 +70,25 @@ export const TechnicalDetailsDisclosure: React.FC<TechnicalDetailsDisclosureProp
           }}
         >
           <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Vector dimension:</span>
-            <span>768-d dense embedding vector space</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Distance metric:</span>
-            <span>Cosine similarity on unit sphere (L2-norm 1.0)</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Text grounding:</span>
-            <span>SQLite FTS5 full-text index joined with vector ANN index</span>
+            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Index storage:</span>
+            <span>Local encrypted database on this device (offline-first)</span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
             <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Model integrity:</span>
-            <span>Strict SHA-256 verification of weights before memory-mapping</span>
+            <span>Verified before loading into memory</span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Projector file:</span>
+            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Media search module:</span>
             <span>
-              {projectorInstalled ? 'Installed' : 'Missing'} ({projectorPath})
+              {projectorInstalled ? 'Installed' : 'Not downloaded yet'} ({projectorPath})
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Quantization:</span>
-            <span>embeddinggemma-2-q8_0.gguf (q8_0, llama.cpp-b3800)</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '8px' }}>
-            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Weight cache:</span>
-            <span>Local weights directory</span>
+            <span style={{ color: 'var(--color-text)', fontWeight: 'var(--font-medium)' }}>Network usage:</span>
+            <span>Zero telemetry — internet is only used when you click Download</span>
           </div>
 
           <div style={{ borderTop: '1px solid var(--color-hairline)', paddingTop: 'var(--space-3)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>

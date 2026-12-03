@@ -42,12 +42,12 @@ export const StructuredTextPreview: React.FC<StructuredTextPreviewProps> = ({
     if (rows.length > 0) {
       return (
         <div className="hud-glass-card" style={{ overflow: 'auto', maxHeight: '280px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', color: '#e2e8f0' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', color: '#111317' }}>
             <tbody>
               {rows.map((cols, rIdx) => (
-                <tr key={rIdx} style={{ background: rIdx === 0 ? 'rgba(255,255,255,0.06)' : 'transparent', fontWeight: rIdx === 0 ? 600 : 400 }}>
+                <tr key={rIdx} style={{ background: rIdx === 0 ? '#F4F5F7' : 'transparent', fontWeight: rIdx === 0 ? 600 : 400 }}>
                   {cols.map((cell, cIdx) => (
-                    <td key={cIdx} style={{ padding: '6px 8px', borderBottom: '1px solid rgba(255,255,255,0.08)', whiteSpace: 'nowrap' }}>
+                    <td key={cIdx} style={{ padding: '6px 10px', borderBottom: '1px solid rgba(17, 19, 23, 0.06)', whiteSpace: 'nowrap' }}>
                       {cell}
                     </td>
                   ))}
@@ -75,17 +75,17 @@ export const StructuredTextPreview: React.FC<StructuredTextPreviewProps> = ({
 
   if (isMarkdownFile(fileName) && rawText) {
     return (
-      <div className="hud-glass-card" style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', color: '#e2e8f0', fontSize: '12.5px', lineHeight: 1.6 }}>
+      <div className="hud-glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px', color: '#111317', fontSize: '12.5px', lineHeight: 1.6 }}>
         {rawText.split(/\r?\n/).map((line, i) => {
           const trimmed = line.trim();
           if (!trimmed) return <div key={i} style={{ height: '4px' }} />;
           if (trimmed.startsWith('#')) {
-            return <div key={i} style={{ fontWeight: 600, color: '#f8fafc', fontSize: '13.5px' }}>{trimmed.replace(/^#+\s*/, '')}</div>;
+            return <div key={i} style={{ fontWeight: 600, color: '#111317', fontSize: '13.5px' }}>{trimmed.replace(/^#+\s*/, '')}</div>;
           }
           if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-            return <div key={i} style={{ paddingLeft: '10px', color: '#cbd5e1' }}>• {trimmed.slice(2)}</div>;
+            return <div key={i} style={{ paddingLeft: '10px', color: '#5A606D' }}>• {trimmed.slice(2)}</div>;
           }
-          return <div key={i} style={{ color: '#cbd5e1', whiteSpace: 'pre-wrap' }}>{line}</div>;
+          return <div key={i} style={{ color: '#5A606D', whiteSpace: 'pre-wrap' }}>{line}</div>;
         })}
       </div>
     );
@@ -93,7 +93,7 @@ export const StructuredTextPreview: React.FC<StructuredTextPreviewProps> = ({
 
   if (!rawText) return null;
   return (
-    <div className="hud-glass-card" style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#cbd5e1', padding: '12px', whiteSpace: 'pre-wrap' }}>
+    <div className="hud-glass-card" style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#5A606D', padding: '14px', whiteSpace: 'pre-wrap' }}>
       {rawText}
     </div>
   );

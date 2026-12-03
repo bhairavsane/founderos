@@ -1,6 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Sparkles } from '../Icons';
-import { Button } from '../ui/Button';
+import { ArrowRight, Square } from 'lucide-react';
 
 interface AskInputBarProps {
   value: string;
@@ -17,7 +16,7 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
   onSubmit,
   onCancel,
   isStreaming,
-  placeholder = 'Ask Nodra about meetings, decisions, financials, or code...',
+  placeholder = 'Ask anything about your meetings, documents, or notes...',
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -28,11 +27,8 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (isStreaming) {
-        onCancel();
-      } else {
-        onSubmit();
-      }
+      if (isStreaming) onCancel();
+      else onSubmit();
     }
   };
 
@@ -41,12 +37,13 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '8px',
+        gap: '10px',
         background: 'var(--color-surface)',
         border: '1px solid var(--color-hairline)',
-        borderRadius: 'var(--radius-xl)',
-        padding: '6px 8px 6px 16px',
-        boxShadow: 'var(--shadow-raised)',
+        borderRadius: 'var(--radius-full)',
+        padding: '6px 6px 6px 22px',
+        height: '54px',
+        boxShadow: '0 8px 28px -8px rgba(17, 19, 23, 0.06)',
         width: '100%',
         boxSizing: 'border-box',
       }}
@@ -64,26 +61,57 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
           border: 'none',
           outline: 'none',
           color: 'var(--color-text)',
-          fontSize: 'var(--text-sm)',
+          fontSize: '14.5px',
           fontFamily: 'var(--font-sans)',
         }}
       />
       {isStreaming ? (
-        <Button variant="secondary" onClick={onCancel} style={{ borderRadius: 'var(--radius-full)', padding: '6px 14px' }}>
-          Stop
-        </Button>
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label="Stop"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            height: '40px',
+            padding: '0 16px',
+            borderRadius: 'var(--radius-full)',
+            border: 'none',
+            background: '#FEE2E2',
+            color: '#DC2626',
+            fontSize: '12px',
+            fontWeight: 500,
+            cursor: 'pointer',
+          }}
+        >
+          <Square size={12} />
+          <span>Stop</span>
+        </button>
       ) : (
-        <Button
-          variant="primary"
+        <button
+          type="button"
           onClick={onSubmit}
           disabled={!value.trim()}
-          style={{ borderRadius: 'var(--radius-full)', padding: '6px 16px' }}
+          aria-label="Ask"
+          className={value.trim() ? 'nodra-btn-luminous' : undefined}
+          style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            border: 'none',
+            background: value.trim() ? '#111317' : 'var(--color-panel)',
+            color: value.trim() ? '#FFFFFF' : 'var(--color-secondary)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: value.trim() ? 'pointer' : 'not-allowed',
+            transition: 'background var(--duration-micro), transform var(--duration-micro)',
+            flexShrink: 0,
+          }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Sparkles size={14} />
-            Ask
-          </span>
-        </Button>
+          <ArrowRight size={17} />
+        </button>
       )}
     </div>
   );

@@ -12,33 +12,33 @@ export interface ChipProps extends React.HTMLAttributes<HTMLDivElement> {
 const variantStyles: Record<ChipVariant, React.CSSProperties> = {
   default: {
     background: 'var(--color-surface)',
-    border: 'none',
+    border: '1px solid var(--color-hairline)',
     color: 'var(--color-secondary)',
   },
   selected: {
-    background: 'var(--color-panel)',
-    border: 'none',
-    color: 'var(--color-text)',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)',
+    background: '#111317',
+    border: '1px solid #111317',
+    color: '#FFFFFF',
+    boxShadow: '0 2px 8px rgba(17, 19, 23, 0.12)',
   },
   accent: {
     background: 'var(--color-accent-subtle)',
-    border: 'none',
-    color: 'var(--color-accent)',
+    border: '1px solid rgba(14, 90, 71, 0.14)',
+    color: 'var(--color-success)',
   },
   success: {
     background: 'var(--color-success-subtle)',
-    border: 'none',
+    border: '1px solid rgba(14, 90, 71, 0.16)',
     color: 'var(--color-success)',
   },
   warning: {
     background: 'var(--color-warning-subtle)',
-    border: 'none',
+    border: '1px solid rgba(133, 77, 14, 0.16)',
     color: 'var(--color-warning)',
   },
   danger: {
     background: 'var(--color-danger-subtle)',
-    border: 'none',
+    border: '1px solid rgba(185, 28, 28, 0.16)',
     color: 'var(--color-danger)',
   },
 };
@@ -61,7 +61,7 @@ export const Chip: React.FC<ChipProps> = ({
       display: 'inline-flex',
       alignItems: 'center',
       gap: '6px',
-      padding: '4px 10px',
+      padding: '5px 12px',
       borderRadius: 'var(--radius-full)',
       fontSize: 'var(--text-xs)',
       fontFamily: 'var(--font-sans)',

@@ -15,12 +15,8 @@ export const IndexingBanner: React.FC<IndexingBannerProps> = ({ progressProp }) 
   useEffect(() => {
     if (progressProp !== undefined) return;
     let unlisten: (() => void) | undefined;
-    listenToIndexingProgress((prog) => setLocalProgress(prog)).then((fn) => {
-      unlisten = fn;
-    });
-    return () => {
-      if (unlisten) unlisten();
-    };
+    listenToIndexingProgress(setLocalProgress).then((fn) => { unlisten = fn; });
+    return () => { unlisten?.(); };
   }, [progressProp]);
 
   const progress = progressProp !== undefined ? progressProp : localProgress;
@@ -40,38 +36,34 @@ export const IndexingBanner: React.FC<IndexingBannerProps> = ({ progressProp }) 
   return (
     <div
       style={{
-        background: 'var(--color-panel)',
-        border: '1px solid var(--color-hairline-highlight)',
-        borderRadius: 'var(--radius-md)',
-        padding: '16px 20px',
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 'var(--radius-lg)',
+        boxShadow: 'var(--shadow-raised)',
+        padding: '18px 22px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: '12px',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <span
             style={{
               fontSize: '11px',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              background: 'var(--color-accent-subtle)',
-              color: 'var(--color-accent-highlight)',
-              padding: '2px 8px',
+              fontWeight: 500,
+              background: 'var(--color-success-subtle)',
+              color: 'var(--color-success)',
+              padding: '3px 10px',
               borderRadius: 'var(--radius-full)',
               flexShrink: 0,
             }}
           >
-            {progress.state === 'paused' ? 'Paused' : progress.stage}
+            {progress.state === 'paused' ? 'Paused' : 'Indexing'}
           </span>
-          <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 'var(--text-sm)', fontWeight: 500, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {progress.currentFile ? progress.currentFile.name : 'Scanning folder...'}
           </span>
-          {progress.modality && (
-            <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>({progress.modality})</span>
-          )}
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
           {progress.state === 'paused' ? (
@@ -88,24 +80,24 @@ export const IndexingBanner: React.FC<IndexingBannerProps> = ({ progressProp }) 
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', flexWrap: 'wrap', gap: '8px' }}>
         <span className="tabular">
           {isScanning
-            ? 'Scanning directory for indexable files...'
-            : `${formatMb(progress.bytesDone)} / ${formatMb(progress.bytesTotal)} MB (${pct}%) · Files: ${progress.filesDone} / ${progress.filesTotal || '?'}`}
+            ? 'Scanning folder for files...'
+            : `${formatMb(progress.bytesDone)} / ${formatMb(progress.bytesTotal)} MB (${pct}%) · ${progress.filesDone} of ${progress.filesTotal || '?'} files`}
           {progress.skipped > 0 && <span style={{ color: 'var(--color-warning)', marginLeft: '8px' }}>· Skipped: {progress.skipped}</span>}
-          {progress.failed > 0 && <span style={{ color: 'var(--color-danger)', marginLeft: '8px' }}>· Failed: {progress.failed}</span>}
+          {progress.failed > 0 && <span style={{ color: 'var(--color-danger)', marginLeft: '8px' }}>· Needs attention: {progress.failed}</span>}
         </span>
         {progress.issues && progress.issues.length > 0 && (
           <button
             type="button"
             onClick={() => setShowDrawer(!showDrawer)}
-            style={{ background: 'transparent', border: 'none', color: 'var(--color-accent)', cursor: 'pointer', fontSize: '11px' }}
+            style={{ background: 'transparent', border: 'none', color: 'var(--color-text)', fontWeight: 500, cursor: 'pointer', fontSize: '11px' }}
           >
-            {showDrawer ? 'Hide issues' : `View issues (${progress.issues.length})`}
+            {showDrawer ? 'Hide details' : `View details (${progress.issues.length})`}
           </button>
         )}
       </div>
 
       {showDrawer && progress.issues && (
-        <div style={{ maxHeight: '120px', overflowY: 'auto', background: 'var(--color-canvas)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', border: '1px solid var(--color-hairline)' }}>
+        <div style={{ maxHeight: '120px', overflowY: 'auto', background: 'rgba(255, 255, 255, 0.8)', borderRadius: 'var(--radius-sm)', padding: '10px 14px', border: '1px solid var(--color-hairline)' }}>
           {progress.issues.map((iss, i) => (
             <div key={i} style={{ fontSize: '11px', color: 'var(--color-secondary)', marginBottom: '4px', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
               <span style={{ color: 'var(--color-text)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{iss.fileName}</span>

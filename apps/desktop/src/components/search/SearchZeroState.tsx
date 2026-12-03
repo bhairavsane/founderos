@@ -9,10 +9,10 @@ interface SearchZeroStateProps {
 }
 
 const SUGGESTIONS = [
-  'Financial reports',
-  'Architecture diagrams',
-  'Rust source files',
-  'Board minutes',
+  { label: 'Financial reports', hint: 'PDFs & spreadsheets' },
+  { label: 'Product design slides', hint: 'Decks & screenshots' },
+  { label: 'Customer call notes', hint: 'Audio & video' },
+  { label: 'Board minutes', hint: 'Documents' },
 ];
 
 export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
@@ -22,38 +22,44 @@ export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
   shortcutPrefix,
 }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', marginTop: '16px' }}>
-      {/* Suggestions */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginTop: '6px' }}>
       <div>
-        <div
-          style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'var(--font-semibold)',
-            color: 'var(--color-muted)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            marginBottom: '12px',
-          }}
-        >
-          Suggested queries
+        <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-secondary)', marginBottom: '10px' }}>
+          Try searching for
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {SUGGESTIONS.map((suggestion) => (
+          {SUGGESTIONS.map((item) => (
             <button
-              key={suggestion}
-              onClick={() => onSelectQuery(suggestion)}
+              key={item.label}
+              type="button"
+              onClick={() => onSelectQuery(item.label)}
               style={{
                 background: 'var(--color-surface)',
                 border: '1px solid var(--color-hairline)',
                 borderRadius: 'var(--radius-full)',
                 padding: '8px 16px',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--color-text)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
                 cursor: 'pointer',
-                transition: 'background var(--duration-micro), border-color var(--duration-micro)',
+                boxShadow: '0 2px 6px rgba(17, 19, 23, 0.02)',
+                transition: 'border-color var(--duration-micro) var(--ease-out), background var(--duration-micro) var(--ease-out)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-hairline-highlight)';
+                e.currentTarget.style.background = 'var(--color-surface-hover)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-hairline)';
+                e.currentTarget.style.background = 'var(--color-surface)';
               }}
             >
-              {suggestion}
+              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-text)' }}>
+                {item.label}
+              </span>
+              <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
+                · {item.hint}
+              </span>
             </button>
           ))}
         </div>
@@ -62,23 +68,8 @@ export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
       {/* Recent Searches */}
       {recentSearches.length > 0 && (
         <div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '12px',
-            }}
-          >
-            <span
-              style={{
-                fontSize: 'var(--text-xs)',
-                fontWeight: 'var(--font-semibold)',
-                color: 'var(--color-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <span style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-secondary)' }}>
               Recent searches
             </span>
             <button
@@ -86,33 +77,31 @@ export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: 'var(--color-muted)',
+                color: 'var(--color-secondary)',
                 fontSize: 'var(--text-xs)',
                 cursor: 'pointer',
-                padding: '2px 6px',
+                padding: '2px 8px',
               }}
             >
               Clear
             </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {recentSearches.map((item, idx) => (
               <button
                 key={idx}
                 onClick={() => onSelectQuery(item)}
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '8px',
-                  background: 'transparent',
-                  border: 'none',
-                  padding: '8px 12px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  color: 'var(--color-secondary)',
-                  textAlign: 'left',
+                  gap: '6px',
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-hairline)',
+                  padding: '6px 14px',
+                  borderRadius: 'var(--radius-full)',
+                  fontSize: 'var(--text-xs)',
+                  color: 'var(--color-text)',
                   cursor: 'pointer',
-                  width: '100%',
                 }}
               >
                 <span>{item}</span>
@@ -126,18 +115,19 @@ export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
       <div
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: '16px',
-          paddingTop: '16px',
+          paddingTop: '14px',
           borderTop: '1px solid var(--color-hairline)',
           fontSize: 'var(--text-xs)',
-          color: 'var(--color-muted)',
+          color: 'var(--color-secondary)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>
-          <span>Navigate</span>
+          <span>Select</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <Kbd>Enter</Kbd>
@@ -145,11 +135,11 @@ export const SearchZeroState: React.FC<SearchZeroStateProps> = ({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <Kbd>Space</Kbd>
-          <span>Preview (in list)</span>
+          <span>Quick preview</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <Kbd>{shortcutPrefix}+Y</Kbd>
-          <span>Preview (in input)</span>
+          <span>Preview from search bar</span>
         </div>
       </div>
     </div>

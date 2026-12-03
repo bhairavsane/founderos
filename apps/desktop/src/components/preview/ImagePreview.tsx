@@ -32,12 +32,12 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ filePath, fileName, 
 
   if (failed) {
     return (
-      <div className="hud-glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', color: '#cbd5e1', fontSize: '12px' }}>
+      <div className="hud-glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', color: '#5A606D', fontSize: '12px' }}>
         <div>Image preview unavailable for {fileName}.</div>
         <button
           type="button"
           onClick={onOpenExternal}
-          style={{ alignSelf: 'flex-start', height: '28px', padding: '0 12px', borderRadius: '7px', background: '#2563eb', color: '#ffffff', border: '1px solid rgba(147, 197, 253, 0.35)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+          style={{ alignSelf: 'flex-start', height: '28px', padding: '0 14px', borderRadius: '999px', background: '#111317', color: '#ffffff', border: 'none', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
         >
           Open
         </button>
@@ -52,14 +52,12 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ filePath, fileName, 
           flex: 1,
           minHeight: 0,
           overflow: zoomed ? 'auto' : 'hidden',
-          borderRadius: '10px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: 'rgba(10, 12, 18, 0.65)',
+          borderRadius: '18px',
+          border: '1px solid rgba(17, 19, 23, 0.06)',
+          backgroundColor: '#FFFFFF',
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          backgroundImage: 'repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, rgba(0,0,0,0.22) 0% 50%)',
-          backgroundSize: '16px 16px',
           cursor: zoomed ? 'zoom-out' : 'zoom-in',
         }}
         onClick={() => setZoomed((z) => !z)}
@@ -79,7 +77,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ filePath, fileName, 
           />
         )}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8', flexShrink: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#5A606D', flexShrink: 0 }}>
         <span>{dims ? `${dims.w} × ${dims.h} px` : 'Image'}</span>
         <span>{zoomed ? 'Full size (click to fit)' : 'Click to zoom'}</span>
       </div>

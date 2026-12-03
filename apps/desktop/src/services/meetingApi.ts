@@ -8,6 +8,7 @@ import {
   SpeakerChannel,
   SttStatusPayload,
 } from '../types/meeting';
+import type { InstalledModelInfo } from './modelApi';
 
 function hasTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -109,8 +110,22 @@ export async function getSttStatus(languageHint?: string): Promise<SttStatusPayl
   );
 }
 
-export async function downloadSttModel(modelName: string): Promise<string | null> {
-  return invokeMeeting<string>('download_stt_model', { modelName });
+const FALLBACK_STT_MODELS: InstalledModelInfo[] = [
+  { name: 'moonshine-tiny-en', filename: 'moonshine-tiny-en-int8', installed: false, sizeBytes: 123_967_539, engineVersion: 'sherpa-onnx-1.11' },
+  { name: 'moonshine-base-en', filename: 'moonshine-base-en-int8', installed: false, sizeBytes: 286_929_760, engineVersion: 'sherpa-onnx-1.11' },
+  { name: 'whisper-medium-q5_0', filename: 'ggml-medium-q5_0.bin', installed: false, sizeBytes: 539_212_467, engineVersion: 'whisper.cpp-1.7' },
+  { name: 'whisper-large-v3-turbo-q5_0', filename: 'ggml-large-v3-turbo-q5_0.bin', installed: false, sizeBytes: 574_041_195, engineVersion: 'whisper.cpp-1.7' },
+  { name: 'parakeet-tdt-0.6b-v3', filename: 'parakeet-tdt-0.6b-v3-int8', installed: false, sizeBytes: 670_576_784, engineVersion: 'sherpa-onnx-1.11' },
+];
+
+export async function listSttModels(): Promise<InstalledModelInfo[]> {
+  return (await invokeMeeting<InstalledModelInfo[]>('list_stt_models')) ?? [...FALLBACK_STT_MODELS];
+}
+
+export async function downloadSttModel(modelName: string): Promise<string> {
+  if (!hasTauri()) throw new Error('Tauri backend is not available.');
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<string>('download_stt_model', { modelName });
 }
 
 export async function listenToMeetingDetector(

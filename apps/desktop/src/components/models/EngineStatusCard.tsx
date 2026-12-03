@@ -21,46 +21,62 @@ export const EngineStatusCard: React.FC<EngineStatusCardProps> = ({
   const isReady = status === 'Ready';
 
   return (
-    <Card variant="panel" style={{ padding: 'var(--space-5)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    <Card
+      variant="surface"
+      style={{
+        padding: '24px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        background: 'var(--color-surface)',
+      }}
+    >
       <div>
         <div
           style={{
-            fontSize: '11px',
-            fontWeight: 'var(--font-medium)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            color: 'var(--color-secondary)',
-            marginBottom: 'var(--space-2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '12px',
           }}
         >
-          {category}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
-          <span style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--font-semibold)', color: 'var(--color-text)' }}>
-            {modelName}
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-xs)', color: isReady ? 'var(--color-success)' : 'var(--color-secondary)' }}>
+          <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-secondary)' }}>{category}</span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '3px 10px',
+              borderRadius: 'var(--radius-full)',
+              background: isReady ? 'var(--color-success-subtle)' : 'var(--color-warning-subtle)',
+              color: isReady ? 'var(--color-success)' : 'var(--color-warning)',
+              fontSize: '11.5px',
+              fontWeight: 500,
+            }}
+          >
             <span
               style={{
                 width: '6px',
                 height: '6px',
-                borderRadius: 'var(--radius-full)',
-                background: isReady ? 'var(--color-success)' : 'var(--color-secondary)',
-                display: 'inline-block',
+                borderRadius: '50%',
+                background: isReady ? 'var(--color-success-dot)' : 'var(--color-warning)',
               }}
             />
-            <span>{status}</span>
-          </div>
+            {status}
+          </span>
         </div>
 
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.5, margin: 0, marginBottom: 'var(--space-4)' }}>
+        <div style={{ fontSize: '24px', fontWeight: 300, color: 'var(--color-text)', letterSpacing: '-0.02em', marginBottom: '8px' }}>
+          {modelName}
+        </div>
+
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.5, margin: 0, marginBottom: '16px' }}>
           {description}
         </p>
       </div>
 
       {action && (
-        <div style={{ paddingTop: 'var(--space-3)', borderTop: '1px solid var(--color-hairline)', display: 'flex', justifyContent: 'flex-start' }}>
+        <div style={{ paddingTop: '14px', borderTop: '1px solid var(--color-hairline)', display: 'flex', justifyContent: 'flex-start' }}>
           {action}
         </div>
       )}

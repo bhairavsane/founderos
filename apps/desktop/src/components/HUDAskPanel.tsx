@@ -73,7 +73,7 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 20px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-        <span style={{ fontSize: '12px', color: '#cbd5e1' }}>
+        <span style={{ fontSize: '12px', color: '#4B525E' }}>
           {pinnedHit
             ? `Focused on ${pinnedHit.fileName}`
             : 'Answers use only your local files with citations'}
@@ -85,7 +85,7 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
               void cancelAsk(activeReqId);
               setActiveReqId(null);
             }}
-            style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ padding: '5px 14px', borderRadius: '999px', border: 'none', background: '#C81E4A', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
           >
             Stop
           </button>
@@ -95,13 +95,13 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
             disabled={!query.trim() && !pinnedHit}
             onClick={() => void handleAsk()}
             style={{
-              padding: '5px 12px',
-              borderRadius: '6px',
+              padding: '5px 14px',
+              borderRadius: '999px',
               border: 'none',
-              background: query.trim() || pinnedHit ? '#2563eb' : '#1e293b',
-              color: '#fff',
+              background: query.trim() || pinnedHit ? '#111317' : 'rgba(17, 19, 23, 0.10)',
+              color: query.trim() || pinnedHit ? '#FFFFFF' : '#4B525E',
               fontSize: '12px',
-              fontWeight: 600,
+              fontWeight: 500,
               cursor: query.trim() || pinnedHit ? 'pointer' : 'not-allowed',
             }}
           >
@@ -111,13 +111,13 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
       </div>
 
       {errorMsg && (
-        <div style={{ padding: '8px 12px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.14)', color: '#fca5a5', fontSize: '12px' }}>
+        <div style={{ padding: '10px 14px', borderRadius: '14px', background: '#FEE2E2', color: '#DC2626', fontSize: '12px' }}>
           {errorMsg}
         </div>
       )}
 
       {answer ? (
-        <div style={{ fontSize: '13px', lineHeight: 1.6, color: '#e2e8f0' }}>
+        <div className="hud-glass-card" style={{ padding: '14px 16px', fontSize: '13px', lineHeight: 1.6, color: '#111317' }}>
           <MarkdownContent
             text={isRefusalResponse(answer) ? stripOrphanCitations(answer) : answer}
             sources={isRefusalResponse(answer) ? [] : sources}
@@ -126,31 +126,31 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
           />
         </div>
       ) : (
-        <div style={{ fontSize: '12.5px', color: '#cbd5e1', padding: '18px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ fontSize: '12.5px', color: '#4B525E', padding: '18px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
           {activeReqId ? (
             <>
-              <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(96, 165, 250, 0.25)', borderTopColor: '#60a5fa', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
-              <span style={{ fontWeight: 500, letterSpacing: '0.01em' }}>Thinking…</span>
+              <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(14, 90, 71, 0.25)', borderTopColor: '#0E5A47', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+              <span style={{ fontWeight: 500 }}>Thinking…</span>
             </>
           ) : (
-            <span style={{ color: '#94a3b8' }}>Type a question above and click Ask AI (or press Esc to close).</span>
+            <span>Type a question above and click Ask AI (or press Esc to close).</span>
           )}
         </div>
       )}
 
       {!activeReqId && !isRefusalResponse(answer) && sources.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(17, 19, 23, 0.06)' }}>
           {sources.slice(0, 6).map((src, idx) => (
             <button
               key={src.chunkId}
               type="button"
               title={src.excerpt}
               onClick={() => void openSourceFile(src.filePath)}
-              style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '5px', background: 'rgba(30, 41, 59, 0.85)', color: '#93c5fd', border: '1px solid rgba(148, 163, 184, 0.18)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              style={{ fontSize: '11px', padding: '4px 10px', borderRadius: '999px', background: '#FFFFFF', color: '#111317', border: '1px solid rgba(17, 19, 23, 0.08)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              <span style={{ color: '#fbbf24', fontWeight: 600 }}>[{idx + 1}]</span>
+              <span style={{ color: '#0E5A47', fontWeight: 600 }}>[{idx + 1}]</span>
               <span>{src.displayName}</span>
-              {src.pageNumber ? <span style={{ color: '#94a3b8' }}>p.{src.pageNumber}</span> : null}
+              {src.pageNumber ? <span style={{ color: '#4B525E' }}>p.{src.pageNumber}</span> : null}
             </button>
           ))}
         </div>

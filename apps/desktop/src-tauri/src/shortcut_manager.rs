@@ -1,5 +1,5 @@
 use crate::shortcut_config::{
-    self, current_os, default_shortcut_for_os, fallback_chain_for_os, is_cmd_space_alias,
+    self, current_os, default_shortcut_for_os, is_cmd_space_alias,
     next_suggested_fallback, save_config_atomic, NodraConfig, ShortcutRegistrationStatus,
     ShortcutStatus,
 };
@@ -53,13 +53,22 @@ pub fn init_shortcuts(app: &tauri::AppHandle) -> ShortcutRegistrationStatus {
         mgr.resident_mode.store(config.resident_mode, Ordering::Relaxed);
     }
     let mut last_err = String::new();
-    for candidate in startup_candidates(&config, app) {
-        if let Err(err) = bind_shortcut(app, &candidate) {
+    let candidates = startup_candidates(&config, app);
+    for (idx, candidate) in candidates.iter().enumerate() {
+        if let Err(err) = bind_shortcut(app, candidate) {
+            crate::app_logger::log_event("WARN", "hotkey", &format!("Could not bind {candidate}: {err}"));
             last_err = err;
             continue;
         }
-        let status = active_status(&candidate);
-        persist_and_store(app, &config, &candidate, &status);
+        let status = ShortcutRegistrationStatus {
+            registered: true,
+            active_shortcut: Some(candidate.clone()),
+            status: if idx == 0 { ShortcutStatus::Active } else { ShortcutStatus::Collision },
+            error: if idx == 0 { None } else { Some(last_err.clone()) },
+            suggested_fallback: None,
+        };
+        crate::app_logger::log_event("INFO", "hotkey", &format!("Bound Quick Summon hotkey: {candidate}"));
+        store_only(app, &config, &status);
         return status;
     }
     let failed = failed_status(&config.hud_shortcut, &last_err);
@@ -169,16 +178,7 @@ fn bind_shortcut(app: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
 }
 
 fn startup_candidates(config: &NodraConfig, app: &tauri::AppHandle) -> Vec<String> {
-    let os = current_os();
-    let mut list = Vec::new();
-    let allow_saved = !cfg!(target_os = "macos") || !is_cmd_space_alias(&config.hud_shortcut) || is_cmd_space_confirmed(app);
-    if allow_saved && !config.hud_shortcut.trim().is_empty() {
-        list.push(config.hud_shortcut.clone());
-    }
-    for fb in fallback_chain_for_os(os) {
-        if !list.iter().any(|item| item.eq_ignore_ascii_case(fb)) { list.push((*fb).to_string()); }
-    }
-    list
+    shortcut_config::candidates_for_config(config, current_os(), is_cmd_space_confirmed(app))
 }
 
 fn failed_status(attempted: &str, err: &str) -> ShortcutRegistrationStatus {
@@ -212,6 +212,7 @@ fn active_status(shortcut: &str) -> ShortcutRegistrationStatus {
 fn persist_and_store(app: &tauri::AppHandle, base: &NodraConfig, shortcut: &str, status: &ShortcutRegistrationStatus) {
     let mut updated = base.clone();
     updated.hud_shortcut = shortcut.to_string();
+    updated.hud_shortcut_customized = !shortcut.eq_ignore_ascii_case(default_shortcut_for_os(current_os()));
     if cfg!(target_os = "macos") && is_cmd_space_alias(shortcut) { updated.cmd_space_confirmed = true; }
     let _ = save_config_atomic(&updated);
     store_only(app, &updated, status);

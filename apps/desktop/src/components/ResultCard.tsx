@@ -1,7 +1,6 @@
 import React from 'react';
-import { Pin } from 'lucide-react';
+import { Pin, ArrowUpRight } from 'lucide-react';
 import { SearchResultItem } from '../types';
-import { ExternalLink } from './Icons';
 import { openSourceFile } from '../services/api';
 import { FileTypeBadge } from './ui/FileTypeBadge';
 
@@ -16,9 +15,9 @@ export interface ResultCardProps {
 }
 
 function getMatchLabel(matchType: string): string {
-  if (matchType === 'vector_semantic') return 'Semantic match';
+  if (matchType === 'vector_semantic') return 'Related match';
   if (matchType === 'lexical_fts') return 'Exact match';
-  return 'Hybrid best match';
+  return 'Best match';
 }
 
 function getCalibratedMatchPct(item: SearchResultItem, maxScore: number): number {
@@ -34,8 +33,7 @@ function getCalibratedMatchPct(item: SearchResultItem, maxScore: number): number
 function compactDirectory(filePath: string): string {
   const parts = filePath.split(/[\\/]/).filter(Boolean);
   if (parts.length <= 2) return filePath;
-  const parent = parts.slice(-4, -1);
-  return parent.join('/');
+  return parts.slice(-4, -1).join('/');
 }
 
 function renderHighlightedSnippet(snippet: string, query?: string): React.ReactNode {
@@ -55,10 +53,10 @@ function renderHighlightedSnippet(snippet: string, query?: string): React.ReactN
       <mark
         key={i}
         style={{
-          background: 'var(--color-accent-subtle)',
-          color: 'var(--color-accent-highlight)',
-          borderRadius: '3px',
-          padding: '0 2px',
+          background: 'var(--color-success-subtle)',
+          color: 'var(--color-success)',
+          borderRadius: '4px',
+          padding: '0 4px',
           fontWeight: 500,
         }}
       >
@@ -87,16 +85,16 @@ export const ResultCard: React.FC<ResultCardProps> = ({
       aria-selected={selected}
       onClick={onSelect}
       style={{
-        background: selected ? 'var(--color-panel)' : 'var(--color-surface)',
+        background: 'var(--color-surface)',
         border: selected ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
-        borderRadius: 'var(--radius-md)',
-        padding: '14px 18px',
+        borderRadius: 'var(--radius-lg)',
+        padding: '18px 20px',
         display: 'flex',
         flexDirection: 'column',
         gap: '8px',
         cursor: 'pointer',
-        boxShadow: selected ? 'var(--shadow-raised)' : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)',
-        transition: 'background var(--duration-micro), border-color var(--duration-micro), box-shadow var(--duration-micro)',
+        boxShadow: selected ? '0 16px 40px -12px rgba(17, 19, 23, 0.09)' : 'var(--shadow-raised)',
+        transition: 'border-color var(--duration-micro), box-shadow var(--duration-micro)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
@@ -104,8 +102,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({
           <FileTypeBadge fileName={item.fileName} showLabel iconSize={14} />
           <span
             style={{
-              fontWeight: 'var(--font-semibold)',
-              fontSize: 'var(--text-sm)',
+              fontWeight: 'var(--font-medium)',
+              fontSize: 'var(--text-base)',
               color: 'var(--color-text)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -115,45 +113,26 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             {item.fileName}
           </span>
           {item.timestampOrPage && (
-            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', flexShrink: 0 }}>
-              ({item.timestampOrPage})
+            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'var(--color-panel)', color: 'var(--color-secondary)', flexShrink: 0 }}>
+              {item.timestampOrPage}
             </span>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
           <button
             onClick={(e) => { e.stopPropagation(); onPreview(); }}
             style={{
-              background: 'var(--color-surface-hover)',
-              border: '1px solid var(--color-hairline)',
+              background: 'var(--color-panel)',
+              border: 'none',
               color: 'var(--color-text)',
               fontSize: 'var(--text-xs)',
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-sm)',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-full)',
               cursor: 'pointer',
               fontFamily: 'var(--font-sans)',
             }}
           >
             Preview
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); openSourceFile(item.filePath); }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: 'transparent',
-              border: '1px solid var(--color-hairline)',
-              color: 'var(--color-secondary)',
-              fontSize: 'var(--text-xs)',
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-sm)',
-              cursor: 'pointer',
-              fontFamily: 'var(--font-sans)',
-            }}
-          >
-            <ExternalLink size={12} />
-            Open
           </button>
           {onPin && (
             <button
@@ -161,15 +140,15 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               title="Pin snippet to memory"
               onClick={(e) => { e.stopPropagation(); onPin(); }}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                background: 'transparent',
-                border: '1px solid var(--color-hairline)',
+                background: 'var(--color-panel)',
+                border: 'none',
                 color: 'var(--color-secondary)',
                 fontSize: 'var(--text-xs)',
-                padding: '4px 8px',
-                borderRadius: 'var(--radius-sm)',
+                padding: '5px 10px',
+                borderRadius: 'var(--radius-full)',
                 cursor: 'pointer',
                 fontFamily: 'var(--font-sans)',
               }}
@@ -178,10 +157,28 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               Pin
             </button>
           )}
+          <button
+            onClick={(e) => { e.stopPropagation(); openSourceFile(item.filePath); }}
+            title="Open file"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '30px',
+              height: '30px',
+              background: '#111317',
+              border: 'none',
+              color: '#FFFFFF',
+              borderRadius: 'var(--radius-full)',
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowUpRight size={14} />
+          </button>
         </div>
       </div>
 
-      <div style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div style={{ fontSize: '11px', color: 'var(--color-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {compactDirectory(item.filePath)}
       </div>
 
@@ -189,10 +186,10 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         {renderHighlightedSnippet(item.snippet, highlightQuery)}
       </p>
 
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '11px', color: 'var(--color-secondary)' }}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '11px', color: 'var(--color-secondary)' }}>
         <span>{getMatchLabel(item.matchType)}</span>
-        <span style={{ color: 'var(--color-muted)' }}>·</span>
-        <span className="tabular" style={{ color: 'var(--color-success)' }}>{matchPct}% match</span>
+        <span>·</span>
+        <span className="tabular" style={{ color: 'var(--color-success)', fontWeight: 500 }}>{matchPct}% match</span>
       </div>
     </div>
   );

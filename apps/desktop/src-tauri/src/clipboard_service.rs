@@ -167,8 +167,8 @@ fn spawn_monitor_loop(svc: Arc<ClipboardService>, excluded_apps: Vec<String>, ex
             if svc.paused.load(Ordering::Relaxed) { continue; }
             let Some(cur_seq) = current_clipboard_sequence() else { continue };
             if last_seq == Some(cur_seq) { continue; }
-            last_seq = Some(cur_seq);
             let Some(snap) = tokio::task::spawn_blocking(|| read_native_clipboard_snapshot(MAX_CLIPBOARD_TEXT_BYTES)).await.ok().flatten() else { continue };
+            last_seq = Some(cur_seq);
             if let CaptureDecision::Allow { kind, domain } = evaluate_clipboard_policy(&snap.markers, snap.source_app.as_deref(), &excluded_apps, &excluded_domains, &snap.content) {
                 let ttl_secs = svc.retention_days.load(Ordering::Relaxed) as i64 * 86_400;
                 let _ = svc.write_tx.try_send(ClipboardWriteJob { kind, content: snap.content, source_app: snap.source_app, domain, ttl_secs });

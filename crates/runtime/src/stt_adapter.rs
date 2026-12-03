@@ -114,17 +114,25 @@ impl LocalSttAdapter {
 
     pub fn status(&self, language_hint: Option<&str>) -> SttStatusPayload {
         let pk_w = self.manifest.is_parakeet_installed(&self.models_dir);
+        let mt_w = self.manifest.is_moonshine_tiny_installed(&self.models_dir);
+        let mb_w = self.manifest.is_moonshine_base_installed(&self.models_dir);
         let wh_w = self.manifest.is_whisper_installed(&self.models_dir);
+        let sherpa_ready = pk_w || mb_w || mt_w;
         let pk_b = discover_stt_binary(&["sherpa-onnx-offline", "sherpa-onnx"]).is_some();
         let wh_b = discover_stt_binary(&["whisper-cli", "whisper-cpp", "main"]).is_some();
-        let active = select_stt_engine(pk_w && pk_b, wh_w && wh_b, language_hint);
+        let active = select_stt_engine(sherpa_ready && pk_b, wh_w && wh_b, language_hint);
         let reason = match active {
-            SttEngineKind::Unavailable => Some("Install Parakeet-TDT-0.6B-v3 (or Whisper Turbo) weights and runtime binary in Models & settings.".to_string()),
+            SttEngineKind::Unavailable if sherpa_ready || wh_w => {
+                Some("Weights downloaded. Speech runtime binary will be used when available.".to_string())
+            }
+            SttEngineKind::Unavailable => {
+                Some("Download a transcription model below to enable offline voice and call notes.".to_string())
+            }
             _ => None,
         };
         SttStatusPayload {
             active_engine: active,
-            parakeet_weights_installed: pk_w,
+            parakeet_weights_installed: pk_w || mb_w || mt_w,
             whisper_weights_installed: wh_w,
             parakeet_binary_found: pk_b,
             whisper_binary_found: wh_b,
@@ -181,9 +189,11 @@ impl SttProvider for LocalSttAdapter {
             SttEngineKind::WhisperLargeV3Turbo => {
                 let bin = discover_stt_binary(&["whisper-cli", "whisper-cpp", "main"])
                     .ok_or_else(|| RuntimeError::Embedding("whisper-cli binary not found".into()))?;
+                let turbo_p = self.models_dir.join(&self.manifest.whisper_turbo.filename);
+                let model_path = if turbo_p.is_file() { turbo_p } else { self.models_dir.join(&self.manifest.whisper_medium.filename) };
                 let lang = language_hint.unwrap_or("auto").to_string();
                 let args = vec![
-                    "-m".into(), self.models_dir.join(&self.manifest.whisper_turbo.filename).to_string_lossy().to_string(),
+                    "-m".into(), model_path.to_string_lossy().to_string(),
                     "-f".into(), wav_str, "-nt".into(), "-l".into(), lang,
                 ];
                 tokio::task::spawn_blocking(move || Self::run_cli_no_window(&bin, &args)).await

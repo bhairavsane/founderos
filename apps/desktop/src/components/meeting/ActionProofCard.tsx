@@ -24,29 +24,29 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
   return (
     <div
       style={{
-        background: 'var(--color-panel)',
+        background: 'var(--color-canvas)',
         border: '1px solid var(--color-hairline)',
-        borderRadius: 'var(--radius-md)',
-        padding: '12px 14px',
+        borderRadius: 'var(--radius-lg)',
+        padding: '16px 18px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '8px',
+        gap: '10px',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px', background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}>
+          <span style={{ fontSize: '11px', fontWeight: 500, padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', color: 'var(--color-text)' }}>
             {dirLabel} · {item.ownerLabel}
           </span>
           {item.slipCount > 0 && (
-            <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px', background: 'var(--color-danger-subtle)', color: 'var(--color-danger)' }}>
+            <span style={{ fontSize: '11px', fontWeight: 500, padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--color-danger-subtle)', color: 'var(--color-danger)' }}>
               Drifted {item.slipCount}x
             </span>
           )}
           {item.advisory && (
             <span
               title={item.advisory.recommendation}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '2px 7px', borderRadius: '6px', background: 'var(--color-warning-subtle)', color: 'var(--color-warning)' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--color-warning-subtle)', color: 'var(--color-warning)' }}
             >
               <AlertCircle size={11} /> {item.advisory.advisoryTag} (advisory)
             </span>
@@ -57,12 +57,12 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
         </span>
       </div>
 
-      <div style={{ fontSize: '13px', color: 'var(--color-text)', lineHeight: 1.45 }}>
+      <div style={{ fontSize: '13.5px', fontWeight: 500, color: 'var(--color-text)', lineHeight: 1.45 }}>
         {item.actionText}
       </div>
 
       {item.advisory && (
-        <div style={{ fontSize: '11.5px', color: 'var(--color-secondary)', background: 'var(--color-surface)', padding: '6px 9px', borderRadius: 'var(--radius-sm)' }}>
+        <div style={{ fontSize: '11.5px', color: 'var(--color-secondary)', background: 'var(--color-surface)', padding: '8px 12px', borderRadius: 'var(--radius-sm)' }}>
           {item.advisory.recommendation}
         </div>
       )}
@@ -72,7 +72,7 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
           {item.attachedFileNames.map((name) => (
             <span
               key={name}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '3px 8px', borderRadius: '6px', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', color: 'var(--color-text)' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '4px 10px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', color: 'var(--color-text)' }}
             >
               <FileText size={11} /> {name}
             </span>
@@ -85,14 +85,14 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
           <button
             type="button"
             onClick={() => setShowDraft((v) => !v)}
-            style={{ background: 'transparent', border: '1px solid var(--color-hairline)', color: 'var(--color-secondary)', borderRadius: '6px', padding: '4px 8px', fontSize: '11.5px', cursor: 'pointer' }}
+            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', color: 'var(--color-secondary)', borderRadius: 'var(--radius-full)', padding: '5px 12px', fontSize: '11.5px', cursor: 'pointer' }}
           >
             {showDraft ? 'Hide Draft' : 'View Staged Draft'}
           </button>
           <button
             type="button"
             onClick={handleCopyDraft}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'transparent', border: '1px solid var(--color-hairline)', color: 'var(--color-text)', borderRadius: '6px', padding: '4px 8px', fontSize: '11.5px', cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', color: 'var(--color-text)', borderRadius: 'var(--radius-full)', padding: '5px 12px', fontSize: '11.5px', cursor: 'pointer' }}
           >
             <Copy size={11} /> {copied ? 'Copied' : 'Copy Draft'}
           </button>
@@ -102,7 +102,7 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
           <button
             type="button"
             onClick={() => onResolve(item.id, 'fulfilled')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--color-success-subtle)', border: 'none', color: 'var(--color-success)', borderRadius: '6px', padding: '4px 9px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--color-success-subtle)', border: 'none', color: 'var(--color-success)', borderRadius: 'var(--radius-full)', padding: '5px 12px', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
           >
             <Check size={12} /> Mark Done
           </button>
@@ -110,7 +110,7 @@ export const ActionProofCard: React.FC<ActionProofCardProps> = ({ item, onResolv
       </div>
 
       {showDraft && (
-        <pre className="selectable-text" style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap', background: 'var(--color-canvas)', padding: '8px 10px', borderRadius: 'var(--radius-sm)', color: 'var(--color-secondary)' }}>
+        <pre className="selectable-text" style={{ fontSize: '11.5px', fontFamily: 'var(--font-sans)', whiteSpace: 'pre-wrap', background: 'var(--color-surface)', padding: '10px 12px', borderRadius: 'var(--radius-sm)', color: 'var(--color-secondary)' }}>
           {item.stagedDraft}
         </pre>
       )}

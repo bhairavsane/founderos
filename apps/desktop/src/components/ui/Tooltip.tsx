@@ -58,7 +58,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
           role="tooltip"
           style={{
             position: 'absolute',
-            zIndex: 1000,
+            zIndex: 1200,
             pointerEvents: 'none',
             padding: '4px 8px',
             fontSize: 'var(--text-xs)',

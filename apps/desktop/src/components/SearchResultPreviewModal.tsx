@@ -72,7 +72,8 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0, 0, 0, 0.7)',
+        background: 'rgba(17, 19, 23, 0.28)',
+        backdropFilter: 'blur(8px)',
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
@@ -85,17 +86,18 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
         aria-modal="true"
         aria-labelledby="preview-title"
         style={{
-          background: 'var(--color-panel)',
-          border: '1px solid var(--color-hairline)',
-          borderRadius: 'var(--radius-lg)',
+          background: 'rgba(255, 255, 255, 0.94)',
+          backdropFilter: 'blur(24px)',
+          border: '1px solid rgba(255, 255, 255, 0.85)',
+          borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--shadow-sheet)',
-          padding: 'var(--space-6)',
+          padding: '24px',
           width: '100%',
           maxWidth: isPdf ? '780px' : '640px',
           height: isPdf ? '620px' : undefined,
           display: 'flex',
           flexDirection: 'column',
-          gap: 'var(--space-4)',
+          gap: '16px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -106,7 +108,7 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
                 id="preview-title"
                 style={{
                   fontSize: 'var(--text-base)',
-                  fontWeight: 'var(--font-semibold)',
+                  fontWeight: 'var(--font-medium)',
                   color: 'var(--color-text)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -124,13 +126,13 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
             onClick={onClose}
             aria-label="Close preview"
             style={{
-              background: 'transparent',
+              background: 'var(--color-panel)',
               border: 'none',
               color: 'var(--color-secondary)',
-              fontSize: '18px',
+              width: '30px',
+              height: '30px',
+              borderRadius: 'var(--radius-full)',
               cursor: 'pointer',
-              padding: '4px',
-              borderRadius: 'var(--radius-sm)',
             }}
           >
             ✕
@@ -141,8 +143,8 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
           style={{
             flex: isPdf ? 1 : undefined,
             minHeight: isPdf ? 0 : undefined,
-            background: 'var(--color-surface)',
-            borderRadius: 'var(--radius-md)',
+            background: 'var(--color-canvas)',
+            borderRadius: 'var(--radius-lg)',
             padding: isPdf ? '12px' : '20px',
             border: '1px solid var(--color-hairline)',
             display: 'flex',
@@ -183,33 +185,15 @@ export const SearchResultPreviewModal: React.FC<SearchResultPreviewModalProps> =
               />
             </div>
           ) : (
-            <p
-              style={{
-                fontSize: 'var(--text-sm)',
-                color: 'var(--color-text)',
-                lineHeight: 1.6,
-                margin: 0,
-                whiteSpace: 'pre-wrap',
-                maxHeight: '300px',
-                overflowY: 'auto',
-              }}
-            >
+            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap', maxHeight: '300px', overflowY: 'auto' }}>
               {cleanRowSnippet(loadedPreview?.excerptText || '') || cleanSnippet}
             </p>
           )}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              onOpenSource(item.filePath);
-              onClose();
-            }}
-          >
+          <Button variant="secondary" onClick={onClose}>Close</Button>
+          <Button variant="primary" onClick={() => { onOpenSource(item.filePath); onClose(); }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <ExternalLink size={14} />
               Open file

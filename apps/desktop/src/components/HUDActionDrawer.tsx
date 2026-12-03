@@ -30,14 +30,14 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
       style={{
         position: 'absolute',
         right: '16px',
-        bottom: '44px',
-        width: '280px',
-        background: 'rgba(15, 18, 28, 0.94)',
-        backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(255, 255, 255, 0.16)',
-        borderRadius: '12px',
-        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.65)',
-        padding: '8px',
+        bottom: '46px',
+        width: '288px',
+        background: 'rgba(255, 255, 255, 0.94)',
+        backdropFilter: 'blur(24px)',
+        border: '1px solid rgba(17, 19, 23, 0.08)',
+        borderRadius: '22px',
+        boxShadow: '0 24px 50px -12px rgba(17, 19, 23, 0.16)',
+        padding: '10px',
         zIndex: 40,
         display: 'flex',
         flexDirection: 'column',
@@ -49,24 +49,25 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '4px 8px 6px',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          padding: '4px 10px 8px',
+          borderBottom: '1px solid rgba(17, 19, 23, 0.06)',
           marginBottom: '2px',
         }}
       >
-        <span style={{ fontSize: '11px', fontWeight: 600, color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: 500, color: '#4B525E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Actions · {item.fileName}
         </span>
         <button
           type="button"
           onClick={onClose}
           style={{
-            background: 'transparent',
+            background: '#F3F4F2',
             border: 'none',
-            color: '#cbd5e1',
+            borderRadius: '999px',
+            color: '#4B525E',
             fontSize: '10px',
             cursor: 'pointer',
-            padding: '2px 4px',
+            padding: '2px 8px',
           }}
         >
           Esc
@@ -89,11 +90,11 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
               justifyContent: 'space-between',
               gap: '8px',
               width: '100%',
-              padding: '7px 10px',
-              borderRadius: '8px',
+              padding: '8px 12px',
+              borderRadius: '14px',
               border: 'none',
-              background: isFocused ? '#1e40af' : 'transparent',
-              color: isFocused ? '#ffffff' : '#f8fafc',
+              background: isFocused ? '#111317' : 'transparent',
+              color: isFocused ? '#FFFFFF' : '#111317',
               fontSize: '12px',
               cursor: 'pointer',
               textAlign: 'left',
@@ -103,17 +104,17 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
               <kbd
                 style={{
                   fontSize: '10px',
-                  padding: '1px 5px',
-                  borderRadius: '4px',
-                  background: isFocused ? 'rgba(255,255,255,0.2)' : '#1e293b',
-                  color: isFocused ? '#ffffff' : '#94a3b8',
+                  padding: '2px 6px',
+                  borderRadius: '999px',
+                  background: isFocused ? 'rgba(255,255,255,0.2)' : '#F3F4F2',
+                  color: isFocused ? '#FFFFFF' : '#4B525E',
                 }}
               >
                 {action.shortcut}
               </kbd>
               <span style={{ fontWeight: 500 }}>{action.label}</span>
             </span>
-            <span style={{ fontSize: '10px', opacity: 0.7 }}>{action.hint}</span>
+            <span style={{ fontSize: '10.5px', opacity: 0.7 }}>{action.hint}</span>
           </button>
         );
       })}

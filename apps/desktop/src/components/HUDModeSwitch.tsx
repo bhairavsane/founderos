@@ -19,54 +19,42 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({ mode, onChangeMode
     style={{
       display: 'inline-flex',
       alignItems: 'center',
-      gap: '6px',
+      padding: '3px',
+      borderRadius: '999px',
+      background: 'rgba(17, 19, 23, 0.05)',
+      gap: '2px',
       flexShrink: 0,
     }}
   >
-    {MODES.map((m, idx) => {
+    {MODES.map((m) => {
       const active = mode === m.id;
-      const prevActive = idx > 0 && mode === MODES[idx - 1].id;
       return (
-        <React.Fragment key={m.id}>
-          {idx > 0 && !active && !prevActive && (
-            <span
-              aria-hidden="true"
-              style={{
-                width: '1px',
-                height: '15px',
-                background: 'rgba(255, 255, 255, 0.14)',
-              }}
-            />
-          )}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className={active ? 'hud-corner-fade-border' : undefined}
-            onClick={() => onChangeMode(m.id)}
-            style={{
-              position: 'relative',
-              height: '32px',
-              padding: active ? '0 14px' : '0 10px',
-              borderRadius: '999px',
-              border: 'none',
-              background: active
-                ? 'radial-gradient(ellipse at 50% 100%, rgba(59, 130, 246, 0.32), rgba(255, 255, 255, 0.08))'
-                : 'transparent',
-              boxShadow: active ? '0 2px 12px rgba(59, 130, 246, 0.22)' : 'none',
-              color: active ? '#ffffff' : '#94a3b8',
-              fontSize: '12.5px',
-              fontWeight: active ? 600 : 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              lineHeight: 1,
-            }}
-          >
-            <span>{m.label}</span>
-          </button>
-        </React.Fragment>
+        <button
+          key={m.id}
+          type="button"
+          role="tab"
+          aria-selected={active}
+          onClick={() => onChangeMode(m.id)}
+          style={{
+            position: 'relative',
+            height: '28px',
+            padding: '0 13px',
+            borderRadius: '999px',
+            border: 'none',
+            background: active ? '#111317' : 'transparent',
+            boxShadow: active ? '0 2px 8px rgba(17, 19, 23, 0.14)' : 'none',
+            color: active ? '#FFFFFF' : '#4B525E',
+            fontSize: '12px',
+            fontWeight: active ? 500 : 400,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            lineHeight: 1,
+            transition: 'background 140ms ease, color 140ms ease',
+          }}
+        >
+          <span>{m.label}</span>
+        </button>
       );
     })}
   </div>

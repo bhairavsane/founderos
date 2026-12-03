@@ -18,6 +18,10 @@ pub fn is_win11_build(major: u32, build: u32) -> bool {
     major > 10 || (major == 10 && build >= 22000)
 }
 
+pub const fn rgb_to_colorref(r: u8, g: u8, b: u8) -> u32 {
+    (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
+}
+
 #[cfg(target_os = "windows")]
 fn detect_win11() -> bool {
     #[repr(C)]
@@ -94,6 +98,8 @@ mod windows {
     const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
     const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
     const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+    const DWMWA_TEXT_COLOR: u32 = 36;
     const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
     const DWMWCP_ROUND: u32 = 2;
     const DWMWA_COLOR_NONE: u32 = 0xFFFFFFFE;
@@ -138,6 +144,30 @@ mod windows {
         let _ = window_vibrancy::clear_acrylic(window);
         false
     }
+
+    pub fn apply_win_main_chrome(window: &tauri::WebviewWindow, win11: bool) {
+        if let Ok(hwnd) = window.hwnd() {
+            let light_mode = 0i32;
+            unsafe {
+                let _ = dwm_set_attr(hwnd.0, DWMWA_USE_IMMERSIVE_DARK_MODE, &light_mode);
+                if win11 {
+                    let caption = super::rgb_to_colorref(255, 255, 255);
+                    let text = super::rgb_to_colorref(17, 19, 23);
+                    let border = super::rgb_to_colorref(232, 234, 231);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_CAPTION_COLOR, &caption);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_TEXT_COLOR, &text);
+                    let _ = dwm_set_attr(hwnd.0, DWMWA_BORDER_COLOR, &border);
+                }
+            }
+        }
+    }
+}
+
+pub fn apply_main_window_chrome(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    windows::apply_win_main_chrome(window, detect_win11());
+    #[cfg(not(target_os = "windows"))]
+    let _ = window;
 }
 
 #[tauri::command]
@@ -179,7 +209,7 @@ pub fn set_hud_reduce_transparency(
 
 #[cfg(test)]
 mod tests {
-    use super::is_win11_build;
+    use super::{is_win11_build, rgb_to_colorref};
 
     #[test]
     fn distinguishes_win11_and_win10_builds_correctly() {
@@ -187,5 +217,11 @@ mod tests {
         assert!(!is_win11_build(10, 21999));
         assert!(is_win11_build(10, 22000));
         assert!(is_win11_build(10, 26100));
+    }
+
+    #[test]
+    fn encodes_rgb_as_win32_bgr_colorref() {
+        assert_eq!(rgb_to_colorref(255, 255, 255), 0x00FF_FFFF);
+        assert_eq!(rgb_to_colorref(17, 19, 23), 0x0017_1311);
     }
 }

@@ -60,10 +60,12 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         alignSelf: isUser ? 'flex-end' : 'flex-start',
         maxWidth: isUser ? '75%' : '100%',
         width: isUser ? 'auto' : '100%',
-        background: isUser ? 'var(--color-surface)' : 'transparent',
-        border: isUser ? '1px solid var(--color-hairline)' : 'none',
-        borderRadius: isUser ? 'var(--radius-lg)' : '0',
-        padding: isUser ? '12px 18px' : '8px 0',
+        background: isUser ? '#111317' : 'var(--color-surface)',
+        color: isUser ? '#FFFFFF' : 'var(--color-text)',
+        border: isUser ? 'none' : '1px solid var(--color-hairline)',
+        borderRadius: isUser ? '24px 24px 6px 24px' : 'var(--radius-lg)',
+        padding: isUser ? '12px 18px' : '20px 24px',
+        boxShadow: isUser ? '0 8px 20px -6px rgba(17, 19, 23, 0.14)' : 'var(--shadow-raised)',
         position: 'relative',
         boxSizing: 'border-box',
       }}
@@ -71,11 +73,10 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       {!isUser && message.warning && (
         <div
           style={{
-            marginBottom: '10px',
-            padding: '8px 12px',
+            marginBottom: '12px',
+            padding: '8px 14px',
             borderRadius: 'var(--radius-sm)',
             background: 'var(--color-warning-subtle)',
-            border: '1px solid rgba(245, 158, 11, 0.35)',
             color: 'var(--color-warning)',
             fontSize: 'var(--text-xs)',
           }}
@@ -84,34 +85,33 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
         </div>
       )}
 
-      <div className="selectable-text" style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: 'var(--color-text)' }}>
+      <div className="selectable-text" style={{ fontSize: 'var(--text-base)', lineHeight: 1.65, color: isUser ? '#FFFFFF' : 'var(--color-text)' }}>
         {message.isStreaming && !message.text && (
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '10px',
-              padding: '8px 14px',
+              padding: '6px 14px',
               borderRadius: '999px',
-              background: 'rgba(59, 130, 246, 0.08)',
-              border: '1px solid rgba(96, 165, 250, 0.22)',
-              color: '#e2e8f0',
-              fontSize: '13px',
+              background: 'var(--color-success-subtle)',
+              color: 'var(--color-success)',
+              fontSize: '12.5px',
               fontWeight: 500,
             }}
           >
             <span
               style={{
-                width: '14px',
-                height: '14px',
+                width: '13px',
+                height: '13px',
                 borderRadius: '50%',
-                border: '2px solid rgba(96, 165, 250, 0.25)',
-                borderTopColor: '#60a5fa',
+                border: '2px solid rgba(23, 122, 101, 0.25)',
+                borderTopColor: 'var(--color-success)',
                 display: 'inline-block',
                 animation: 'spin 0.8s linear infinite',
               }}
             />
-            <span style={{ letterSpacing: '0.01em' }}>Thinking</span>
+            <span>Thinking</span>
           </div>
         )}
         <MarkdownContent
@@ -123,17 +123,17 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
       </div>
 
       {!isUser && message.text && !message.isStreaming && message.id !== 'welcome' && !message.routingPrompt && (
-        <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             onClick={handleCopy}
             style={{
-              background: 'transparent',
+              background: 'var(--color-panel)',
               border: 'none',
-              color: 'var(--color-secondary)',
+              color: 'var(--color-text)',
               fontSize: 'var(--text-xs)',
               cursor: 'pointer',
-              padding: '4px 8px',
-              borderRadius: 'var(--radius-sm)',
+              padding: '4px 12px',
+              borderRadius: 'var(--radius-full)',
             }}
           >
             {copied ? 'Copied' : 'Copy answer'}
@@ -150,13 +150,13 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                background: 'transparent',
+                background: pinned ? 'var(--color-success-subtle)' : 'var(--color-panel)',
                 border: 'none',
-                color: pinned ? '#93c5fd' : 'var(--color-secondary)',
+                color: pinned ? 'var(--color-success)' : 'var(--color-secondary)',
                 fontSize: 'var(--text-xs)',
                 cursor: 'pointer',
-                padding: '4px 8px',
-                borderRadius: 'var(--radius-sm)',
+                padding: '4px 12px',
+                borderRadius: 'var(--radius-full)',
               }}
             >
               <Pin size={12} />
@@ -164,8 +164,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
             </button>
           )}
           {message.modelUsed && (
-            <span style={{ fontSize: '11px', color: message.usedFallback ? 'var(--color-warning)' : '#94a3b8', fontFamily: 'var(--font-mono)' }}>
-              {message.usedFallback ? `Fallback (${message.modelUsed})` : `Model: ${message.modelUsed}`}
+            <span style={{ fontSize: '11px', color: 'var(--color-secondary)', padding: '2px 8px' }}>
+              {message.usedFallback ? `Fallback (${message.modelUsed})` : message.modelUsed}
             </span>
           )}
         </div>
@@ -173,12 +173,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
 
       {message.routingPrompt && (
         <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <Button variant="secondary" onClick={message.routingPrompt.onSearch}>
-            View Search Results
-          </Button>
-          <Button variant="secondary" onClick={message.routingPrompt.onAskAnyway}>
-            Ask anyway
-          </Button>
+          <Button variant="secondary" onClick={message.routingPrompt.onSearch}>View Search Results</Button>
+          <Button variant="secondary" onClick={message.routingPrompt.onAskAnyway}>Ask anyway</Button>
         </div>
       )}
 
@@ -189,7 +185,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
             bottom: '100%',
             left: '0',
             marginBottom: '8px',
-            background: 'var(--color-panel)',
+            background: 'rgba(255, 255, 255, 0.96)',
+            backdropFilter: 'blur(20px)',
             border: '1px solid var(--color-hairline-highlight)',
             borderRadius: 'var(--radius-md)',
             padding: '12px 16px',
@@ -202,13 +199,13 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
             {hoveredChunk.displayName}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--color-secondary)', lineHeight: 1.4 }}>
-            "{hoveredChunk.excerpt}"
+            &ldquo;{hoveredChunk.excerpt}&rdquo;
           </div>
         </div>
       )}
 
       {!isUser && !message.isStreaming && message.text && !isRefusalResponse(message.text) && message.sources && message.sources.length > 0 && (
-        <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--color-hairline)' }}>
+        <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--color-hairline)' }}>
           <button
             type="button"
             onClick={() => setSourcesOpen((prev) => !prev)}
@@ -219,19 +216,17 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
               background: 'transparent',
               border: 'none',
               padding: '4px 0',
-              fontSize: '11px',
-              fontWeight: 600,
-              color: '#94a3b8',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              fontSize: '12px',
+              fontWeight: 500,
+              color: 'var(--color-secondary)',
               cursor: 'pointer',
             }}
           >
             {sourcesOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            <span>Verified sources ({message.sources.length})</span>
+            <span>Sources ({message.sources.length})</span>
           </button>
           {sourcesOpen && (
-            <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {message.sources.map((c, idx) => (
                 <SourceCard key={idx} index={idx + 1} chunk={c} onOpen={onOpenSource} />
               ))}

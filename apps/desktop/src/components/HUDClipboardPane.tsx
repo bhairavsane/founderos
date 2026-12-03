@@ -109,53 +109,71 @@ export const HUDClipboardPane: React.FC<HUDClipboardPaneProps> = ({
   };
 
   const handleCopy = (txt: string) => {
-    if (onCopyText) onCopyText(txt);
-    else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) void navigator.clipboard.writeText(txt);
+    if (onCopyText) {
+      onCopyText(txt);
+      return;
+    }
+    const fallbackCopy = () => {
+      if (typeof document === 'undefined') return;
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch { /* ignore */ }
+      document.body.removeChild(ta);
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(txt).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   };
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.025)', gap: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 18px', borderBottom: '1px solid rgba(17, 19, 23, 0.06)', background: 'rgba(255, 255, 255, 0.5)', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button type="button" onClick={() => void handleTogglePause()} style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', background: status.paused ? '#15803d' : 'rgba(255, 255, 255, 0.1)', color: '#f8fafc', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+          <button type="button" onClick={() => void handleTogglePause()} style={{ padding: '4px 12px', borderRadius: '999px', border: 'none', background: status.paused ? '#0E5A47' : '#111317', color: '#FFFFFF', fontSize: '11px', fontWeight: 500, cursor: 'pointer' }}>
             {status.paused ? 'Resume Capture' : 'Pause Capture'}
           </button>
-          <button type="button" onClick={() => void handleCycleRetention()} title="Toggle 7d / 30d retention" style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.14)', background: 'transparent', color: '#cbd5e1', fontSize: '11px', cursor: 'pointer' }}>
+          <button type="button" onClick={() => void handleCycleRetention()} title="Toggle 7d / 30d retention" style={{ padding: '4px 10px', borderRadius: '999px', border: '1px solid rgba(17, 19, 23, 0.12)', background: '#FFFFFF', color: '#4B525E', fontSize: '11px', cursor: 'pointer' }}>
             Keep: {status.retentionDays}d
           </button>
         </div>
-        <button type="button" disabled={items.length === 0} onClick={() => void handleClear()} style={{ padding: '4px 9px', borderRadius: '6px', border: 'none', background: 'transparent', color: items.length ? '#fca5a5' : '#94a3b8', opacity: items.length ? 1 : 0.65, fontSize: '11px', cursor: items.length ? 'pointer' : 'default' }}>
+        <button type="button" disabled={items.length === 0} onClick={() => void handleClear()} style={{ padding: '4px 10px', borderRadius: '999px', border: 'none', background: 'transparent', color: items.length ? '#B91C1C' : '#5B6270', opacity: items.length ? 1 : 0.72, fontSize: '11px', cursor: items.length ? 'pointer' : 'default' }}>
           Clear history
         </button>
       </div>
 
       {status.status === 'waylandDegraded' && (
-        <div role="status" style={{ margin: '10px 16px 0', padding: '8px 12px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#fde68a', fontSize: '11.5px' }}>
+        <div role="status" style={{ margin: '10px 16px 0', padding: '8px 14px', borderRadius: '14px', background: '#FEF3C7', border: '1px solid rgba(180, 83, 9, 0.2)', color: '#92400E', fontSize: '11.5px' }}>
           {status.reason || 'Wayland session limits background clipboard monitoring.'}
         </div>
       )}
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {items.length === 0 ? (
-          <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '12px', padding: '44px 16px' }}>
+          <div style={{ textAlign: 'center', color: '#4B525E', fontSize: '12px', padding: '44px 16px' }}>
             {query.trim() ? 'No matching clipboard captures found.' : 'No clipboard items captured yet.'}
           </div>
         ) : (
           items.map((item) => (
-            <div key={item.id} className="hud-glass-card" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '10.5px', color: '#94a3b8' }}>
+            <div key={item.id} className="hud-glass-card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#4B525E' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ padding: '1px 6px', borderRadius: '4px', background: '#1e293b', color: '#93c5fd', textTransform: 'uppercase', fontWeight: 600 }}>{item.kind}</span>
+                  <span style={{ padding: '1px 8px', borderRadius: '999px', background: '#F3F4F2', color: '#111317', fontWeight: 500 }}>{item.kind}</span>
                   {item.sourceApp && <span>{item.sourceApp}</span>}
                   {item.sourceDomain && <span>· {item.sourceDomain}</span>}
                   <span>· {formatAge(item.updatedAt)}</span>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button type="button" onClick={() => handleCopy(item.content)} style={{ background: 'transparent', border: 'none', color: '#60a5fa', cursor: 'pointer', fontSize: '11px', padding: 0 }}>Copy</button>
-                  <button type="button" onClick={() => void handleDelete(item.id)} style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '11px', padding: 0 }}>Delete</button>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" onClick={() => handleCopy(item.content)} style={{ background: 'transparent', border: 'none', color: '#111317', fontWeight: 500, cursor: 'pointer', fontSize: '11px', padding: 0 }}>Copy</button>
+                  <button type="button" onClick={() => void handleDelete(item.id)} style={{ background: 'transparent', border: 'none', color: '#B91C1C', cursor: 'pointer', fontSize: '11px', padding: 0 }}>Delete</button>
                 </div>
               </div>
-              <div style={{ fontSize: '12.5px', color: '#e2e8f0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '84px', overflow: 'hidden' }}>
+              <div style={{ fontSize: '12.5px', color: '#111317', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '84px', overflow: 'hidden' }}>
                 {item.content}
               </div>
             </div>

@@ -27,11 +27,12 @@ export function SegmentedControl<T extends string = string>({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '3px',
-        background: 'var(--color-surface)',
+        padding: '4px',
+        background: 'rgba(255, 255, 255, 0.78)',
         border: '1px solid var(--color-hairline)',
-        borderRadius: 'var(--radius-sm)',
-        gap: '2px',
+        borderRadius: 'var(--radius-full)',
+        gap: '4px',
+        boxShadow: '0 2px 10px rgba(17, 19, 23, 0.03)',
       }}
     >
       {options.map((option) => {
@@ -46,17 +47,16 @@ export function SegmentedControl<T extends string = string>({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: isSm ? '3px 8px' : '5px 12px',
+              padding: isSm ? '4px 12px' : '6px 16px',
               fontSize: isSm ? 'var(--text-xs)' : 'var(--text-sm)',
               fontFamily: 'var(--font-sans)',
               fontWeight: isSelected ? 'var(--font-medium)' : 'var(--font-regular)',
-              color: isSelected ? 'var(--color-text)' : 'var(--color-secondary)',
-              background: isSelected ? 'var(--color-panel)' : 'transparent',
-              border: isSelected ? '1px solid var(--color-hairline)' : '1px solid transparent',
-              borderRadius: '6px',
+              color: isSelected ? '#FFFFFF' : 'var(--color-secondary)',
+              background: isSelected ? '#111317' : 'transparent',
+              border: 'none',
+              borderRadius: 'var(--radius-full)',
               cursor: 'pointer',
               transition: 'background var(--duration-micro), color var(--duration-micro)',
-              boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.3)' : 'none',
             }}
           >
             <span>{option.label}</span>
@@ -64,10 +64,10 @@ export function SegmentedControl<T extends string = string>({
               <span
                 style={{
                   fontSize: '11px',
-                  padding: '1px 5px',
+                  padding: '1px 6px',
                   borderRadius: 'var(--radius-full)',
-                  background: isSelected ? 'var(--color-hairline-highlight)' : 'var(--color-hairline)',
-                  color: 'var(--color-secondary)',
+                  background: isSelected ? 'rgba(255, 255, 255, 0.2)' : 'var(--color-panel)',
+                  color: isSelected ? '#FFFFFF' : 'var(--color-secondary)',
                 }}
               >
                 {option.badge}
