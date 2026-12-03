@@ -51,9 +51,13 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
 
   if (overallCount === 0 && !searchFilter && !scopedFolder) {
     return (
-      <div style={{ padding: '60px 20px', background: 'var(--aura-aqua-peach)', borderRadius: 'var(--radius-xl)', border: '1px solid rgba(255, 255, 255, 0.85)', boxShadow: 'var(--shadow-raised)' }}>
+      <div style={{ padding: '56px 24px', background: 'var(--color-surface)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)' }}>
         <EmptyState
-          icon={<FolderPlus size={36} color="var(--color-secondary)" />}
+          icon={
+            <div style={{ width: '56px', height: '56px', borderRadius: '18px', background: 'var(--color-canvas)', border: '1px solid var(--color-hairline)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FolderPlus size={26} color="var(--color-secondary)" />
+            </div>
+          }
           title="No files added yet"
           description="Pick a folder on your computer to make your documents, screenshots, and recordings searchable."
           action={<Button variant="primary" size="md" onClick={onAddFolder}>Add folder</Button>}

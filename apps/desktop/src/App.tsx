@@ -169,24 +169,26 @@ export const App: React.FC = () => {
             />
           )}
         />
-        <main style={{ flex: 1, overflowY: 'auto', background: 'var(--color-canvas)', position: 'relative' }}>
-          {(currentTab === 'search' || currentTab === 'home') && (
-            <UniversalSearch initialQuery={searchInitialQuery} onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }} />
-          )}
-          {currentTab === 'ask' && (
-            <AskNodra initialQuery={askInitialQuery} modelStatus={modelStatus} onModelChange={refreshModelStatus} onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }} />
-          )}
-          {currentTab === 'meetings' && <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />}
-          {currentTab === 'library' && (
-            <Library
-              initialOpenAttention={openAttentionInLibrary}
-              onCloseAttention={() => setOpenAttentionInLibrary(false)}
-              indexingProgress={indexingProgress}
-              cleanupStatus={cleanupStatus}
-              onOptimisticIndexStart={handleOptimisticIndexingStart}
-            />
-          )}
-          {currentTab === 'models' && <ModelsIndexing onModelConfigChanged={refreshModelStatus} />}
+        <main style={{ flex: 1, overflowY: 'auto', scrollbarGutter: 'stable', background: 'var(--color-canvas)', position: 'relative' }}>
+          <div key={currentTab} className="nodra-view-enter" style={{ minHeight: '100%', height: currentTab === 'ask' ? '100%' : 'auto' }}>
+            {(currentTab === 'search' || currentTab === 'home') && (
+              <UniversalSearch initialQuery={searchInitialQuery} onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }} />
+            )}
+            {currentTab === 'ask' && (
+              <AskNodra initialQuery={askInitialQuery} modelStatus={modelStatus} onModelChange={refreshModelStatus} onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }} />
+            )}
+            {currentTab === 'meetings' && <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />}
+            {currentTab === 'library' && (
+              <Library
+                initialOpenAttention={openAttentionInLibrary}
+                onCloseAttention={() => setOpenAttentionInLibrary(false)}
+                indexingProgress={indexingProgress}
+                cleanupStatus={cleanupStatus}
+                onOptimisticIndexStart={handleOptimisticIndexingStart}
+              />
+            )}
+            {currentTab === 'models' && <ModelsIndexing onModelConfigChanged={refreshModelStatus} />}
+          </div>
         </main>
       </div>
       <MeetingAutoPopup snapshot={detector} onStart={startNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />

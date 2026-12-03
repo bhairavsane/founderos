@@ -63,8 +63,8 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
       {snapshot.wrapupRescue.length > 0 && (
         <div
           style={{
-            background: 'var(--card-tint-olive)',
-            border: '1px solid rgba(255, 255, 255, 0.8)',
+            background: 'var(--color-warning-subtle)',
+            border: '1px solid rgba(133, 77, 14, 0.16)',
             borderRadius: 'var(--radius-lg)',
             padding: '12px 16px',
             display: 'flex',

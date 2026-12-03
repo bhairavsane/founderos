@@ -53,6 +53,7 @@ fn wire_main_window(app: &tauri::App, show_main_on_startup: bool) {
     let Some(w) = app.get_webview_window("main") else {
         return;
     };
+    crate::hud_effects::apply_main_window_chrome(&w);
     if show_main_on_startup {
         let _ = w.show();
         let _ = w.set_focus();
@@ -60,8 +61,8 @@ fn wire_main_window(app: &tauri::App, show_main_on_startup: bool) {
         let _ = w.hide();
     }
     let main_win = w.clone();
-    w.on_window_event(move |event| match event {
-        tauri::WindowEvent::CloseRequested { api, .. } => {
+    w.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             let app_handle = main_win.app_handle();
             if is_resident_mode(app_handle) {
                 api.prevent_close();
@@ -72,15 +73,6 @@ fn wire_main_window(app: &tauri::App, show_main_on_startup: bool) {
                 quit_application(app_handle);
             }
         }
-        tauri::WindowEvent::Resized(_) => {
-            let app_handle = main_win.app_handle();
-            if is_resident_mode(app_handle) && main_win.is_minimized().unwrap_or(false) {
-                let _ = main_win.hide();
-                shrink_storage_memory(app_handle);
-                app_logger::log_event("INFO", "tray", "Minimized main window hidden to system tray");
-            }
-        }
-        _ => {}
     });
 }
 

@@ -5,17 +5,21 @@ import {
   downloadModel,
   cancelDownload,
   importOfflineModel,
+  deleteInstalledModel,
   listenToDownloadProgress,
   InstalledModelInfo,
 } from '../services/api';
+import { downloadSttModel, listSttModels } from '../services/meetingApi';
 import { fetchProjectorStatus, pickModelFile, ProjectorInfo } from '../services/libraryApi';
 import { getHardwareProfile, setHardwareProfile } from '../services/memoryApi';
 import { ModelConfigState } from '../types';
 import { EngineStatusCard } from './models/EngineStatusCard';
 import { ModelWeightsCard } from './models/ModelWeightsCard';
 import { HardwareProfileSelector, HardwareProfile } from './models/HardwareProfileSelector';
+import { ShortcutStatusCard } from './models/ShortcutStatusCard';
 import { TechnicalDetailsDisclosure } from './models/TechnicalDetailsDisclosure';
-import { Button, Toast } from './ui';
+import { getModelCategory, getFriendlyModelName } from './models/ModelDownloadRow';
+import { Button, Dialog, Toast } from './ui';
 import { ChatHealthPill } from './ui/ChatHealthPill';
 
 interface ModelsIndexingProps {
@@ -28,6 +32,8 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
   const [downloading, setDownloading] = useState<string | null>(null);
   const [progress, setProgress] = useState<number>(0);
   const [progressText, setProgressText] = useState<string>('');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [confirmDeleteModel, setConfirmDeleteModel] = useState<InstalledModelInfo | null>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [projector, setProjector] = useState<ProjectorInfo>({
     file_name: 'mmproj-embeddinggemma-2-q8_0.gguf',
@@ -48,7 +54,9 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
   };
 
   const refreshAll = useCallback(() => {
-    listInstalledModels().then(setModels).catch(() => {});
+    Promise.all([listInstalledModels(), listSttModels()])
+      .then(([base, stt]) => setModels([...base, ...stt]))
+      .catch(() => {});
     fetchModelStatus().then(setModelStatus).catch(() => {});
     fetchProjectorStatus().then(setProjector).catch(() => {});
     getHardwareProfile().then(setProfileState).catch(() => {});
@@ -75,10 +83,15 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
 
   const handleDownload = async (modelName: string) => {
     setDownloading(modelName);
+    setDownloadError(null);
     setProgress(0);
-    setProgressText('Connecting...');
+    setProgressText('Checking disk space & connecting...');
     try {
-      await downloadModel(modelName);
+      if (getModelCategory(modelName) === 'transcription') {
+        await downloadSttModel(modelName);
+      } else {
+        await downloadModel(modelName);
+      }
       setProgress(100);
       setProgressText('Complete');
       setTimeout(() => {
@@ -86,14 +99,15 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
         setProgress(0);
         setProgressText('');
         refreshAll();
-      }, 500);
+      }, 450);
     } catch (err) {
       setDownloading(null);
       setProgress(0);
       setProgressText('');
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.toLowerCase().includes('cancel')) {
-        setToastMsg({ text: `Model download failed: ${msg}`, variant: 'warning' });
+        setDownloadError(msg);
+        setToastMsg({ text: msg, variant: 'warning' });
       }
       refreshAll();
     }
@@ -122,6 +136,25 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
     }
   };
 
+  const requestDelete = (modelName: string) => {
+    const found = models.find((m) => m.name === modelName) ?? null;
+    if (found) setConfirmDeleteModel(found);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteModel) return;
+    const target = confirmDeleteModel;
+    const label = getFriendlyModelName(target.name);
+    setConfirmDeleteModel(null);
+    try {
+      await deleteInstalledModel(target.name);
+      setToastMsg({ text: `${label} was removed from your local disk.`, variant: 'success' });
+      refreshAll();
+    } catch (e) {
+      setToastMsg({ text: `Failed to remove ${label}: ${e instanceof Error ? e.message : String(e)}`, variant: 'warning' });
+    }
+  };
+
   const chatReady = Boolean(modelStatus?.ollamaConnected && modelStatus.availableChatModels.length > 0);
 
   return (
@@ -132,7 +165,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
           <span style={{ fontWeight: 500 }}>settings</span>
         </h1>
         <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
-          Manage your offline search and chat models. Downloaded once, stored on your computer.
+          Manage your offline indexing, chat, and transcription models. Downloaded once, stored on your computer.
         </p>
       </div>
 
@@ -160,14 +193,21 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
       </div>
 
       <div style={{ marginBottom: '20px' }}>
+        <ShortcutStatusCard />
+      </div>
+
+      <div style={{ marginBottom: '20px' }}>
         <ModelWeightsCard
           models={models}
           downloading={downloading}
           progress={progress}
           progressText={progressText}
+          downloadError={downloadError}
+          onDismissError={() => setDownloadError(null)}
           onDownload={handleDownload}
           onCancel={handleCancel}
           onImport={handleImport}
+          onDelete={requestDelete}
         />
       </div>
 
@@ -179,6 +219,18 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
         projectorInstalled={projector.is_installed}
         projectorPath={projector.expected_path}
         initialOpen={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('details') === 'open'}
+      />
+      <Dialog
+        isOpen={Boolean(confirmDeleteModel)}
+        onClose={() => setConfirmDeleteModel(null)}
+        title={confirmDeleteModel ? `Remove ${getFriendlyModelName(confirmDeleteModel.name)}?` : 'Remove model?'}
+        description={confirmDeleteModel
+          ? `This will permanently delete this model (~${(confirmDeleteModel.sizeBytes / (1024 * 1024)).toFixed(0)} MB) from your local disk. This cannot be undone, though you can re-download it anytime.`
+          : ''}
+        confirmLabel="Yes, remove"
+        cancelLabel="Cancel"
+        isDestructive
+        onConfirm={() => void handleConfirmDelete()}
       />
       {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>

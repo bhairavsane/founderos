@@ -54,17 +54,17 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
           marginBottom: '2px',
         }}
       >
-        <span style={{ fontSize: '11.5px', fontWeight: 500, color: '#5A606D', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: 500, color: '#4B525E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           Actions · {item.fileName}
         </span>
         <button
           type="button"
           onClick={onClose}
           style={{
-            background: '#F4F5F7',
+            background: '#F3F4F2',
             border: 'none',
             borderRadius: '999px',
-            color: '#5A606D',
+            color: '#4B525E',
             fontSize: '10px',
             cursor: 'pointer',
             padding: '2px 8px',
@@ -106,8 +106,8 @@ export const HUDActionDrawer: React.FC<HUDActionDrawerProps> = ({
                   fontSize: '10px',
                   padding: '2px 6px',
                   borderRadius: '999px',
-                  background: isFocused ? 'rgba(255,255,255,0.2)' : '#F4F5F7',
-                  color: isFocused ? '#FFFFFF' : '#5A606D',
+                  background: isFocused ? 'rgba(255,255,255,0.2)' : '#F3F4F2',
+                  color: isFocused ? '#FFFFFF' : '#4B525E',
                 }}
               >
                 {action.shortcut}

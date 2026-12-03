@@ -47,13 +47,13 @@ export const Popover: React.FC<PopoverProps> = ({
             bottom: 'calc(100% + 10px)',
             [align === 'left' ? 'left' : 'right']: 0,
             width: typeof width === 'number' ? `${width}px` : width,
-            background: 'rgba(255, 255, 255, 0.92)',
+            background: 'rgba(255, 255, 255, 0.96)',
             backdropFilter: 'blur(24px)',
             border: '1px solid var(--color-hairline)',
             borderRadius: 'var(--radius-lg)',
             boxShadow: 'var(--shadow-popover)',
             padding: '18px',
-            zIndex: 1000,
+            zIndex: 1200,
             fontFamily: 'var(--font-sans)',
           }}
         >

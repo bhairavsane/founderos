@@ -45,22 +45,25 @@ export const HardwareProfileSelector: React.FC<HardwareProfileSelectorProps> = (
         {PROFILES.map((p) => {
           const isSelected = profile === p.id;
           return (
-            <div
+            <button
               key={p.id}
+              type="button"
               onClick={() => onChange(p.id)}
               style={{
                 padding: '16px 18px',
-                borderRadius: 'var(--radius-lg)',
-                background: isSelected ? 'var(--card-tint-olive)' : 'var(--color-canvas)',
-                border: isSelected ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
+                borderRadius: 'var(--radius-md)',
+                background: isSelected ? '#FFFFFF' : 'var(--color-canvas)',
+                border: isSelected ? '1.5px solid #111317' : '1px solid var(--color-hairline)',
+                boxShadow: isSelected ? 'var(--shadow-raised)' : 'none',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
-                transition: 'background var(--duration-micro), border-color var(--duration-micro)',
+                textAlign: 'left',
+                transition: 'background var(--duration-micro), border-color var(--duration-micro), box-shadow var(--duration-micro)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                 <span style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text)' }}>
                   {p.name}
                 </span>
@@ -71,7 +74,7 @@ export const HardwareProfileSelector: React.FC<HardwareProfileSelectorProps> = (
               <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.45, margin: 0 }}>
                 {p.desc}
               </p>
-            </div>
+            </button>
           );
         })}
       </div>

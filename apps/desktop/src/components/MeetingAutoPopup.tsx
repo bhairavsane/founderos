@@ -61,7 +61,7 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               width: '8px',
               height: '8px',
               borderRadius: '9999px',
-              background: isRecording ? 'var(--color-danger)' : '#38B29A',
+              background: isRecording ? 'var(--color-danger)' : 'var(--color-success-dot)',
               flexShrink: 0,
             }}
           />
@@ -91,7 +91,7 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
       </div>
 
       {!isRecording && flash && (
-        <div style={{ background: 'var(--aura-aqua-peach)', borderRadius: 'var(--radius-md)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px' }}>
+        <div style={{ background: 'var(--color-canvas)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-text)', fontWeight: 500 }}>
             <Sparkles size={12} />
             <span>15s Brain-Load Flashcard</span>

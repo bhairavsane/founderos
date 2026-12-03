@@ -36,8 +36,8 @@ export const IndexingBanner: React.FC<IndexingBannerProps> = ({ progressProp }) 
   return (
     <div
       style={{
-        background: 'var(--aura-aqua-peach)',
-        border: '1px solid rgba(255, 255, 255, 0.85)',
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-hairline)',
         borderRadius: 'var(--radius-lg)',
         boxShadow: 'var(--shadow-raised)',
         padding: '18px 22px',
@@ -52,8 +52,8 @@ export const IndexingBanner: React.FC<IndexingBannerProps> = ({ progressProp }) 
             style={{
               fontSize: '11px',
               fontWeight: 500,
-              background: 'rgba(255, 255, 255, 0.85)',
-              color: 'var(--color-text)',
+              background: 'var(--color-success-subtle)',
+              color: 'var(--color-success)',
               padding: '3px 10px',
               borderRadius: 'var(--radius-full)',
               flexShrink: 0,

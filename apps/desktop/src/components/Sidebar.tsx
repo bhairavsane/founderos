@@ -43,17 +43,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside
       aria-label="Main navigation"
       style={{
+        position: 'relative',
+        zIndex: 40,
         width: isCollapsed ? 'var(--shell-sidebar-collapsed)' : 'var(--shell-sidebar-width)',
         minWidth: isCollapsed ? 'var(--shell-sidebar-collapsed)' : 'var(--shell-sidebar-width)',
         height: '100%',
-        background: 'rgba(255, 255, 255, 0.72)',
-        backdropFilter: 'blur(24px)',
+        background: '#FFFFFF',
         borderRight: '1px solid var(--color-hairline)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: isCollapsed ? '16px 10px' : '20px 14px',
-        transition: 'width var(--duration-ui) var(--ease-out), padding var(--duration-ui) var(--ease-out)',
+        padding: isCollapsed ? '18px 10px' : '22px 14px',
+        transition: 'width 260ms var(--ease-out), min-width 260ms var(--ease-out), padding 260ms var(--ease-out)',
         userSelect: 'none',
         flexShrink: 0,
         boxSizing: 'border-box',
@@ -67,20 +68,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
             alignItems: 'center',
             justifyContent: isCollapsed ? 'center' : 'space-between',
             gap: isCollapsed ? '12px' : '8px',
-            padding: isCollapsed ? '4px 0' : '0 6px',
+            padding: isCollapsed ? '2px 0' : '0 6px',
             minHeight: '32px',
           }}
         >
-          {isCollapsed ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: isCollapsed ? '0px' : '9px', overflow: 'hidden', whiteSpace: 'nowrap' }}>
             <NodraMark size={20} />
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <NodraMark size={20} />
-              <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-                Nodra
-              </span>
-            </div>
-          )}
+            <span
+              style={{
+                fontSize: '15px',
+                fontWeight: 500,
+                color: 'var(--color-text)',
+                letterSpacing: '-0.02em',
+                maxWidth: isCollapsed ? '0px' : '110px',
+                opacity: isCollapsed ? 0 : 1,
+                overflow: 'hidden',
+                transition: 'max-width 220ms var(--ease-out), opacity 180ms var(--ease-out)',
+              }}
+            >
+              Nodra
+            </span>
+          </div>
 
           <Tooltip content={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} position="right">
             <button
@@ -92,8 +100,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 border: 'none',
                 color: 'var(--color-secondary)',
                 cursor: 'pointer',
-                width: '30px',
-                height: '30px',
+                width: '32px',
+                height: '32px',
+                flexShrink: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -165,7 +174,7 @@ const SidebarItemButton: React.FC<SidebarItemButtonProps> = ({
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '10px',
+        gap: isCollapsed ? '0px' : '10px',
         height: '40px',
         width: isCollapsed ? '40px' : '100%',
         margin: isCollapsed ? '0 auto' : undefined,
@@ -174,6 +183,8 @@ const SidebarItemButton: React.FC<SidebarItemButtonProps> = ({
         borderRadius: 'var(--radius-full)',
         border: 'none',
         cursor: 'pointer',
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
         background: isSelected
           ? '#111317'
           : showHover
@@ -184,11 +195,20 @@ const SidebarItemButton: React.FC<SidebarItemButtonProps> = ({
         fontSize: 'var(--text-sm)',
         fontWeight: isSelected ? 'var(--font-medium)' : 'var(--font-regular)',
         boxShadow: forceFocus ? 'var(--color-focus-ring)' : isSelected ? '0 4px 14px rgba(17, 19, 23, 0.14)' : 'none',
-        transition: 'background var(--duration-micro), color var(--duration-micro), box-shadow var(--duration-micro)',
+        transition: 'width 260ms var(--ease-out), padding 260ms var(--ease-out), gap 260ms var(--ease-out), background var(--duration-micro), color var(--duration-micro), box-shadow var(--duration-micro)',
       }}
     >
-      <IconComponent size={17} strokeWidth={1.65} />
-      {!isCollapsed && <span>{item.label}</span>}
+      <IconComponent size={17} strokeWidth={1.65} style={{ flexShrink: 0 }} />
+      <span
+        style={{
+          maxWidth: isCollapsed ? '0px' : '140px',
+          opacity: isCollapsed ? 0 : 1,
+          overflow: 'hidden',
+          transition: 'max-width 220ms var(--ease-out), opacity 180ms var(--ease-out)',
+        }}
+      >
+        {item.label}
+      </span>
     </button>
   );
 

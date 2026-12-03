@@ -43,7 +43,7 @@ export const HUDModeSwitch: React.FC<HUDModeSwitchProps> = ({ mode, onChangeMode
             border: 'none',
             background: active ? '#111317' : 'transparent',
             boxShadow: active ? '0 2px 8px rgba(17, 19, 23, 0.14)' : 'none',
-            color: active ? '#FFFFFF' : '#5A606D',
+            color: active ? '#FFFFFF' : '#4B525E',
             fontSize: '12px',
             fontWeight: active ? 500 : 400,
             cursor: 'pointer',

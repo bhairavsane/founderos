@@ -7,7 +7,6 @@ import { ChatMessage, ChatMessageBubble } from './ChatMessageBubble';
 import { AskPromptSuggestions } from './ask/AskPromptSuggestions';
 import { AskInputBar } from './ask/AskInputBar';
 import { PinnedMemoryStrip } from './ask/PinnedMemoryStrip';
-import { NodraMark } from './Icons';
 import { Button, Toast } from './ui';
 import { ChatHealthPill } from './ui/ChatHealthPill';
 
@@ -129,33 +128,25 @@ export const AskNodra: React.FC<AskNodraProps> = ({
 
   return (
     <div style={{ padding: '32px 44px', maxWidth: '880px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <NodraMark size={20} />
-          <span style={{ fontSize: '18px', fontWeight: 500, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-            Ask Nodra
-          </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {!isZeroState && onNavigateToSearch && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                const lastUser = [...messages].reverse().find((m) => m.sender === 'user');
-                if (lastUser) onNavigateToSearch(lastUser.text);
-              }}
-            >
-              View in Search
-            </Button>
-          )}
-          {!isZeroState && (
-            <Button size="sm" variant="secondary" onClick={handleNewChat}>
-              New chat
-            </Button>
-          )}
-          <ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={onModelChange} />
-        </div>
+      <div style={{ marginBottom: '14px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        {!isZeroState && onNavigateToSearch && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const lastUser = [...messages].reverse().find((m) => m.sender === 'user');
+              if (lastUser) onNavigateToSearch(lastUser.text);
+            }}
+          >
+            View in Search
+          </Button>
+        )}
+        {!isZeroState && (
+          <Button size="sm" variant="secondary" onClick={handleNewChat}>
+            New chat
+          </Button>
+        )}
+        <ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={onModelChange} />
       </div>
 
       <PinnedMemoryStrip memories={pinnedMemories} onUnpin={handleUnpin} />

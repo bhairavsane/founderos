@@ -1,5 +1,5 @@
 use crate::error::RuntimeError;
-use crate::model_downloader::DownloadProgress;
+use crate::model_downloader::{DownloadProgress, ModelDownloader};
 use crate::model_manifest::ModelArtifact;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -7,6 +7,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
+
+pub fn smooth_speed_mbps(prev_ema: f64, delta_bytes: u64, elapsed_secs: f64) -> f64 {
+    if elapsed_secs <= 0.05 {
+        return prev_ema;
+    }
+    let instant = (delta_bytes as f64 / (1024.0 * 1024.0)) / elapsed_secs;
+    if prev_ema <= 0.0 {
+        instant
+    } else {
+        prev_ema * 0.72 + instant * 0.28
+    }
+}
 
 pub async fn download_parallel(
     artifact: &ModelArtifact,
@@ -37,7 +49,13 @@ pub async fn download_parallel(
     let status = probe.status();
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
         return Err(RuntimeError::Embedding(format!(
-            "Access required for {} (HTTP {status}). Import via .gguf button.",
+            "Access required for {} (HTTP {status}). Import manually via file.",
+            artifact.name
+        )));
+    }
+    if !status.is_success() {
+        return Err(RuntimeError::Embedding(format!(
+            "Download server returned HTTP {status} for {}",
             artifact.name
         )));
     }
@@ -75,9 +93,12 @@ pub async fn download_parallel(
                 .send()
                 .await
                 .map_err(|e| RuntimeError::Embedding(format!("Part {i} failed: {e}")))?;
+            if !res.status().is_success() {
+                return Err(RuntimeError::Embedding(format!("Server returned HTTP {} for {}", res.status(), url)));
+            }
 
             let mut file = std::fs::File::create(&part_file)
-                .map_err(|e| RuntimeError::Embedding(format!("Create part error: {e}")))?;
+                .map_err(|e| ModelDownloader::format_io_error("Cannot create download file", e))?;
 
             let mut stream = res;
             while let Some(chunk) = stream
@@ -90,11 +111,11 @@ pub async fn download_parallel(
                     return Err(RuntimeError::DownloadCancelled);
                 }
                 file.write_all(&chunk)
-                    .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+                    .map_err(|e| ModelDownloader::format_io_error("Write failed", e))?;
                 downloaded.fetch_add(chunk.len() as u64, Ordering::Relaxed);
             }
             file.flush()
-                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+                .map_err(|e| ModelDownloader::format_io_error("Flush failed", e))?;
             Ok(part_file)
         });
     }
@@ -107,20 +128,17 @@ pub async fn download_parallel(
     let monitor = tokio::spawn(async move {
         let mut last_bytes = 0u64;
         let mut last_time = std::time::Instant::now();
+        let mut ema_speed = 0.0_f64;
         loop {
-            tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
+            tokio::time::sleep(tokio::time::Duration::from_millis(250)).await;
             if *mon_rx.borrow() {
                 break;
             }
             let current = mon_downloaded.load(Ordering::Relaxed);
             let now = std::time::Instant::now();
             let elapsed = (now - last_time).as_secs_f64();
-            let speed = if elapsed > 0.05 {
-                let diff = current.saturating_sub(last_bytes);
-                (diff as f64 / (1024.0 * 1024.0)) / elapsed
-            } else {
-                0.0
-            };
+            let diff = current.saturating_sub(last_bytes);
+            ema_speed = smooth_speed_mbps(ema_speed, diff, elapsed);
             last_bytes = current;
             last_time = now;
             let pct = if total > 0 {
@@ -134,7 +152,7 @@ pub async fn download_parallel(
                     downloaded_bytes: current,
                     total_bytes: total,
                     percentage: pct.min(100.0),
-                    speed_mbps: speed,
+                    speed_mbps: ema_speed,
                     status: if current >= total {
                         "complete".into()
                     } else {
@@ -175,29 +193,29 @@ pub async fn download_parallel(
     }
 
     let mut final_file = std::fs::File::create(target_path)
-        .map_err(|e| RuntimeError::Embedding(format!("Final file create error: {e}")))?;
+        .map_err(|e| ModelDownloader::format_io_error("Final file create error", e))?;
 
     for p in &part_paths {
         let mut part = std::fs::File::open(p)
-            .map_err(|e| RuntimeError::Embedding(format!("Read part error: {e}")))?;
+            .map_err(|e| ModelDownloader::format_io_error("Read part error", e))?;
         let mut buf = vec![0u8; 1024 * 1024];
         loop {
             let n = part
                 .read(&mut buf)
-                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+                .map_err(|e| ModelDownloader::format_io_error("Read error", e))?;
             if n == 0 {
                 break;
             }
             final_file
                 .write_all(&buf[..n])
-                .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+                .map_err(|e| ModelDownloader::format_io_error("Write failed", e))?;
         }
         drop(part);
         let _ = std::fs::remove_file(p);
     }
     final_file
         .flush()
-        .map_err(|e| RuntimeError::Embedding(e.to_string()))?;
+        .map_err(|e| ModelDownloader::format_io_error("Flush failed", e))?;
 
     if let Some(ref tx) = progress_tx {
         let _ = tx.send(DownloadProgress {
@@ -211,4 +229,17 @@ pub async fn download_parallel(
     }
 
     Ok(target_path.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::smooth_speed_mbps;
+
+    #[test]
+    fn ema_speed_smooths_burst_spikes() {
+        let s1 = smooth_speed_mbps(0.0, 10 * 1024 * 1024, 1.0);
+        assert!((s1 - 10.0).abs() < 0.01);
+        let s2 = smooth_speed_mbps(s1, 0, 0.25);
+        assert!(s2 > 7.0 && s2 < 7.5);
+    }
 }

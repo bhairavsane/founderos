@@ -145,7 +145,7 @@ export const IndexingStatusPill: React.FC<IndexingStatusPillProps> = ({
                 ? 'var(--color-warning)'
                 : (!isModelSetupReady || isFailed)
                   ? 'var(--color-warning)'
-                  : '#38B29A',
+                  : 'var(--color-success-dot)',
               flexShrink: 0,
             }}
           />

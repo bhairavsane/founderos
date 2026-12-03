@@ -23,22 +23,22 @@ const variantStyles: Record<ChipVariant, React.CSSProperties> = {
   },
   accent: {
     background: 'var(--color-accent-subtle)',
-    border: '1px solid transparent',
+    border: '1px solid rgba(14, 90, 71, 0.14)',
     color: 'var(--color-success)',
   },
   success: {
     background: 'var(--color-success-subtle)',
-    border: '1px solid transparent',
+    border: '1px solid rgba(14, 90, 71, 0.16)',
     color: 'var(--color-success)',
   },
   warning: {
     background: 'var(--color-warning-subtle)',
-    border: '1px solid transparent',
+    border: '1px solid rgba(133, 77, 14, 0.16)',
     color: 'var(--color-warning)',
   },
   danger: {
     background: 'var(--color-danger-subtle)',
-    border: '1px solid transparent',
+    border: '1px solid rgba(185, 28, 28, 0.16)',
     color: 'var(--color-danger)',
   },
 };

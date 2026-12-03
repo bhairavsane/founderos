@@ -56,58 +56,79 @@ impl ModelDownloader {
         }
     }
 
+    pub fn available_disk_bytes(dir: &Path) -> Option<u64> {
+        #[cfg(target_os = "windows")]
+        {
+            #[link(name = "kernel32")]
+            extern "system" {
+                fn GetDiskFreeSpaceExW(
+                    lp_directory_name: *const u16,
+                    lp_free_bytes_available_to_caller: *mut u64,
+                    lp_total_number_of_bytes: *mut u64,
+                    lp_total_number_of_free_bytes: *mut u64,
+                ) -> i32;
+            }
+            use std::os::windows::ffi::OsStrExt;
+            let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+            let mut free = 0u64;
+            let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+            if ok != 0 { return Some(free); }
+            None
+        }
+        #[cfg(not(target_os = "windows"))]
+        { let _ = dir; None }
+    }
+
+    pub fn ensure_disk_space(dir: &Path, required_bytes: u64) -> Result<(), RuntimeError> {
+        if let Some(free) = Self::available_disk_bytes(dir) {
+            // Require a small 32 MB safety cushion beyond exact artifact size
+            let needed = required_bytes.saturating_add(32 * 1024 * 1024);
+            if free < needed {
+                let need_mb = (needed as f64 / (1024.0 * 1024.0)).ceil() as u64;
+                let free_mb = (free as f64 / (1024.0 * 1024.0)).floor() as u64;
+                return Err(RuntimeError::Embedding(format!(
+                    "Not enough free disk space: needs {need_mb} MB, only {free_mb} MB available."
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn format_io_error(context: &str, err: std::io::Error) -> RuntimeError {
+        let disk_full = matches!(err.raw_os_error(), Some(112) | Some(28));
+        if disk_full {
+            RuntimeError::Embedding("Not enough free disk space to save this model.".to_string())
+        } else {
+            RuntimeError::Embedding(format!("{context}: {err}"))
+        }
+    }
+
     pub fn verify_file_sha256(path: &Path, expected_sha256: &str) -> Result<bool, RuntimeError> {
-        let mut file = std::fs::File::open(path).map_err(|e| {
-            RuntimeError::Embedding(format!("Failed to open file for checksum: {e}"))
-        })?;
+        let mut file = std::fs::File::open(path).map_err(|e| Self::format_io_error("Failed to open file for checksum", e))?;
         let mut hasher = Sha256::new();
         let mut buffer = [0u8; 64 * 1024];
-
         loop {
-            let bytes_read = file
-                .read(&mut buffer)
-                .map_err(|e| RuntimeError::Embedding(format!("Read error: {e}")))?;
-            if bytes_read == 0 {
-                break;
-            }
+            let bytes_read = file.read(&mut buffer).map_err(|e| Self::format_io_error("Read error", e))?;
+            if bytes_read == 0 { break; }
             hasher.update(&buffer[..bytes_read]);
         }
-
-        let result = hasher.finalize();
-        let hex_hash = format!("{:x}", result);
+        let hex_hash = format!("{:x}", hasher.finalize());
         Ok(hex_hash.eq_ignore_ascii_case(expected_sha256))
     }
 
-    pub fn import_offline_model(
-        &self,
-        source_path: &Path,
-        artifact: &ModelArtifact,
-    ) -> Result<PathBuf, RuntimeError> {
+    pub fn import_offline_model(&self, source_path: &Path, artifact: &ModelArtifact) -> Result<PathBuf, RuntimeError> {
         if !source_path.exists() {
-            return Err(RuntimeError::Embedding(format!(
-                "Source path does not exist: {:?}",
-                source_path
-            )));
+            return Err(RuntimeError::Embedding(format!("Source path does not exist: {:?}", source_path)));
         }
-
-        let is_valid = Self::verify_file_sha256(source_path, &artifact.expected_sha256)?;
-        if !is_valid {
-            return Err(RuntimeError::Embedding(format!(
-                "Checksum mismatch for offline model {}",
-                artifact.name
-            )));
+        if !Self::verify_file_sha256(source_path, &artifact.expected_sha256)? {
+            return Err(RuntimeError::Embedding(format!("Checksum mismatch for offline model {}", artifact.name)));
         }
-
         if !self.models_dir.exists() {
-            std::fs::create_dir_all(&self.models_dir).map_err(|e| {
-                RuntimeError::Embedding(format!("Failed to create models dir: {e}"))
-            })?;
+            std::fs::create_dir_all(&self.models_dir).map_err(|e| Self::format_io_error("Failed to create models dir", e))?;
         }
-
+        Self::ensure_disk_space(&self.models_dir, artifact.size_bytes)?;
         let target_path = self.models_dir.join(&artifact.filename);
-        std::fs::copy(source_path, &target_path)
-            .map_err(|e| RuntimeError::Embedding(format!("Failed to copy model: {e}")))?;
-
+        std::fs::copy(source_path, &target_path).map_err(|e| Self::format_io_error("Failed to copy model", e))?;
         Ok(target_path)
     }
 
@@ -118,10 +139,9 @@ impl ModelDownloader {
         cancel_rx: tokio::sync::watch::Receiver<bool>,
     ) -> Result<PathBuf, RuntimeError> {
         if !self.models_dir.exists() {
-            std::fs::create_dir_all(&self.models_dir).map_err(|e| {
-                RuntimeError::Embedding(format!("Failed to create models dir: {e}"))
-            })?;
+            std::fs::create_dir_all(&self.models_dir).map_err(|e| Self::format_io_error("Failed to create models dir", e))?;
         }
+        Self::ensure_disk_space(&self.models_dir, artifact.size_bytes)?;
         let target_path = self.models_dir.join(&artifact.filename);
         crate::parallel_downloader::download_parallel(
             artifact,
@@ -181,29 +201,20 @@ mod tests {
 
     #[tokio::test]
     async fn test_model_downloader_manifest_and_simulation() {
-        let temp_dir =
-            std::env::temp_dir().join(format!("nodra_models_{}", std::process::id()));
+        let temp_dir = std::env::temp_dir().join(format!("nodra_models_{}", std::process::id()));
         let downloader = ModelDownloader::new(temp_dir.clone());
-
         let artifact = downloader.manifest().embedding_text.clone();
         assert_eq!(artifact.filename, "embeddinggemma-2-q8_0.gguf");
-
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let path = downloader
-            .simulate_download(&artifact, Some(tx))
-            .await
-            .unwrap();
-
-        assert!(path.exists());
-        assert!(downloader.is_model_installed(&artifact.filename));
-
+        let path = downloader.simulate_download(&artifact, Some(tx)).await.unwrap();
+        assert!(path.exists() && downloader.is_model_installed(&artifact.filename));
         let mut count = 0;
         while let Ok(msg) = rx.try_recv() {
             count += 1;
             assert_eq!(msg.model_name, artifact.name);
         }
         assert_eq!(count, 10);
-
+        assert!(ModelDownloader::ensure_disk_space(&temp_dir, u64::MAX / 2).is_err() || cfg!(not(target_os = "windows")));
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

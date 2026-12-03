@@ -94,18 +94,19 @@ export const AskInputBar: React.FC<AskInputBarProps> = ({
           onClick={onSubmit}
           disabled={!value.trim()}
           aria-label="Ask"
+          className={value.trim() ? 'nodra-btn-luminous' : undefined}
           style={{
             width: '40px',
             height: '40px',
             borderRadius: '50%',
             border: 'none',
-            background: value.trim() ? '#C6E832' : 'var(--color-panel)',
-            color: value.trim() ? '#111317' : 'var(--color-secondary)',
+            background: value.trim() ? '#111317' : 'var(--color-panel)',
+            color: value.trim() ? '#FFFFFF' : 'var(--color-secondary)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: value.trim() ? 'pointer' : 'not-allowed',
-            transition: 'background var(--duration-micro)',
+            transition: 'background var(--duration-micro), transform var(--duration-micro)',
             flexShrink: 0,
           }}
         >

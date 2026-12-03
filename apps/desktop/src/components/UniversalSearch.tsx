@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modality, SearchResultItem } from '../types';
-import { ArrowUpRight } from 'lucide-react';
-import { openSourceFile } from '../services/api';
+import { ArrowUpRight, Command } from 'lucide-react';
+import { openSourceFile, toggleHud, isTauri } from '../services/api';
 import { SearchResultPreviewModal } from './SearchResultPreviewModal';
 import { SearchField } from './ui/SearchField';
 import { SearchZeroState } from './search/SearchZeroState';
@@ -10,7 +10,7 @@ import { SearchModalityTabs } from './search/SearchModalityTabs';
 import { formatShortcut, isMac } from '../utils/platform';
 import { useTwoPhaseSearch } from '../hooks/useTwoPhaseSearch';
 import { pinMemoryItem } from '../services/memoryApi';
-import { Toast } from './ui';
+import { Kbd, Toast } from './ui';
 
 const RECENT_KEY = 'nodra:recent-searches';
 
@@ -89,14 +89,33 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
 
   return (
     <div onKeyDown={handleKeyDown} style={{ padding: '36px 44px', maxWidth: '980px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '34px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: 0, lineHeight: 1.1 }}>
-          <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Search</span>{' '}
-          <span style={{ fontWeight: 500 }}>your computer</span>
-        </h1>
-        <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
-          Find moments inside your documents, screenshots, voice notes, and recorded calls.
-        </p>
+      <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={{ fontSize: '34px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: 0, lineHeight: 1.1 }}>
+            <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Search</span>{' '}
+            <span style={{ fontWeight: 500 }}>your computer</span>
+          </h1>
+          <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', marginTop: '6px' }}>
+            Find moments inside your documents, screenshots, voice notes, and recorded calls.
+          </p>
+        </div>
+        {isTauri() && (
+          <button
+            type="button"
+            onClick={() => void toggleHud()}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '7px',
+              padding: '6px 12px', borderRadius: 'var(--radius-full)',
+              background: 'var(--color-surface)', border: '1px solid var(--color-hairline)',
+              color: 'var(--color-secondary)', fontSize: '12px', fontWeight: 500,
+              cursor: 'pointer', boxShadow: '0 2px 8px rgba(17, 19, 23, 0.03)',
+            }}
+          >
+            <Command size={13} />
+            <span>Quick Summon</span>
+            <Kbd>{isMac() ? 'Opt+Space' : 'Alt+Space'}</Kbd>
+          </button>
+        )}
       </div>
 
       <SearchField
@@ -122,6 +141,8 @@ export const UniversalSearch: React.FC<UniversalSearchProps> = ({
         </div>
         {results.length > 0 && onAskAboutResults && (
           <button
+            type="button"
+            className="nodra-btn-luminous"
             onClick={() => onAskAboutResults(query)}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '8px',

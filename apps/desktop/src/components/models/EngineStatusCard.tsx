@@ -28,7 +28,7 @@ export const EngineStatusCard: React.FC<EngineStatusCardProps> = ({
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        background: isReady ? 'var(--aura-aqua-peach)' : 'var(--color-surface)',
+        background: 'var(--color-surface)',
       }}
     >
       <div>
@@ -40,7 +40,7 @@ export const EngineStatusCard: React.FC<EngineStatusCardProps> = ({
             marginBottom: '12px',
           }}
         >
-          <span style={{ fontSize: '12px', color: 'var(--color-secondary)' }}>{category}</span>
+          <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-secondary)' }}>{category}</span>
           <span
             style={{
               display: 'inline-flex',
@@ -48,9 +48,9 @@ export const EngineStatusCard: React.FC<EngineStatusCardProps> = ({
               gap: '6px',
               padding: '3px 10px',
               borderRadius: 'var(--radius-full)',
-              background: isReady ? 'var(--color-success-subtle)' : 'var(--color-panel)',
-              color: isReady ? 'var(--color-success)' : 'var(--color-secondary)',
-              fontSize: '11px',
+              background: isReady ? 'var(--color-success-subtle)' : 'var(--color-warning-subtle)',
+              color: isReady ? 'var(--color-success)' : 'var(--color-warning)',
+              fontSize: '11.5px',
               fontWeight: 500,
             }}
           >
@@ -59,7 +59,7 @@ export const EngineStatusCard: React.FC<EngineStatusCardProps> = ({
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                background: isReady ? '#38B29A' : 'var(--color-secondary)',
+                background: isReady ? 'var(--color-success-dot)' : 'var(--color-warning)',
               }}
             />
             {status}

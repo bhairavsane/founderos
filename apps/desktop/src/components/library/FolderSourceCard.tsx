@@ -36,8 +36,8 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
         flex: '1 1 280px',
         minWidth: '260px',
         cursor: 'pointer',
-        background: isSelected ? 'var(--aura-aqua-peach)' : 'var(--color-surface)',
-        border: isSelected ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
+        background: 'var(--color-surface)',
+        border: isSelected ? '1.5px solid #111317' : '1px solid var(--color-hairline)',
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -128,7 +128,7 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-secondary)' }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>{source.path}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#38B29A' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-success-dot)' }} />
             <span>Up to date</span>
           </div>
         </div>

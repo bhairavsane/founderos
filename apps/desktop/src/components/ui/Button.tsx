@@ -82,9 +82,9 @@ export const Button: React.FC<ButtonProps> = ({
     gap: '6px',
     fontFamily: 'var(--font-sans)',
     cursor: disabled || isLoading ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.45 : 1,
-    transform: isPressed && !disabled && !isLoading ? 'scale(0.98)' : 'scale(1)',
-    transition: 'background var(--duration-micro) var(--ease-out), transform var(--duration-micro) var(--ease-out), opacity var(--duration-micro)',
+    opacity: disabled ? 0.52 : 1,
+    transform: isPressed && !disabled && !isLoading ? 'scale(0.98)' : 'none',
+    transition: 'background var(--duration-micro) var(--ease-out), box-shadow var(--duration-micro) var(--ease-out), opacity var(--duration-micro)',
     outline: 'none',
     whiteSpace: 'nowrap',
     userSelect: 'none',
@@ -94,9 +94,14 @@ export const Button: React.FC<ButtonProps> = ({
     ...style,
   };
 
+  const mergedClassName = [variant === 'primary' ? 'nodra-btn-luminous' : '', props.className || '']
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <button
       {...props}
+      className={mergedClassName || undefined}
       disabled={disabled || isLoading}
       style={baseStyle}
       onMouseEnter={() => setIsHovered(true)}

@@ -116,3 +116,12 @@ export async function importOfflineModel(sourcePath: string, modelName: string):
   if (invoke) return invoke<string>('import_model', { sourcePath, modelName });
   throw new Error('Tauri backend is not available.');
 }
+
+export async function deleteInstalledModel(modelName: string): Promise<void> {
+  const invoke = await getInvoke();
+  if (invoke) {
+    await invoke<void>('delete_model', { modelName });
+    return;
+  }
+  throw new Error('Tauri backend is not available.');
+}

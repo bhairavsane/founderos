@@ -44,7 +44,7 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
           width: '7px',
           height: '7px',
           borderRadius: '50%',
-          background: isReady ? '#38B29A' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
+          background: isReady ? 'var(--color-success-dot)' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
           flexShrink: 0,
         }}
       />

@@ -16,52 +16,54 @@
 
 :root {
   color-scheme: light;
-  /* Warm Porcelain & Frosted Glass System (Refs 1–9) */
-  --color-canvas: #F4F5F7;
+  /* Warm Porcelain & Restraint-First System (Video + Website + WCAG 2.2 AA) */
+  --color-canvas: #F3F4F2;
   --color-surface: #FFFFFF;
-  --color-panel: #ECEEF2;
-  --color-surface-hover: #F8F9FB;
-  --color-surface-active: #E4E7EE;
-  --color-hairline: rgba(17, 19, 23, 0.06);
-  --color-hairline-highlight: rgba(17, 19, 23, 0.12);
-  --color-hairline-subtle: rgba(17, 19, 23, 0.04);
+  --color-panel: #EAECE9;
+  --color-surface-hover: #F8F9F7;
+  --color-surface-active: #E1E4DF;
+  --color-hairline: rgba(17, 19, 23, 0.08);
+  --color-hairline-highlight: rgba(17, 19, 23, 0.16);
+  --color-hairline-subtle: rgba(17, 19, 23, 0.05);
 
-  /* Typography Ink */
+  /* Typography Ink — all >= 4.5:1 on #FFFFFF and #F3F4F2 */
   --color-text: #111317;
-  --color-secondary: #5A606D;
-  --color-muted: #7C8392;
+  --color-secondary: #4B525E;
+  --color-muted: #5B6270;
 
-  /* Accents & Semantic Tones */
+  /* Accents & Semantic Tones (WCAG AA compliant) */
   --color-accent: #111317;
   --color-accent-highlight: #232730;
   --color-accent-deep: #0B0C0F;
-  --color-accent-subtle: rgba(56, 178, 154, 0.14);
-  --color-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 4px rgba(56, 178, 154, 0.45);
+  --color-accent-subtle: #E6F4EF;
+  --color-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 4px #11614E;
 
-  --color-danger: #DC2626;
+  --color-danger: #B91C1C;
+  --color-danger-solid: #C81E4A;
   --color-danger-subtle: #FEE2E2;
-  --color-danger-hover: #B91C1C;
-  --color-success: #177A65;
-  --color-success-subtle: #E8F6F2;
-  --color-warning: #B45309;
+  --color-danger-hover: #991B1B;
+  --color-success: #0E5A47;
+  --color-success-dot: #1F8A70;
+  --color-success-subtle: #E6F4EF;
+  --color-warning: #854D0E;
   --color-warning-subtle: #FEF3C7;
 
-  /* Atmospheric Diffused Gradients */
-  --aura-aqua-peach:
-    radial-gradient(120% 95% at 18% 12%, rgba(92, 196, 186, 0.34) 0%, rgba(92, 196, 186, 0) 58%),
-    radial-gradient(110% 90% at 85% 88%, rgba(244, 184, 172, 0.38) 0%, rgba(244, 184, 172, 0) 60%),
-    linear-gradient(160deg, #E8F4F2 0%, #F5F6F8 52%, #F9EAE6 100%);
-  --aura-amber-ochre:
-    radial-gradient(90% 85% at 72% 22%, rgba(238, 134, 48, 0.52) 0%, rgba(238, 134, 48, 0) 64%),
-    linear-gradient(145deg, #241A14 0%, #3E281B 48%, #583B28 100%);
+  /* Purposeful Focal Gradients (used sparingly — max 1 focal anchor per view) */
+  --aura-hero-mist:
+    radial-gradient(90% 100% at 12% 18%, rgba(72, 168, 158, 0.22) 0%, transparent 60%),
+    radial-gradient(85% 95% at 88% 82%, rgba(232, 168, 146, 0.20) 0%, transparent 62%),
+    linear-gradient(135deg, #E2ECEA 0%, #EFF1EF 52%, #F3E9E4 100%);
+  --aura-assistant-citrus:
+    radial-gradient(95% 85% at 82% 88%, rgba(212, 230, 88, 0.42) 0%, transparent 64%),
+    radial-gradient(75% 70% at 15% 15%, rgba(255, 255, 255, 0.65) 0%, transparent 60%),
+    linear-gradient(155deg, #F5F7C8 0%, #EEF1B2 52%, #EBF2A0 100%);
   --surface-slate-media:
-    radial-gradient(85% 70% at 35% 55%, rgba(244, 104, 138, 0.15) 0%, transparent 65%),
-    linear-gradient(165deg, #1A2230 0%, #10151F 60%, #0C1017 100%);
-  --card-tint-olive:
-    radial-gradient(90% 80% at 80% 85%, rgba(204, 228, 90, 0.42) 0%, transparent 65%),
-    linear-gradient(150deg, #EAEBD8 0%, #DFE4BA 55%, #E8EDB9 100%);
-  --card-tint-coral: linear-gradient(155deg, #EFA583 0%, #DF866C 48%, #E8B49A 100%);
-  --card-tint-sage: linear-gradient(155deg, #9ADBC5 0%, #7AC4AD 55%, #B4E5D4 100%);
+    radial-gradient(85% 70% at 30% 45%, rgba(244, 104, 138, 0.14) 0%, transparent 65%),
+    radial-gradient(75% 75% at 85% 20%, rgba(56, 178, 154, 0.10) 0%, transparent 60%),
+    linear-gradient(165deg, #18202D 0%, #10151F 60%, #0C1017 100%);
+  --aura-aqua-peach: var(--aura-hero-mist);
+  --card-tint-olive: var(--aura-assistant-citrus);
+  --card-tint-sage: linear-gradient(155deg, #E4F2EC 0%, #EFF6F3 100%);
 
   /* Typography Scale */
   --font-sans: 'Geist Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -89,27 +91,28 @@
 
   /* Plush Squircle Radii */
   --radius-sm: 12px;
-  --radius-md: 20px;
-  --radius-lg: 26px;
-  --radius-xl: 32px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 30px;
   --radius-full: 9999px;
 
-  /* Soft Ambient Shadows */
-  --shadow-raised: 0 2px 6px rgba(17, 19, 23, 0.02), 0 16px 40px -12px rgba(17, 19, 23, 0.05);
-  --shadow-menu: 0 12px 36px -8px rgba(17, 19, 23, 0.1), 0 0 0 1px var(--color-hairline);
+  /* Whisper-soft Ambient Shadows */
+  --shadow-raised: 0 1px 3px rgba(17, 19, 23, 0.03), 0 14px 36px -14px rgba(17, 19, 23, 0.06);
+  --shadow-hover: 0 4px 12px rgba(17, 19, 23, 0.04), 0 18px 40px -12px rgba(17, 19, 23, 0.09);
+  --shadow-menu: 0 12px 36px -8px rgba(17, 19, 23, 0.12), 0 0 0 1px var(--color-hairline);
   --shadow-sheet: 0 24px 60px -12px rgba(17, 19, 23, 0.14), 0 0 0 1px var(--color-hairline);
   --shadow-popover: 0 16px 44px -10px rgba(17, 19, 23, 0.12), 0 0 0 1px var(--color-hairline);
 
   /* Motion */
-  --duration-micro: 150ms;
-  --duration-ui: 240ms;
+  --duration-micro: 160ms;
+  --duration-ui: 260ms;
   --duration-sheet: 340ms;
-  --duration-view: 520ms;
+  --duration-view: 420ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   /* Layout */
-  --shell-sidebar-width: 224px;
+  --shell-sidebar-width: 220px;
   --shell-sidebar-collapsed: 68px;
   --content-max-width-list: 1080px;
   --content-max-width-conversation: 760px;
@@ -204,4 +207,28 @@ select:focus-visible {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes nodraFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.nodra-view-enter {
+  animation: nodraFadeIn 130ms var(--ease-out) both;
+}
+
+.nodra-btn-luminous {
+  background:
+    radial-gradient(70% 110% at 50% 0%, rgba(255, 255, 255, 0.14) 0%, transparent 68%),
+    radial-gradient(60% 85% at 50% 100%, rgba(74, 212, 188, 0.12) 0%, transparent 72%),
+    linear-gradient(180deg, #1E222A 0%, #111317 100%) !important;
+  box-shadow: 0 10px 24px -10px rgba(17, 19, 23, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.nodra-btn-luminous:hover:not(:disabled) {
+  background:
+    radial-gradient(75% 120% at 50% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 70%),
+    radial-gradient(65% 90% at 50% 100%, rgba(74, 212, 188, 0.20) 0%, transparent 72%),
+    linear-gradient(180deg, #252A34 0%, #14171D 100%) !important;
 }

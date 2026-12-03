@@ -122,7 +122,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
 
   if (!item) {
     return (
-      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center', color: '#5A606D', fontSize: '12.5px' }}>
+      <div style={{ ...paneBaseStyle, alignItems: 'center', justifyContent: 'center', color: '#4B525E', fontSize: '12.5px' }}>
         Select an item to preview
       </div>
     );
@@ -173,7 +173,7 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
           {meta.icon}
         </div>
         {cleanedSnippet && (
-          <div style={{ maxWidth: '320px', fontSize: '12px', color: '#5A606D', textAlign: 'center', lineHeight: 1.5 }}>
+          <div style={{ maxWidth: '320px', fontSize: '12px', color: '#4B525E', textAlign: 'center', lineHeight: 1.5 }}>
             {cleanedSnippet}
           </div>
         )}
@@ -193,12 +193,12 @@ export const HUDPreviewPane: React.FC<HUDPreviewPaneProps> = ({
               {item.fileName}
             </span>
             {parentDir && (
-              <span style={{ fontSize: '10.5px', color: '#5A606D', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '10.5px', color: '#4B525E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {parentDir}
               </span>
             )}
           </div>
-          {duplicateCount > 1 && <span style={{ fontSize: '10px', color: '#5A606D', flexShrink: 0 }}>+{duplicateCount - 1}</span>}
+          {duplicateCount > 1 && <span style={{ fontSize: '10px', color: '#4B525E', flexShrink: 0 }}>+{duplicateCount - 1}</span>}
         </div>
         <button
           type="button" onClick={() => openTarget()}

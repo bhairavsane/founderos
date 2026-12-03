@@ -12,10 +12,12 @@ export const Card: React.FC<CardProps> = ({
   style,
   ...props
 }) => {
+  const [isHovered, setIsHovered] = React.useState(false);
+
   const getBackground = () => {
     switch (variant) {
       case 'panel': return 'var(--color-panel)';
-      case 'subtle': return 'rgba(255, 255, 255, 0.65)';
+      case 'subtle': return 'rgba(255, 255, 255, 0.78)';
       case 'surface':
       default:
         return 'var(--color-surface)';
@@ -26,14 +28,16 @@ export const Card: React.FC<CardProps> = ({
     <div
       {...props}
       tabIndex={interactive ? 0 : undefined}
+      onMouseEnter={(e) => { if (interactive) setIsHovered(true); props.onMouseEnter?.(e); }}
+      onMouseLeave={(e) => { if (interactive) setIsHovered(false); props.onMouseLeave?.(e); }}
       style={{
         background: getBackground(),
-        border: '1px solid var(--color-hairline)',
-        boxShadow: 'var(--shadow-raised)',
+        border: interactive && isHovered ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
+        boxShadow: interactive && isHovered ? 'var(--shadow-hover)' : 'var(--shadow-raised)',
         borderRadius: 'var(--radius-lg)',
         padding: 'var(--space-6)',
         cursor: interactive ? 'pointer' : 'default',
-        transition: 'background var(--duration-micro), transform var(--duration-micro), box-shadow var(--duration-micro)',
+        transition: 'background var(--duration-micro) var(--ease-out), border-color var(--duration-micro) var(--ease-out), box-shadow var(--duration-micro) var(--ease-out)',
         outline: 'none',
         ...style,
       }}

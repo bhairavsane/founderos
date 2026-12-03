@@ -73,7 +73,7 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px 20px', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-        <span style={{ fontSize: '12px', color: '#5A606D' }}>
+        <span style={{ fontSize: '12px', color: '#4B525E' }}>
           {pinnedHit
             ? `Focused on ${pinnedHit.fileName}`
             : 'Answers use only your local files with citations'}
@@ -85,7 +85,7 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
               void cancelAsk(activeReqId);
               setActiveReqId(null);
             }}
-            style={{ padding: '5px 14px', borderRadius: '999px', border: 'none', background: '#DC2626', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
+            style={{ padding: '5px 14px', borderRadius: '999px', border: 'none', background: '#C81E4A', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
           >
             Stop
           </button>
@@ -98,8 +98,8 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
               padding: '5px 14px',
               borderRadius: '999px',
               border: 'none',
-              background: query.trim() || pinnedHit ? '#111317' : 'rgba(17, 19, 23, 0.12)',
-              color: query.trim() || pinnedHit ? '#FFFFFF' : '#7C8392',
+              background: query.trim() || pinnedHit ? '#111317' : 'rgba(17, 19, 23, 0.10)',
+              color: query.trim() || pinnedHit ? '#FFFFFF' : '#4B525E',
               fontSize: '12px',
               fontWeight: 500,
               cursor: query.trim() || pinnedHit ? 'pointer' : 'not-allowed',
@@ -126,10 +126,10 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
           />
         </div>
       ) : (
-        <div style={{ fontSize: '12.5px', color: '#5A606D', padding: '18px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ fontSize: '12.5px', color: '#4B525E', padding: '18px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
           {activeReqId ? (
             <>
-              <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(56, 178, 154, 0.25)', borderTopColor: '#177A65', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+              <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(14, 90, 71, 0.25)', borderTopColor: '#0E5A47', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
               <span style={{ fontWeight: 500 }}>Thinking…</span>
             </>
           ) : (
@@ -148,9 +148,9 @@ export const HUDAskPanel: React.FC<HUDAskPanelProps> = ({ query, pinnedHit, subm
               onClick={() => void openSourceFile(src.filePath)}
               style={{ fontSize: '11px', padding: '4px 10px', borderRadius: '999px', background: '#FFFFFF', color: '#111317', border: '1px solid rgba(17, 19, 23, 0.08)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              <span style={{ color: '#177A65', fontWeight: 600 }}>[{idx + 1}]</span>
+              <span style={{ color: '#0E5A47', fontWeight: 600 }}>[{idx + 1}]</span>
               <span>{src.displayName}</span>
-              {src.pageNumber ? <span style={{ color: '#5A606D' }}>p.{src.pageNumber}</span> : null}
+              {src.pageNumber ? <span style={{ color: '#4B525E' }}>p.{src.pageNumber}</span> : null}
             </button>
           ))}
         </div>

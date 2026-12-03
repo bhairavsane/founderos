@@ -115,8 +115,8 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
               fontSize: '10.5px',
               padding: '2px 8px',
               borderRadius: '999px',
-              background: selected ? '#F4F5F7' : 'rgba(17, 19, 23, 0.05)',
-              color: '#5A606D',
+              background: selected ? '#F3F4F2' : 'rgba(17, 19, 23, 0.05)',
+              color: '#4B525E',
               flexShrink: 0,
             }}
           >
@@ -128,7 +128,7 @@ export const HUDResultRow: React.FC<HUDResultRowProps> = ({
         style={{
           paddingLeft: '31px',
           fontSize: '11.5px',
-          color: '#5A606D',
+          color: '#4B525E',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',

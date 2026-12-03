@@ -12,6 +12,7 @@ fn default_retention_days() -> u32 { 7 }
 #[serde(default)]
 pub struct NodraConfig {
     pub hud_shortcut: String,
+    pub hud_shortcut_customized: bool,
     pub resident_mode: bool,
     pub cmd_space_confirmed: bool,
     pub clipboard_paused: bool,
@@ -31,6 +32,7 @@ impl NodraConfig {
     pub fn default_for_os(os: &str) -> Self {
         Self {
             hud_shortcut: default_shortcut_for_os(os).to_string(),
+            hud_shortcut_customized: false,
             resident_mode: true,
             cmd_space_confirmed: false,
             clipboard_paused: false,
@@ -73,6 +75,21 @@ pub fn fallback_chain_for_os(os: &str) -> &'static [&'static str] {
     } else {
         &["Alt+Space", "Alt+Shift+Space", "Ctrl+Shift+Space"]
     }
+}
+
+pub fn candidates_for_config(config: &NodraConfig, os: &str, cmd_space_ok: bool) -> Vec<String> {
+    let mut list = Vec::new();
+    let allow_saved = config.hud_shortcut_customized
+        && (!os.eq_ignore_ascii_case("macos") || !is_cmd_space_alias(&config.hud_shortcut) || cmd_space_ok);
+    if allow_saved && !config.hud_shortcut.trim().is_empty() {
+        list.push(config.hud_shortcut.clone());
+    }
+    for fb in fallback_chain_for_os(os) {
+        if !list.iter().any(|item| item.eq_ignore_ascii_case(fb)) {
+            list.push((*fb).to_string());
+        }
+    }
+    list
 }
 
 pub fn next_suggested_fallback(os: &str, failed: &str) -> Option<String> {
@@ -177,6 +194,15 @@ mod tests {
         assert_eq!(st.status, ShortcutStatus::WaylandDegraded);
         assert!(st.error.as_deref().unwrap_or("").contains("nodra --summon"));
         assert_eq!(serde_json::to_value(&st).unwrap()["status"], "wayland_degraded");
+    }
+
+    #[test]
+    fn legacy_fallback_config_deserializes_with_customized_false() {
+        let legacy: NodraConfig = serde_json::from_str(r#"{"hud_shortcut":"Alt+Shift+Space"}"#).unwrap();
+        assert!(!legacy.hud_shortcut_customized);
+        assert_eq!(candidates_for_config(&legacy, "windows", false), vec!["Alt+Space", "Alt+Shift+Space", "Ctrl+Shift+Space"]);
+        let custom = NodraConfig { hud_shortcut_customized: true, ..legacy };
+        assert_eq!(candidates_for_config(&custom, "windows", false), vec!["Alt+Shift+Space", "Alt+Space", "Ctrl+Shift+Space"]);
     }
 
     fn plist_fixture(hotkeys: Vec<(&str, Option<bool>)>) -> Vec<u8> {

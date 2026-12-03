@@ -53,10 +53,10 @@ function renderHighlightedSnippet(snippet: string, query?: string): React.ReactN
       <mark
         key={i}
         style={{
-          background: '#E8F6F2',
-          color: '#177A65',
+          background: 'var(--color-success-subtle)',
+          color: 'var(--color-success)',
           borderRadius: '4px',
-          padding: '0 3px',
+          padding: '0 4px',
           fontWeight: 500,
         }}
       >

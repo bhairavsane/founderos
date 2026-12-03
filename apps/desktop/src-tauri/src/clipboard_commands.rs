@@ -22,7 +22,7 @@ pub struct ClipboardItemDto {
 }
 
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ClipboardSearchEvent {
     Phase1 { request_id: u64, items: Vec<ClipboardItemDto> },
     Phase2 { request_id: u64, items: Vec<ClipboardItemDto> },
@@ -132,4 +132,16 @@ pub async fn search_clipboard_stream(
     }
     let _ = on_event.send(ClipboardSearchEvent::Done { request_id });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ClipboardSearchEvent;
+
+    #[test]
+    fn clipboard_events_serialize_request_id_as_camel_case() {
+        let json = serde_json::to_value(ClipboardSearchEvent::Phase1 { request_id: 42, items: vec![] }).unwrap();
+        assert_eq!(json["type"], "phase1");
+        assert_eq!(json["requestId"], 42);
+    }
 }
