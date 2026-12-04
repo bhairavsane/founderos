@@ -5,7 +5,7 @@ use crate::meeting_native::classify_active_mic_process;
 use crate::meeting_native::{classify_meeting_window, correlate_active_mic_signals};
 #[cfg(target_os = "macos")]
 use crate::meeting_native::is_browser_process;
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 use nodra_domain::MeetingPlatform;
 #[cfg(target_os = "windows")]
 use std::collections::HashSet;
