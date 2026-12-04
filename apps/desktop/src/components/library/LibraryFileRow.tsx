@@ -1,7 +1,7 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { AssetItem } from '../../types';
-import { Chip, IconButton, Tooltip } from '../ui';
+import { Chip, Tooltip } from '../ui';
 import { FileTypeBadge, getFileTypeMeta } from '../ui/FileTypeBadge';
 
 export interface LibraryFileRowProps {
@@ -61,9 +61,8 @@ export const LibraryFileRow: React.FC<LibraryFileRowProps> = ({
         gridTemplateColumns: 'minmax(280px, 3fr) 100px 90px 110px 40px',
         alignItems: 'center',
         gap: '12px',
-        height: '54px',
-        padding: '0 12px',
-        borderRadius: 'var(--radius-sm)',
+        height: '56px',
+        padding: '0 16px',
         fontSize: 'var(--text-xs)',
         color: 'var(--color-text)',
         borderBottom: '1px solid var(--color-hairline)',
@@ -84,7 +83,7 @@ export const LibraryFileRow: React.FC<LibraryFileRowProps> = ({
             </Chip>
           )}
         </div>
-        <div style={{ color: 'var(--color-secondary)', fontFamily: 'var(--font-mono)', fontSize: '11px', paddingLeft: '31px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ color: 'var(--color-secondary)', fontSize: '11px', paddingLeft: '31px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {middleTruncatePath(asset.filePath)}
         </div>
       </div>
@@ -104,13 +103,25 @@ export const LibraryFileRow: React.FC<LibraryFileRowProps> = ({
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <IconButton
-          icon={<ExternalLink size={14} />}
+        <button
+          type="button"
           aria-label={`Open ${asset.fileName}`}
-          variant="ghost"
-          size="sm"
           onClick={() => onOpen(asset.filePath)}
-        />
+          style={{
+            width: '28px',
+            height: '28px',
+            borderRadius: 'var(--radius-full)',
+            border: 'none',
+            background: 'var(--color-panel)',
+            color: 'var(--color-text)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <ArrowUpRight size={13} />
+        </button>
       </div>
     </div>
   );

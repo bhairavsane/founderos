@@ -1,5 +1,4 @@
 import React from 'react';
-import { Sparkles } from '../Icons';
 
 interface AskPromptSuggestionsProps {
   onSelectPrompt: (prompt: string) => void;
@@ -7,68 +6,69 @@ interface AskPromptSuggestionsProps {
 
 const STARTER_PROMPTS = [
   {
-    title: 'Summarize meeting discussions',
-    description: 'Synthesize recent decisions, action items, and owner assignments.',
+    title: 'Summarize recent meetings',
+    description: 'Pull key takeaways, decisions, and follow-ups from your call notes.',
     prompt: 'Summarize our recent product decisions and key takeaways from meetings.',
   },
   {
-    title: 'Financial metrics & runway',
-    description: 'Look up revenue numbers, burn rate, and financial runway.',
+    title: 'Key numbers & budgets',
+    description: 'Find pricing tiers, financial targets, and agreed caps across files.',
     prompt: 'What are our latest reported revenue numbers, cash burn, and runway?',
   },
   {
-    title: 'Architecture & technical specs',
-    description: 'Query database choices, system constraints, and contracts.',
+    title: 'Project specs & notes',
+    description: 'Check technical plans, design notes, and open agreements.',
     prompt: 'What architectural decisions were made regarding storage and indexing?',
   },
 ];
 
 export const AskPromptSuggestions: React.FC<AskPromptSuggestionsProps> = ({ onSelectPrompt }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8' }}>
-        <Sparkles size={16} />
-        <span
-          style={{
-            fontSize: 'var(--text-xs)',
-            fontWeight: 'var(--font-semibold)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-          }}
-        >
-          Suggested questions
-        </span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
+      <div style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-secondary)', paddingLeft: '4px' }}>
+        Suggested questions
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
           gap: '12px',
         }}
       >
         {STARTER_PROMPTS.map((item, idx) => (
           <button
             key={idx}
+            type="button"
             onClick={() => onSelectPrompt(item.prompt)}
             style={{
               background: 'var(--color-surface)',
               border: '1px solid var(--color-hairline)',
               borderRadius: 'var(--radius-lg)',
-              padding: '16px 18px',
+              padding: '18px 20px',
               textAlign: 'left',
               cursor: 'pointer',
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
-              transition: 'background var(--duration-micro), border-color var(--duration-micro), transform var(--duration-micro)',
+              boxShadow: 'var(--shadow-raised)',
+              transition: 'border-color var(--duration-micro) var(--ease-out), box-shadow var(--duration-micro) var(--ease-out)',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = 'var(--color-hairline-highlight)';
+              e.currentTarget.style.boxShadow = 'var(--shadow-hover)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = 'var(--color-hairline)';
+              e.currentTarget.style.boxShadow = 'var(--shadow-raised)';
             }}
           >
             <span
               style={{
-                fontSize: 'var(--text-sm)',
+                fontSize: 'var(--text-base)',
                 fontWeight: 'var(--font-medium)',
                 color: 'var(--color-text)',
+                lineHeight: 1.35,
               }}
             >
               {item.title}
@@ -77,7 +77,7 @@ export const AskPromptSuggestions: React.FC<AskPromptSuggestionsProps> = ({ onSe
               style={{
                 fontSize: 'var(--text-xs)',
                 color: 'var(--color-secondary)',
-                lineHeight: 1.4,
+                lineHeight: 1.5,
               }}
             >
               {item.description}

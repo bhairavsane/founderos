@@ -18,7 +18,7 @@ export const WorkConnectorsBar: React.FC<WorkConnectorsBarProps> = ({ onStatus, 
     setBusy(true);
     try {
       const count = await syncLocalNotionCache();
-      onStatus(`Synced ${count} local Notion pages via shadow snapshot.`, 'success');
+      onStatus(`Synced ${count} local Notion pages.`, 'success');
       onRefreshed();
     } catch (e) {
       onStatus(e instanceof Error ? e.message : String(e), 'warning');
@@ -43,7 +43,7 @@ export const WorkConnectorsBar: React.FC<WorkConnectorsBarProps> = ({ onStatus, 
   const handleTapInfo = async () => {
     const info = await getTapStatus();
     if (!info || info.port === 0) {
-      onStatus('Work-App Loopback Tap is unavailable in preview mode.', 'info');
+      onStatus('Browser Work Tap is unavailable in preview mode.', 'info');
       return;
     }
     const hint = `http://127.0.0.1:${info.port}/v1/tap (Bearer ${info.token})`;
@@ -51,22 +51,22 @@ export const WorkConnectorsBar: React.FC<WorkConnectorsBarProps> = ({ onStatus, 
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(hint);
     }
-    onStatus(`Loopback Tap ready on port ${info.port} (copied endpoint + token).`, 'info');
+    onStatus(`Browser Tap ready on port ${info.port} (copied to clipboard).`, 'info');
   };
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', padding: '10px 16px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', boxShadow: '0 2px 8px rgba(17, 19, 23, 0.02)' }}>
       <span style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--color-secondary)', marginRight: '4px' }}>
-        Work Connectors (Local-Only):
+        Import from apps:
       </span>
       <Button variant="secondary" size="sm" leftIcon={<Database size={13} />} disabled={busy} onClick={() => void handleSyncNotion()}>
-        Sync Local Notion
+        Sync Notion app
       </Button>
       <Button variant="secondary" size="sm" leftIcon={<Archive size={13} />} disabled={busy} onClick={() => void handleImportZip()}>
-        Import Slack/Notion .zip
+        Import Slack / Notion .zip
       </Button>
       <Button variant="ghost" size="sm" leftIcon={<Plug size={13} />} onClick={() => void handleTapInfo()}>
-        {tapHint ? 'Tap Endpoint Copied' : 'Browser Work Tap'}
+        {tapHint ? 'Browser Tap copied' : 'Browser extension'}
       </Button>
     </div>
   );

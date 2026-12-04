@@ -48,14 +48,12 @@ export const SearchResultList: React.FC<SearchResultListProps> = ({
           <div
             style={{
               fontSize: 'var(--text-xs)',
-              fontWeight: 600,
-              color: 'var(--color-muted)',
-              marginBottom: '8px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              fontWeight: 500,
+              color: 'var(--color-secondary)',
+              marginBottom: '10px',
             }}
           >
-            Related semantic matches
+            Related matches
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {relatedResults.map((r) => (

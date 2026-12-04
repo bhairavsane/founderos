@@ -19,6 +19,7 @@ import {
 import { ActionProofCard } from './meeting/ActionProofCard';
 import { SttEngineBadge } from './meeting/SttEngineBadge';
 import { SubtextAndDriftStrip } from './meeting/SubtextAndDriftStrip';
+import { Button, Chip, SegmentedControl } from './ui';
 
 export interface MeetingsViewProps {
   detector: DetectorSnapshot;
@@ -37,14 +38,10 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
   const refreshMeetings = useCallback(async () => {
     const rows = await listMeetings();
     setMeetings(rows);
-    if (!selectedId && rows.length > 0) {
-      setSelectedId(rows[0].id);
-    }
+    if (!selectedId && rows.length > 0) setSelectedId(rows[0].id);
   }, [selectedId]);
 
-  useEffect(() => {
-    void refreshMeetings();
-  }, [refreshMeetings, detector.phase]);
+  useEffect(() => { void refreshMeetings(); }, [refreshMeetings, detector.phase]);
 
   useEffect(() => {
     if (!selectedId) { setDossier(null); return; }
@@ -58,10 +55,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
 
   const handleStop = async () => {
     const res = await stopMeetingRecording();
-    if (res) {
-      setSelectedId(res.id);
-      setDossier(res);
-    }
+    if (res) { setSelectedId(res.id); setDossier(res); }
     await refreshMeetings();
   };
 
@@ -82,10 +76,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
 
   const handleResolve = async (id: string, status: CommitmentStatus) => {
     await resolveCommitment(id, status);
-    if (selectedId) {
-      const updated = await getMeetingDossier(selectedId);
-      setDossier(updated);
-    }
+    if (selectedId) setDossier(await getMeetingDossier(selectedId));
   };
 
   const handleCopyRecap = () => {
@@ -100,47 +91,43 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
   const isRec = detector.phase === 'recording';
 
   return (
-    <div style={{ maxWidth: 'var(--content-max-width-list)', margin: '0 auto', padding: 'var(--page-padding)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+    <div style={{ padding: '36px 44px', maxWidth: '1080px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-text)' }}>Meetings &amp; Live Copilot</h1>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-secondary)' }}>
-            Auto-detects Zoom, Google Meet, and Teams with local recall, soft alignment advisories, and proof-backed action items.
+          <h1 style={{ fontSize: '34px', fontWeight: 400, color: 'var(--color-text)', letterSpacing: '-0.03em', margin: 0 }}>
+            <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Meetings &amp;</span>{' '}
+            <span style={{ fontWeight: 500 }}>live notes</span>
+          </h1>
+          <p style={{ color: 'var(--color-secondary)', fontSize: 'var(--text-sm)', margin: '6px 0 0' }}>
+            Takes private notes during Zoom, Google Meet, and Teams calls without a bot joining your meeting.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <Button
+            variant={detector.stealthEnabled ? 'secondary' : 'ghost'}
+            size="sm"
+            leftIcon={<Shield size={13} color={detector.stealthEnabled ? 'var(--color-success)' : undefined} />}
             onClick={() => void setMeetingStealth(!detector.stealthEnabled)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 11px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-hairline)', background: detector.stealthEnabled ? 'var(--color-success-subtle)' : 'var(--color-panel)', color: detector.stealthEnabled ? 'var(--color-success)' : 'var(--color-secondary)', fontSize: '12px', cursor: 'pointer' }}
           >
-            <Shield size={13} /> {detector.stealthEnabled ? 'Stealth On' : 'Stealth Off'}
-          </button>
+            {detector.stealthEnabled ? 'Stealth On' : 'Stealth Off'}
+          </Button>
           {isRec ? (
             <>
-              <button
-                type="button"
-                onClick={onIncinerate60s}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 11px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--color-danger-subtle)', color: 'var(--color-danger)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                <Flame size={13} /> Wipe 60s
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleStop()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--color-danger)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                <Square size={12} /> Stop &amp; Compile
-              </button>
+              <Chip variant="danger">
+                <span className="tabular">Recording · {Math.floor(detector.elapsedSecs)}s</span>
+              </Chip>
+              <Button variant="secondary" size="sm" leftIcon={<Flame size={13} />} onClick={onIncinerate60s}>
+                Wipe 60s
+              </Button>
+              <Button variant="primary" size="sm" leftIcon={<Square size={12} />} onClick={() => void handleStop()} style={{ background: 'var(--color-danger-solid)', borderColor: 'var(--color-danger-solid)' }}>
+                Stop &amp; Compile
+              </Button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => void handleManualStart()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--color-accent)', color: '#111214', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-            >
-              <Mic size={13} /> Start Manual Session
-            </button>
+            <Button variant="primary" size="sm" leftIcon={<Mic size={13} />} onClick={() => void handleManualStart()}>
+              Start Manual Session
+            </Button>
           )}
         </div>
       </header>
@@ -149,75 +136,50 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
       <SubtextAndDriftStrip snapshot={detector} />
 
       {isRec && (
-        <form onSubmit={(e) => void handleSendTurn(e)} style={{ display: 'flex', gap: '8px', background: 'var(--color-surface)', padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)' }}>
-          <select value={turnChannel} onChange={(e) => setTurnChannel(e.target.value as SpeakerChannel)} style={{ background: 'var(--color-panel)', color: 'var(--color-text)', border: '1px solid var(--color-hairline)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}>
+        <form onSubmit={(e) => void handleSendTurn(e)} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--color-surface)', padding: '8px 10px 8px 14px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)' }}>
+          <select value={turnChannel} onChange={(e) => setTurnChannel(e.target.value as SpeakerChannel)} style={{ background: 'var(--color-panel)', color: 'var(--color-text)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-full)', padding: '6px 12px', fontSize: '12px' }}>
             <option value="you">You (Mic)</option>
             <option value="them">Them (Remote)</option>
           </select>
-          <input
-            value={noteInput}
-            onChange={(e) => setNoteInput(e.target.value)}
-            placeholder="Log or test a live spoken turn, question, or claim..."
-            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--color-text)', fontSize: '13px' }}
-          />
-          <button type="submit" style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: 'var(--color-panel)', color: 'var(--color-text)', fontSize: '12px', cursor: 'pointer' }}>
-            Send Turn
-          </button>
+          <input value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Add a spoken note, question, or commitment..." style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--color-text)', fontSize: '13px' }} />
+          <Button type="submit" variant="primary" size="sm">Add note</Button>
         </form>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: '16px', alignItems: 'start' }}>
-        <section style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-secondary)', padding: '4px 6px' }}>Recorded Sessions</div>
+        <section style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-raised)', padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-secondary)', padding: '4px 8px' }}>Past sessions</div>
           {meetings.length === 0 ? (
-            <div style={{ fontSize: '12.5px', color: 'var(--color-secondary)', padding: '12px 6px' }}>No meetings recorded yet.</div>
+            <div style={{ fontSize: '12.5px', color: 'var(--color-secondary)', padding: '12px 8px' }}>No meetings recorded yet.</div>
           ) : (
-            meetings.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setSelectedId(m.id)}
-                style={{
-                  textAlign: 'left', padding: '8px 10px', borderRadius: 'var(--radius-sm)', border: 'none', cursor: 'pointer',
-                  background: selectedId === m.id ? 'var(--color-panel)' : 'transparent', color: 'var(--color-text)',
-                }}
-              >
-                <div style={{ fontSize: '13px', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
-                <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>{m.commitmentCount} action proofs · {m.contradictionCount} checks</div>
-              </button>
-            ))
+            meetings.map((m) => {
+              const selected = selectedId === m.id;
+              return (
+                <button key={m.id} type="button" onClick={() => setSelectedId(m.id)} style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: selected ? '1px solid var(--color-hairline-highlight)' : '1px solid transparent', cursor: 'pointer', background: selected ? 'var(--color-panel)' : 'transparent', color: 'var(--color-text)' }}>
+                  <div style={{ fontSize: '13px', fontWeight: selected ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--color-secondary)', marginTop: '2px' }}>{m.commitmentCount} action items · {m.contradictionCount} checks</div>
+                </button>
+              );
+            })
           )}
         </section>
 
-        <section style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <section style={{ background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-raised)', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {!dossier ? (
-            <div style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>Select or start a meeting to view Action Proofs and Dossier.</div>
+            <div style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>Select or start a meeting to view notes and action items.</div>
           ) : (
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button type="button" onClick={() => setDossierTab('private')} style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, background: dossierTab === 'private' ? 'var(--color-accent-subtle)' : 'var(--color-panel)', color: dossierTab === 'private' ? 'var(--color-accent)' : 'var(--color-secondary)' }}>
-                    Internal Notes (Private)
-                  </button>
-                  <button type="button" onClick={() => setDossierTab('external')} style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, background: dossierTab === 'external' ? 'var(--color-accent-subtle)' : 'var(--color-panel)', color: dossierTab === 'external' ? 'var(--color-accent)' : 'var(--color-secondary)' }}>
-                    Client-Safe Recap
-                  </button>
-                </div>
-                <button type="button" onClick={handleCopyRecap} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--color-hairline)', background: 'transparent', color: 'var(--color-text)', fontSize: '12px', cursor: 'pointer' }}>
-                  <Copy size={12} /> {copiedRecap ? 'Copied' : 'Copy View'}
-                </button>
+                <SegmentedControl size="sm" value={dossierTab} onChange={setDossierTab} options={[{ value: 'private', label: 'Private notes' }, { value: 'external', label: 'Shareable recap' }]} />
+                <Button variant="secondary" size="sm" leftIcon={<Copy size={12} />} onClick={handleCopyRecap}>{copiedRecap ? 'Copied' : 'Copy notes'}</Button>
               </div>
-
-              <pre className="selectable-text" style={{ fontSize: '12.5px', fontFamily: 'var(--font-sans)', whiteSpace: 'pre-wrap', lineHeight: 1.55, color: 'var(--color-text)', background: 'var(--color-panel)', padding: '12px', borderRadius: 'var(--radius-sm)' }}>
+              <pre className="selectable-text" style={{ fontSize: '13px', fontFamily: 'var(--font-sans)', whiteSpace: 'pre-wrap', lineHeight: 1.6, color: 'var(--color-text)', background: 'var(--color-canvas)', border: '1px solid var(--color-hairline-subtle)', padding: '16px', borderRadius: 'var(--radius-md)', margin: 0 }}>
                 {(dossierTab === 'private' ? dossier.privateDossierMd : dossier.externalRecapMd) || 'Recording in progress...'}
               </pre>
-
               {dossier.commitments.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <h2 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>Action Proofs</h2>
-                  {dossier.commitments.map((c) => (
-                    <ActionProofCard key={c.id} item={c} onResolve={(id, st) => void handleResolve(id, st)} />
-                  ))}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <h2 style={{ fontSize: '14px', fontWeight: 500, color: 'var(--color-text)', margin: 0 }}>Action items</h2>
+                  {dossier.commitments.map((c) => <ActionProofCard key={c.id} item={c} onResolve={(id, st) => void handleResolve(id, st)} />)}
                 </div>
               )}
             </>

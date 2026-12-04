@@ -13,19 +13,17 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
     snapshot.wrapupRescue.length > 0 ||
     Boolean(snapshot.monologueNudge);
 
-  if (!hasAny) {
-    return null;
-  }
+  if (!hasAny) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {snapshot.liveRecall && (
         <div
           style={{
             background: 'var(--color-success-subtle)',
-            border: '1px solid rgba(16, 185, 129, 0.25)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 12px',
+            border: '1px solid rgba(23, 122, 101, 0.18)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '12px 16px',
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
@@ -35,7 +33,7 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
             <Lightbulb size={14} /> Instant Recall · {snapshot.liveRecall.sourceFile}
             {snapshot.liveRecall.timestampOrPage ? ` (${snapshot.liveRecall.timestampOrPage})` : ''}
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--color-text)' }}>
+          <div style={{ fontSize: '12.5px', color: 'var(--color-text)' }}>
             {snapshot.liveRecall.answerExcerpt}
           </div>
         </div>
@@ -46,9 +44,9 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
           key={`${c.chunkId}-${idx}`}
           style={{
             background: 'var(--color-danger-subtle)',
-            border: '1px solid rgba(229, 72, 77, 0.28)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 12px',
+            border: '1px solid rgba(220, 38, 38, 0.18)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '12px 16px',
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
@@ -57,7 +55,7 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--color-danger)' }}>
             <AlertTriangle size={14} /> Reality Check · {c.evidenceFile}
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--color-text)' }}>{c.note}</div>
+          <div style={{ fontSize: '12.5px', color: 'var(--color-text)' }}>{c.note}</div>
           <div style={{ fontSize: '11.5px', color: 'var(--color-secondary)' }}>Record: {c.evidenceExcerpt}</div>
         </div>
       ))}
@@ -66,19 +64,19 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
         <div
           style={{
             background: 'var(--color-warning-subtle)',
-            border: '1px solid rgba(245, 158, 11, 0.28)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 12px',
+            border: '1px solid rgba(133, 77, 14, 0.16)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '12px 16px',
             display: 'flex',
             flexDirection: 'column',
             gap: '4px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--color-warning)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--color-text)' }}>
             <HelpCircle size={14} /> Before You Hang Up — Unresolved Questions
           </div>
           {snapshot.wrapupRescue.map((q) => (
-            <div key={q.id} style={{ fontSize: '12px', color: 'var(--color-text)' }}>
+            <div key={q.id} style={{ fontSize: '12.5px', color: 'var(--color-text)' }}>
               • {q.questionText}
             </div>
           ))}
@@ -88,10 +86,10 @@ export const SubtextAndDriftStrip: React.FC<SubtextAndDriftStripProps> = ({ snap
       {snapshot.monologueNudge && (
         <div
           style={{
-            background: 'var(--color-panel)',
-            border: '1px solid var(--color-hairline-highlight)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '8px 12px',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 'var(--radius-full)',
+            padding: '8px 14px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',

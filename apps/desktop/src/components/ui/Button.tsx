@@ -13,16 +13,18 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
   primary: {
-    background: 'var(--color-accent)',
-    color: '#090a0c',
-    border: '1px solid var(--color-accent-highlight)',
-    fontWeight: 'var(--font-semibold)',
+    background: '#111317',
+    color: '#FFFFFF',
+    border: '1px solid #111317',
+    fontWeight: 'var(--font-medium)',
+    boxShadow: '0 4px 14px rgba(17, 19, 23, 0.12)',
   },
   secondary: {
     background: 'var(--color-surface)',
     color: 'var(--color-text)',
     border: '1px solid var(--color-hairline)',
     fontWeight: 'var(--font-medium)',
+    boxShadow: '0 2px 8px rgba(17, 19, 23, 0.03)',
   },
   ghost: {
     background: 'transparent',
@@ -40,22 +42,22 @@ const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
 
 const sizeStyles: Record<ButtonSize, React.CSSProperties> = {
   sm: {
-    padding: '4px 10px',
+    padding: '5px 14px',
     fontSize: 'var(--text-xs)',
-    borderRadius: 'var(--radius-sm)',
-    height: '28px',
+    borderRadius: 'var(--radius-full)',
+    height: '32px',
   },
   md: {
-    padding: '6px 14px',
+    padding: '7px 18px',
     fontSize: 'var(--text-sm)',
-    borderRadius: 'var(--radius-sm)',
-    height: '34px',
+    borderRadius: 'var(--radius-full)',
+    height: '38px',
   },
   lg: {
-    padding: '10px 18px',
+    padding: '10px 22px',
     fontSize: 'var(--text-base)',
-    borderRadius: 'var(--radius-md)',
-    height: '42px',
+    borderRadius: 'var(--radius-full)',
+    height: '44px',
   },
 };
 
@@ -80,9 +82,9 @@ export const Button: React.FC<ButtonProps> = ({
     gap: '6px',
     fontFamily: 'var(--font-sans)',
     cursor: disabled || isLoading ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.45 : 1,
-    transform: isPressed && !disabled && !isLoading ? 'scale(0.98)' : 'scale(1)',
-    transition: 'background var(--duration-micro) var(--ease-out), transform var(--duration-micro) var(--ease-out), opacity var(--duration-micro)',
+    opacity: disabled ? 0.52 : 1,
+    transform: isPressed && !disabled && !isLoading ? 'scale(0.98)' : 'none',
+    transition: 'background var(--duration-micro) var(--ease-out), box-shadow var(--duration-micro) var(--ease-out), opacity var(--duration-micro)',
     outline: 'none',
     whiteSpace: 'nowrap',
     userSelect: 'none',
@@ -92,9 +94,14 @@ export const Button: React.FC<ButtonProps> = ({
     ...style,
   };
 
+  const mergedClassName = [variant === 'primary' ? 'nodra-btn-luminous' : '', props.className || '']
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <button
       {...props}
+      className={mergedClassName || undefined}
       disabled={disabled || isLoading}
       style={baseStyle}
       onMouseEnter={() => setIsHovered(true)}
@@ -112,11 +119,11 @@ export const Button: React.FC<ButtonProps> = ({
 function getHoverStyle(variant: ButtonVariant): React.CSSProperties {
   switch (variant) {
     case 'primary':
-      return { background: 'var(--color-accent-highlight)' };
+      return { background: '#232730', borderColor: '#232730' };
     case 'secondary':
       return { background: 'var(--color-surface-hover)', borderColor: 'var(--color-hairline-highlight)' };
     case 'ghost':
-      return { background: 'var(--color-surface-hover)', color: 'var(--color-text)' };
+      return { background: 'var(--color-panel)', color: 'var(--color-text)' };
     case 'destructive-ghost':
       return { background: 'var(--color-danger-subtle)' };
   }

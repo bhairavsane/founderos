@@ -21,17 +21,12 @@ export const Popover: React.FC<PopoverProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        onClose();
-      }
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) onClose();
     };
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -49,17 +44,17 @@ export const Popover: React.FC<PopoverProps> = ({
           aria-modal="false"
           style={{
             position: 'absolute',
-            bottom: 'calc(100% + 8px)',
+            bottom: 'calc(100% + 10px)',
             [align === 'left' ? 'left' : 'right']: 0,
             width: typeof width === 'number' ? `${width}px` : width,
-            background: 'var(--color-panel)',
+            background: 'rgba(255, 255, 255, 0.96)',
+            backdropFilter: 'blur(24px)',
             border: '1px solid var(--color-hairline)',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: 'var(--radius-lg)',
             boxShadow: 'var(--shadow-popover)',
-            padding: 'var(--space-4)',
-            zIndex: 1000,
+            padding: '18px',
+            zIndex: 1200,
             fontFamily: 'var(--font-sans)',
-            animation: 'fade-in 120ms var(--ease-out)',
           }}
         >
           {children}

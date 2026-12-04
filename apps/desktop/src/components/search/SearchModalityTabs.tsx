@@ -19,7 +19,7 @@ export const SearchModalityTabs: React.FC<SearchModalityTabsProps> = ({
   onChange,
 }) => {
   return (
-    <div style={{ display: 'flex', gap: '8px', marginTop: '16px', marginBottom: '24px' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '16px', marginBottom: '22px' }}>
       {MODALITY_OPTIONS.map((opt) => {
         const isActive = activeModality === opt.id;
         return (
@@ -27,15 +27,16 @@ export const SearchModalityTabs: React.FC<SearchModalityTabsProps> = ({
             key={opt.id}
             onClick={() => onChange(opt.id)}
             style={{
-              padding: '6px 14px',
+              padding: '7px 16px',
               borderRadius: 'var(--radius-full)',
-              border: 'none',
-              background: isActive ? 'var(--color-panel)' : 'transparent',
-              color: isActive ? 'var(--color-text)' : 'var(--color-secondary)',
+              border: isActive ? '1px solid #111317' : '1px solid var(--color-hairline)',
+              background: isActive ? '#111317' : 'var(--color-surface)',
+              color: isActive ? '#FFFFFF' : 'var(--color-secondary)',
               fontSize: 'var(--text-xs)',
-              fontWeight: isActive ? 600 : 400,
+              fontWeight: isActive ? 500 : 400,
               cursor: 'pointer',
-              boxShadow: isActive ? 'var(--shadow-raised)' : 'none',
+              boxShadow: isActive ? '0 4px 12px rgba(17, 19, 23, 0.1)' : '0 2px 6px rgba(17, 19, 23, 0.02)',
+              transition: 'background var(--duration-micro), color var(--duration-micro)',
             }}
           >
             {opt.label}

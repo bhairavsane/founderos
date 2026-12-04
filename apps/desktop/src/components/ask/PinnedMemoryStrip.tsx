@@ -15,10 +15,11 @@ export const PinnedMemoryStrip: React.FC<PinnedMemoryStripProps> = ({ memories, 
     <div
       style={{
         marginBottom: '14px',
-        borderRadius: 'var(--radius-md)',
+        borderRadius: 'var(--radius-lg)',
         border: '1px solid var(--color-hairline)',
         background: 'var(--color-surface)',
-        padding: '8px 12px',
+        boxShadow: 'var(--shadow-raised)',
+        padding: '10px 16px',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
@@ -38,16 +39,16 @@ export const PinnedMemoryStrip: React.FC<PinnedMemoryStripProps> = ({ memories, 
             cursor: 'pointer',
           }}
         >
-          <Pin size={12} color="#93c5fd" />
-          <span>{memories.length} pinned context {memories.length === 1 ? 'note' : 'notes'}</span>
+          <Pin size={12} color="var(--color-success)" />
+          <span>{memories.length} pinned {memories.length === 1 ? 'note' : 'notes'}</span>
         </button>
         <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
-          {expanded ? 'Click to collapse' : 'Active in Ask context'}
+          {expanded ? 'Click to collapse' : 'Included in answers'}
         </span>
       </div>
 
       {expanded && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
           {memories.map((m) => (
             <div
               key={m.id}
@@ -56,9 +57,9 @@ export const PinnedMemoryStrip: React.FC<PinnedMemoryStripProps> = ({ memories, 
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '8px',
-                padding: '6px 8px',
+                padding: '7px 12px',
                 borderRadius: 'var(--radius-sm)',
-                background: 'var(--color-panel)',
+                background: 'var(--color-canvas)',
                 fontSize: '12px',
                 color: 'var(--color-text)',
               }}

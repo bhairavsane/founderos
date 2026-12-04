@@ -21,6 +21,7 @@
         "visible": true,
         "focus": true,
         "decorations": true,
+        "theme": "Light",
         "resizable": true
       },
       {
@@ -66,12 +67,30 @@
   "bundle": {
     "active": true,
     "targets": ["msi", "nsis", "dmg", "deb", "appimage"],
+    "publisher": "Nodra",
+    "shortDescription": "Private local AI search, memory & meeting notes",
+    "longDescription": "Nodra searches what you have seen, heard, and saved locally on your computer with private AI and offline speech transcription.",
+    "copyright": "Copyright (c) Nodra",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/nsis-header.bmp",
+        "sidebarImage": "icons/nsis-sidebar.bmp",
+        "uninstallerHeaderImage": "icons/nsis-header.bmp"
+      },
+      "wix": {
+        "bannerPath": "icons/wix-banner.bmp",
+        "dialogImagePath": "icons/wix-dialog.bmp"
+      }
+    }
   }
 }

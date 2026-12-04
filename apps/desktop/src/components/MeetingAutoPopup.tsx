@@ -49,16 +49,19 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
         zIndex: 60,
         background: 'var(--color-surface)',
         border: '1px solid var(--color-hairline-highlight)',
-        borderRadius: 'var(--radius-md)',
+        borderRadius: 'var(--radius-xl)',
         boxShadow: standalone ? 'none' : 'var(--shadow-sheet)',
-        padding: '14px',
+        padding: '18px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        gap: '10px',
+        gap: '12px',
       }}
     >
-      <div data-tauri-drag-region={standalone ? true : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: standalone ? 'grab' : 'default' }}>
+      <div
+        data-tauri-drag-region={standalone ? true : undefined}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: standalone ? 'grab' : 'default' }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <span
             style={{
@@ -69,7 +72,7 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               flexShrink: 0,
             }}
           />
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)' }}>
+          <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text)' }}>
             {formatPlatformLabel(snapshot.platform)}
           </span>
           {snapshot.stealthEnabled && (
@@ -83,20 +86,20 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
             type="button"
             aria-label="Dismiss meeting popup"
             onClick={onDismiss}
-            style={{ background: 'transparent', border: 'none', color: 'var(--color-secondary)', cursor: 'pointer', padding: '2px' }}
+            style={{ background: 'var(--color-panel)', border: 'none', borderRadius: 'var(--radius-full)', width: '24px', height: '24px', color: 'var(--color-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         )}
       </div>
 
-      <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {snapshot.title || 'Active conversation'}
       </div>
 
       {!isRecording && flash && (
-        <div style={{ background: 'var(--color-panel)', borderRadius: 'var(--radius-sm)', padding: '9px 10px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-accent)', fontWeight: 500 }}>
+        <div style={{ background: 'var(--color-canvas)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-md)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--color-text)', fontWeight: 500 }}>
             <Sparkles size={12} />
             <span>15s Brain-Load Flashcard</span>
           </div>
@@ -114,7 +117,7 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
       )}
 
       {isRecording && snapshot.sttWarning && (
-        <div style={{ fontSize: '11.5px', color: 'var(--color-warning)', background: 'var(--color-panel)', borderRadius: 'var(--radius-sm)', padding: '6px 8px' }}>
+        <div style={{ fontSize: '11.5px', color: 'var(--color-warning)', background: 'var(--color-canvas)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '7px 9px' }}>
           {snapshot.sttWarning}
         </div>
       )}
@@ -129,8 +132,8 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               type="button"
               onClick={onDismiss}
               style={{
-                padding: '6px 10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-hairline)',
-                background: 'transparent', color: 'var(--color-secondary)', fontSize: '12px', cursor: 'pointer',
+                padding: '6px 14px', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-hairline)',
+                background: 'var(--color-surface)', color: 'var(--color-secondary)', fontSize: '12px', cursor: 'pointer',
               }}
             >
               Ignore
@@ -140,8 +143,8 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               onClick={onStart}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: 'none',
-                background: 'var(--color-accent)', color: '#111214', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                padding: '6px 14px', borderRadius: 'var(--radius-full)', border: 'none',
+                background: '#111317', color: '#FFFFFF', fontSize: '12px', fontWeight: 500, cursor: 'pointer',
               }}
             >
               <Mic size={13} /> Start Notes
@@ -160,8 +163,8 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               title="Wipe last 60s from RAM and storage"
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '4px',
-                padding: '5px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-danger-subtle)',
-                background: 'var(--color-danger-subtle)', color: 'var(--color-danger)', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                padding: '5px 10px', borderRadius: 'var(--radius-full)', border: 'none',
+                background: 'var(--color-danger-subtle)', color: 'var(--color-danger)', fontSize: '11px', fontWeight: 500, cursor: 'pointer',
               }}
             >
               <Flame size={12} /> Wipe 60s
@@ -170,7 +173,7 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               type="button"
               onClick={onOpenCopilot}
               style={{
-                padding: '5px 9px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-hairline)',
+                padding: '5px 12px', borderRadius: 'var(--radius-full)', border: 'none',
                 background: 'var(--color-panel)', color: 'var(--color-text)', fontSize: '11px', cursor: 'pointer',
               }}
             >
@@ -180,8 +183,8 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
               type="button"
               onClick={onStop}
               style={{
-                padding: '5px 9px', borderRadius: 'var(--radius-sm)', border: 'none',
-                background: 'var(--color-danger)', color: '#ffffff', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                padding: '5px 12px', borderRadius: 'var(--radius-full)', border: 'none',
+                background: 'var(--color-danger)', color: '#ffffff', fontSize: '11px', fontWeight: 500, cursor: 'pointer',
               }}
             >
               Stop

@@ -16,10 +16,7 @@ import {
 } from './services/api';
 import { fetchCleanupStatus, listenToCleanupStatus, logFrontendEvent } from './services/libraryApi';
 
-const DevGallery = import.meta.env.DEV
-  ? React.lazy(() => import('./components/dev/DevGallery'))
-  : null;
-
+const DevGallery = import.meta.env.DEV ? React.lazy(() => import('./components/dev/DevGallery')) : null;
 const isDevModeUrl = () =>
   typeof window !== 'undefined' &&
   (window.location.hash.startsWith('#/dev/gallery') ||
@@ -35,18 +32,11 @@ function buildFixtureProgress(popoverMode: string | null): IndexingProgress | nu
 
 export const App: React.FC = () => {
   const [isDevRoute, setIsDevRoute] = useState(isDevModeUrl);
-  const queryParams = useMemo(() => {
-    if (typeof window === 'undefined') return new URLSearchParams();
-    return new URLSearchParams(window.location.search);
-  }, []);
-
+  const queryParams = useMemo(() => (typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)), []);
   const rawTab = queryParams.get('tab') as NavTab | null;
-  const initialTab: NavTab = !rawTab || rawTab === 'home' ? 'search' : rawTab;
-  const [currentTab, setCurrentTab] = useState<NavTab>(initialTab);
+  const [currentTab, setCurrentTab] = useState<NavTab>(!rawTab || rawTab === 'home' ? 'search' : rawTab);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(queryParams.get('collapsed') === 'true');
-  const [openAttentionInLibrary, setOpenAttentionInLibrary] = useState(
-    () => queryParams.get('sheet') === 'attention'
-  );
+  const [openAttentionInLibrary, setOpenAttentionInLibrary] = useState(() => queryParams.get('sheet') === 'attention');
   const [searchInitialQuery, setSearchInitialQuery] = useState('');
   const [askInitialQuery, setAskInitialQuery] = useState('');
   const [indexingProgress, setIndexingProgress] = useState<IndexingProgress | null>(null);
@@ -62,9 +52,7 @@ export const App: React.FC = () => {
   const popoverMode = queryParams.get('popover');
   const fixtureProgress = useMemo(() => buildFixtureProgress(popoverMode), [popoverMode]);
 
-  const refreshModelStatus = useCallback(() => {
-    fetchModelStatus().then(setModelStatus).catch(() => {});
-  }, []);
+  const refreshModelStatus = useCallback(() => { fetchModelStatus().then(setModelStatus).catch(() => {}); }, []);
 
   useEffect(() => {
     const handleHash = () => setIsDevRoute(isDevModeUrl());
@@ -82,18 +70,14 @@ export const App: React.FC = () => {
     let unsubStartup: (() => void) | undefined;
     let unsubCleanup: (() => void) | undefined;
     let unsubNav: (() => void) | undefined;
-    listenToIndexingProgress((prog) => setIndexingProgress(prog)).then((fn) => { unsubIndex = fn; });
+    listenToIndexingProgress(setIndexingProgress).then((fn) => { unsubIndex = fn; });
     listenToCleanupStatus(setCleanupStatus).then((fn) => { unsubCleanup = fn; });
-    listenToStartupStatus((st) => {
-      setStartupStatus(st);
-      refreshModelStatus();
-    }).then((fn) => { unsubStartup = fn; });
+    listenToStartupStatus((st) => { setStartupStatus(st); refreshModelStatus(); }).then((fn) => { unsubStartup = fn; });
     if (isTauri()) {
-      void import('@tauri-apps/api/event').then(({ listen }) =>
-        listen<string>('nodra:navigate-tab', (ev) => {
-          if (ev.payload === 'meetings') setCurrentTab('meetings');
-        })
-      ).then((fn) => { unsubNav = fn; }).catch(() => {});
+      void import('@tauri-apps/api/event')
+        .then(({ listen }) => listen<string>('nodra:navigate-tab', (ev) => { if (ev.payload === 'meetings') setCurrentTab('meetings'); }))
+        .then((fn) => { unsubNav = fn; })
+        .catch(() => {});
     }
 
     const onWinError = (ev: ErrorEvent) => logFrontendEvent('ERROR', 'frontend', `${ev.message} (${ev.filename}:${ev.lineno})`);
@@ -101,18 +85,13 @@ export const App: React.FC = () => {
     const onContextMenu = (ev: MouseEvent) => {
       const el = ev.target instanceof HTMLElement ? ev.target : null;
       const isInput = Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable));
-      const hasSelection = Boolean(window.getSelection()?.toString());
-      if (!isInput && !hasSelection) ev.preventDefault();
+      if (!isInput && !window.getSelection()?.toString()) ev.preventDefault();
     };
     window.addEventListener('error', onWinError);
     window.addEventListener('unhandledrejection', onRejection);
     window.addEventListener('contextmenu', onContextMenu);
-
     return () => {
-      if (unsubIndex) unsubIndex();
-      if (unsubStartup) unsubStartup();
-      if (unsubCleanup) unsubCleanup();
-      if (unsubNav) unsubNav();
+      unsubIndex?.(); unsubStartup?.(); unsubCleanup?.(); unsubNav?.();
       window.removeEventListener('error', onWinError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('contextmenu', onContextMenu);
@@ -122,20 +101,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (key === 'r' || key === 'p'))) {
-        e.preventDefault();
-        return;
-      }
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (key === 'r' || key === 'p'))) { e.preventDefault(); return; }
       if ((e.ctrlKey || e.metaKey) && key === 'k') {
         e.preventDefault();
-        if (currentTab === 'home' || currentTab === 'search') {
-          window.dispatchEvent(new CustomEvent('nodra:focus-search'));
-        } else {
-          setCurrentTab('search');
-          window.setTimeout(() => {
-            window.dispatchEvent(new CustomEvent('nodra:focus-search'));
-          }, 40);
-        }
+        if (currentTab === 'home' || currentTab === 'search') { window.dispatchEvent(new CustomEvent('nodra:focus-search')); }
+        else { setCurrentTab('search'); window.setTimeout(() => window.dispatchEvent(new CustomEvent('nodra:focus-search')), 40); }
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -145,28 +115,17 @@ export const App: React.FC = () => {
   const handleOptimisticIndexingStart = useCallback((folderPath: string) => {
     const folderName = folderPath.split(/[\\/]/).filter(Boolean).pop() || folderPath;
     setIndexingProgress({
-      runId: `pending-${Date.now()}`,
-      state: 'running',
-      stage: 'scanning',
-      filesDone: 0,
-      bytesDone: 0,
-      skipped: 0,
-      failed: 0,
-      rssMb: 0,
-      currentFile: { name: folderName, path: folderPath },
+      runId: `pending-${Date.now()}`, state: 'running', stage: 'scanning',
+      filesDone: 0, bytesDone: 0, skipped: 0, failed: 0, rssMb: 0, currentFile: { name: folderName, path: folderPath },
     });
   }, []);
 
   if (isDevRoute && DevGallery) {
-    const galleryTab = queryParams.get('fixtures') === 'true' ? 'fixtures' : 'primitives';
     return (
       <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', overflow: 'hidden', background: 'var(--color-canvas)' }}>
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <React.Suspense fallback={null}>
-            <DevGallery
-              initialTab={galleryTab}
-              onBack={() => { window.location.hash = ''; setIsDevRoute(false); }}
-            />
+            <DevGallery initialTab={queryParams.get('fixtures') === 'true' ? 'fixtures' : 'primitives'} onBack={() => { window.location.hash = ''; setIsDevRoute(false); }} />
           </React.Suspense>
         </div>
       </div>
@@ -197,45 +156,30 @@ export const App: React.FC = () => {
             />
           )}
         />
-        <main style={{ flex: 1, overflowY: 'auto', background: 'var(--color-canvas)', position: 'relative' }}>
-          {(currentTab === 'search' || currentTab === 'home') && (
-            <UniversalSearch
-              initialQuery={searchInitialQuery}
-              onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }}
-            />
-          )}
-          {currentTab === 'ask' && (
-            <AskNodra
-              initialQuery={askInitialQuery}
-              modelStatus={modelStatus}
-              onModelChange={refreshModelStatus}
-              onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }}
-            />
-          )}
-          {currentTab === 'meetings' && (
-            <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />
-          )}
-          {currentTab === 'library' && (
-            <Library
-              initialOpenAttention={openAttentionInLibrary}
-              onCloseAttention={() => setOpenAttentionInLibrary(false)}
-              indexingProgress={indexingProgress}
-              cleanupStatus={cleanupStatus}
-              onOptimisticIndexStart={handleOptimisticIndexingStart}
-            />
-          )}
-          {currentTab === 'models' && <ModelsIndexing onModelConfigChanged={refreshModelStatus} />}
+        <main style={{ flex: 1, overflowY: 'auto', scrollbarGutter: 'stable', background: 'var(--color-canvas)', position: 'relative' }}>
+          <div key={currentTab} className="nodra-view-enter" style={{ minHeight: '100%', height: currentTab === 'ask' ? '100%' : 'auto' }}>
+            {(currentTab === 'search' || currentTab === 'home') && (
+              <UniversalSearch initialQuery={searchInitialQuery} onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }} />
+            )}
+            {currentTab === 'ask' && (
+              <AskNodra initialQuery={askInitialQuery} modelStatus={modelStatus} onModelChange={refreshModelStatus} onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }} />
+            )}
+            {currentTab === 'meetings' && <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />}
+            {currentTab === 'library' && (
+              <Library
+                initialOpenAttention={openAttentionInLibrary}
+                onCloseAttention={() => setOpenAttentionInLibrary(false)}
+                indexingProgress={indexingProgress}
+                cleanupStatus={cleanupStatus}
+                onOptimisticIndexStart={handleOptimisticIndexingStart}
+              />
+            )}
+            {currentTab === 'models' && <ModelsIndexing onModelConfigChanged={refreshModelStatus} />}
+          </div>
         </main>
       </div>
       {!isTauri() && (
-        <MeetingAutoPopup
-          snapshot={detector}
-          onStart={startNotes}
-          onDismiss={dismissPrompt}
-          onOpenCopilot={() => setCurrentTab('meetings')}
-          onIncinerate60s={wipeLast60s}
-          onStop={stopNotes}
-        />
+        <MeetingAutoPopup snapshot={detector} onStart={startNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />
       )}
     </div>
   );

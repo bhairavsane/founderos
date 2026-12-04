@@ -36,20 +36,19 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
         flex: '1 1 280px',
         minWidth: '260px',
         cursor: 'pointer',
-        background: isSelected ? 'var(--color-panel)' : 'var(--color-surface)',
-        border: isSelected ? '1px solid var(--color-hairline-highlight)' : '1px solid transparent',
-        boxShadow: isSelected ? '0 1px 4px rgba(0,0,0,0.4)' : undefined,
+        background: 'var(--color-surface)',
+        border: isSelected ? '1.5px solid #111317' : '1px solid var(--color-hairline)',
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <Folder size={18} color="var(--color-secondary)" style={{ flexShrink: 0 }} />
+            <Folder size={17} color="var(--color-secondary)" style={{ flexShrink: 0 }} />
             <span
               style={{
-                fontSize: 'var(--text-sm)',
+                fontSize: 'var(--text-base)',
                 fontWeight: 'var(--font-medium)',
-                color: isSelected ? 'var(--color-text)' : 'var(--color-text)',
+                color: 'var(--color-text)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -59,32 +58,27 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
             </span>
           </div>
 
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{ position: 'relative' }}
-          >
+          <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative' }}>
             <Popover
               isOpen={isMenuOpen}
               onClose={() => setIsMenuOpen(false)}
-              width={240}
+              width={230}
               trigger={
                 <button
                   type="button"
                   aria-label="Folder actions"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsMenuOpen(!isMenuOpen);
-                  }}
+                  onClick={(e) => { e.stopPropagation(); setIsMenuOpen(!isMenuOpen); }}
                   style={{
-                    background: 'transparent',
+                    background: 'var(--color-panel)',
                     border: 'none',
                     color: 'var(--color-secondary)',
                     cursor: 'pointer',
-                    padding: '4px',
+                    width: '28px',
+                    height: '28px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 'var(--radius-sm)',
+                    borderRadius: 'var(--radius-full)',
                   }}
                 >
                   <MoreVertical size={14} />
@@ -94,40 +88,16 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <button
                   type="button"
-                  onClick={() => { setIsMenuOpen(false); if (onReindex) onReindex(source.path); }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '6px 8px',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--color-text)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    borderRadius: '4px',
-                    textAlign: 'left',
-                  }}
+                  onClick={() => { setIsMenuOpen(false); onReindex?.(source.path); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', background: 'transparent', border: 'none', color: 'var(--color-text)', fontSize: '12px', cursor: 'pointer', borderRadius: '10px', textAlign: 'left' }}
                 >
                   <RefreshCw size={13} />
                   <span>Re-index folder</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setIsMenuOpen(false); if (onPause) onPause(source.path); }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '6px 8px',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--color-text)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    borderRadius: '4px',
-                    textAlign: 'left',
-                  }}
+                  onClick={() => { setIsMenuOpen(false); onPause?.(source.path); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', background: 'transparent', border: 'none', color: 'var(--color-text)', fontSize: '12px', cursor: 'pointer', borderRadius: '10px', textAlign: 'left' }}
                 >
                   <Pause size={13} />
                   <span>Pause indexing</span>
@@ -135,26 +105,14 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
                 <div style={{ borderTop: '1px solid var(--color-hairline)', margin: '4px 0' }} />
                 <button
                   type="button"
-                  onClick={() => { setIsMenuOpen(false); if (onRemove) onRemove(source.path); }}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px',
-                    padding: '6px 8px',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--color-danger)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    borderRadius: '4px',
-                    textAlign: 'left',
-                  }}
+                  onClick={() => { setIsMenuOpen(false); onRemove?.(source.path); }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '7px 10px', background: 'transparent', border: 'none', color: 'var(--color-danger)', fontSize: '12px', cursor: 'pointer', borderRadius: '10px', textAlign: 'left' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Trash2 size={13} />
-                    <span>Remove from index</span>
+                    <span>Remove from library</span>
                   </div>
-                  <span style={{ fontSize: '10px', color: 'var(--color-secondary)', paddingLeft: '21px' }}>
+                  <span style={{ fontSize: '10.5px', color: 'var(--color-secondary)', paddingLeft: '21px' }}>
                     Files on disk are never changed
                   </span>
                 </button>
@@ -163,14 +121,14 @@ export const FolderSourceCard: React.FC<FolderSourceCardProps> = ({
           </div>
         </div>
 
-        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {source.path}
+        <div className="tabular" style={{ fontSize: '26px', fontWeight: 300, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+          {source.file_count} <span style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>files · {formatBytes(source.total_size_bytes)}</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-secondary)', marginTop: '4px' }}>
-          <span className="tabular">{source.file_count} files · {formatBytes(source.total_size_bytes)}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-success)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-secondary)' }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>{source.path}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-success-dot)' }} />
             <span>Up to date</span>
           </div>
         </div>

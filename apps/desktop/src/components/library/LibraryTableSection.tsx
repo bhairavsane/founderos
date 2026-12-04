@@ -43,7 +43,7 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
 
   if (isLoading) {
     return (
-      <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-hairline)', padding: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
         {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} height={42} delayMs={0} />)}
       </div>
     );
@@ -51,11 +51,15 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
 
   if (overallCount === 0 && !searchFilter && !scopedFolder) {
     return (
-      <div style={{ padding: '60px 20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)' }}>
+      <div style={{ padding: '56px 24px', background: 'var(--color-surface)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)' }}>
         <EmptyState
-          icon={<FolderPlus size={36} color="var(--color-secondary)" />}
-          title="No documents indexed yet"
-          description="Add a folder to begin private semantic search across your documents."
+          icon={
+            <div style={{ width: '56px', height: '56px', borderRadius: '18px', background: 'var(--color-canvas)', border: '1px solid var(--color-hairline)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FolderPlus size={26} color="var(--color-secondary)" />
+            </div>
+          }
+          title="No files added yet"
+          description="Pick a folder on your computer to make your documents, screenshots, and recordings searchable."
           action={<Button variant="primary" size="md" onClick={onAddFolder}>Add folder</Button>}
         />
       </div>
@@ -85,13 +89,13 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
         />
       </div>
 
-      <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-hairline)', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)', overflow: 'hidden' }}>
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(280px, 3fr) 100px 90px 110px 40px',
             gap: '12px',
-            padding: '10px 12px',
+            padding: '12px 16px',
             borderBottom: '1px solid var(--color-hairline)',
             fontSize: '11px',
             color: 'var(--color-secondary)',
@@ -101,13 +105,13 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
           <span>File</span>
           <span>Type</span>
           <span>Size</span>
-          <span>Indexed</span>
+          <span>Added</span>
           <span style={{ textAlign: 'right' }}>Open</span>
         </div>
 
         {assets.length === 0 ? (
-          <div style={{ padding: '28px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)' }}>
-            No indexed files match the current filter.
+          <div style={{ padding: '32px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: 'var(--text-sm)' }}>
+            No files match the current filter.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -118,7 +122,7 @@ export const LibraryTableSection: React.FC<LibraryTableSectionProps> = ({
         )}
 
         {totalAssets > LIBRARY_PAGE_SIZE && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 16px', borderTop: '1px solid var(--color-hairline)', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 18px', borderTop: '1px solid var(--color-hairline)', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
             <span className="tabular">
               Showing {(page * LIBRARY_PAGE_SIZE + 1).toLocaleString()}–{Math.min((page + 1) * LIBRARY_PAGE_SIZE, totalAssets).toLocaleString()} of {totalAssets.toLocaleString()}
             </span>

@@ -1,4 +1,17 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, Position};
+
+static LAST_SHOW_MS: AtomicU64 = AtomicU64::new(0);
+const BLUR_GRACE_MS: u64 = 280;
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub fn should_hide_on_blur(last_show_ms: u64, current_ms: u64) -> bool {
+    last_show_ms == 0 || current_ms.saturating_sub(last_show_ms) >= BLUR_GRACE_MS
+}
 
 pub fn setup_hud_window(app: &tauri::App) -> tauri::Result<()> {
     let Some(hud) = app.get_webview_window("hud") else {
@@ -7,7 +20,9 @@ pub fn setup_hud_window(app: &tauri::App) -> tauri::Result<()> {
     let blur_app = app.handle().clone();
     hud.on_window_event(move |event| match event {
         tauri::WindowEvent::Focused(false) => {
-            let _ = hide_hud(&blur_app);
+            if should_hide_on_blur(LAST_SHOW_MS.load(Ordering::Relaxed), now_ms()) {
+                let _ = hide_hud(&blur_app);
+            }
         }
         tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -46,12 +61,16 @@ pub fn toggle_hud(app: &tauri::AppHandle) -> Result<bool, String> {
             return Err("HUD window not found".to_string());
         };
         if w.is_visible().unwrap_or(false) {
+            LAST_SHOW_MS.store(0, Ordering::Relaxed);
             w.hide().map_err(|e| e.to_string())?;
             false
         } else {
+            LAST_SHOW_MS.store(now_ms(), Ordering::Relaxed);
             position_on_cursor_monitor(&w);
             w.show().map_err(|e| e.to_string())?;
-            w.set_focus().map_err(|e| e.to_string())?;
+            #[cfg(target_os = "windows")]
+            win_focus::activate_hud_window(&w);
+            let _ = w.set_focus();
             true
         }
     };
@@ -60,6 +79,7 @@ pub fn toggle_hud(app: &tauri::AppHandle) -> Result<bool, String> {
 }
 
 pub fn hide_hud(app: &tauri::AppHandle) -> Result<(), String> {
+    LAST_SHOW_MS.store(0, Ordering::Relaxed);
     #[cfg(target_os = "macos")]
     macos::hide_panel(app)?;
     #[cfg(not(target_os = "macos"))]
@@ -68,6 +88,43 @@ pub fn hide_hud(app: &tauri::AppHandle) -> Result<(), String> {
     }
     let _ = app.emit("hud-visibility-changed", false);
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+mod win_focus {
+    use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+        SetWindowPos, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    };
+
+    pub fn activate_hud_window(w: &tauri::WebviewWindow) {
+        let Ok(hwnd) = w.hwnd() else { return };
+        unsafe {
+            let fg = GetForegroundWindow();
+            let fg_tid = if !fg.is_null() { GetWindowThreadProcessId(fg, std::ptr::null_mut()) } else { 0 };
+            let cur_tid = GetCurrentThreadId();
+            let attached = fg_tid != 0 && fg_tid != cur_tid && AttachThreadInput(fg_tid, cur_tid, 1) != 0;
+            let _ = SetWindowPos(hwnd.0, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            let _ = BringWindowToTop(hwnd.0);
+            let _ = SetForegroundWindow(hwnd.0);
+            if attached {
+                let _ = AttachThreadInput(fg_tid, cur_tid, 0);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_hide_on_blur;
+
+    #[test]
+    fn blur_grace_window_prevents_transient_auto_hide() {
+        assert!(!should_hide_on_blur(1000, 1100));
+        assert!(should_hide_on_blur(1000, 1300));
+        assert!(should_hide_on_blur(0, 100));
+    }
 }
 
 #[cfg(target_os = "macos")]

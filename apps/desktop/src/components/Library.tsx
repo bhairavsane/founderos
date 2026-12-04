@@ -51,10 +51,7 @@ export const Library: React.FC<LibraryProps> = ({
     () => initialOpenAttention || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sheet') === 'attention')
   );
 
-  const queryParams = useMemo(
-    () => new URLSearchParams(typeof window !== 'undefined' ? window.location.search : ''),
-    []
-  );
+  const queryParams = useMemo(() => new URLSearchParams(typeof window !== 'undefined' ? window.location.search : ''), []);
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(searchFilter); setPage(0); }, 150);
@@ -87,16 +84,16 @@ export const Library: React.FC<LibraryProps> = ({
     } finally { setIsLoading(false); }
   }, [page, debouncedSearch, segmentFilter, scopedFolder, queryParams]);
 
-  useEffect(() => { loadSummaryAndIssues(); }, [loadSummaryAndIssues]);
-  useEffect(() => { loadPage(); }, [loadPage]);
+  useEffect(() => { void loadSummaryAndIssues(); }, [loadSummaryAndIssues]);
+  useEffect(() => { void loadPage(); }, [loadPage]);
   useEffect(() => {
     if (indexingProgress && ['completed', 'failed', 'cancelled'].includes(indexingProgress.state)) {
-      loadSummaryAndIssues(); loadPage();
+      void loadSummaryAndIssues(); void loadPage();
     }
   }, [indexingProgress?.state, loadSummaryAndIssues, loadPage]);
   useEffect(() => {
     if (wasCleaningRef.current && !isCleaning) {
-      setPage(0); loadSummaryAndIssues(); loadPage();
+      setPage(0); void loadSummaryAndIssues(); void loadPage();
     }
     wasCleaningRef.current = isCleaning;
   }, [isCleaning, loadSummaryAndIssues, loadPage]);
@@ -105,9 +102,9 @@ export const Library: React.FC<LibraryProps> = ({
   const startFolderIndexing = async (dirPath: string) => {
     onOptimisticIndexStart?.(dirPath);
     const name = dirPath.split(/[\\/]/).filter(Boolean).pop() || dirPath;
-    setToastMsg({ text: `Scanning "${name}" for indexing...`, variant: 'info' });
+    setToastMsg({ text: `Scanning "${name}"...`, variant: 'info' });
     await indexDirectory(dirPath);
-    loadSummaryAndIssues(); loadPage();
+    void loadSummaryAndIssues(); void loadPage();
   };
 
   const handlePickAndIndex = async () => {
@@ -123,8 +120,8 @@ export const Library: React.FC<LibraryProps> = ({
       if (report) {
         const total = report.removedDuplicates + report.removedBloat + report.removedCorruptChunks;
         const msg = total > 0
-          ? `Cleaned ${report.removedDuplicates} duplicates, ${report.removedBloat} bloat files, and ${report.removedCorruptChunks} corrupt chunks.`
-          : 'Index is already clean.';
+          ? `Cleaned ${report.removedDuplicates} duplicates and ${report.removedBloat} extra files.`
+          : 'Your library is already clean.';
         setToastMsg({ text: msg, variant: 'success' });
       }
       setPage(0); await loadSummaryAndIssues(); await loadPage();
@@ -134,13 +131,13 @@ export const Library: React.FC<LibraryProps> = ({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault(); setIsDragOver(false);
     const droppedPath = (e.dataTransfer.files?.[0] as unknown as { path?: string } | undefined)?.path;
-    if (droppedPath) startFolderIndexing(droppedPath);
+    if (droppedPath) void startFolderIndexing(droppedPath);
   };
 
   const failedIssues: FileAttentionIssue[] = useMemo(() => (
     attentionAssets.map((a) => ({
       fileName: a.fileName, filePath: a.filePath,
-      reason: a.status === 'failed' ? 'Failed to parse or embed' : 'Pending indexing completion',
+      reason: a.status === 'failed' ? 'Could not read file' : 'Waiting to finish',
     }))
   ), [attentionAssets]);
 
@@ -153,21 +150,24 @@ export const Library: React.FC<LibraryProps> = ({
       onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-      style={{ padding: '32px', maxWidth: '1100px', margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '20px', position: 'relative' }}
+      style={{ padding: '36px 44px', maxWidth: '1100px', margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '20px', position: 'relative' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text)' }}>Library</h1>
+          <h1 style={{ margin: 0, fontSize: '34px', fontWeight: 400, letterSpacing: '-0.03em', color: 'var(--color-text)' }}>
+            <span style={{ fontWeight: 300, color: 'var(--color-secondary)' }}>Your</span>{' '}
+            <span style={{ fontWeight: 500 }}>Library</span>
+          </h1>
           <p style={{ margin: '4px 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-secondary)' }}>
             {isLoading
-              ? 'Loading indexed records...'
-              : `${overallCount.toLocaleString()} indexed files across ${sources.length} source folders${watcherCount > 0 ? ` · watching ${watcherCount}` : ''}`}
+              ? 'Loading your files...'
+              : `${overallCount.toLocaleString()} searchable files across ${sources.length} folders${watcherCount > 0 ? ` · watching ${watcherCount}` : ''}`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           {summary && summary.bloatCount > 0 && (
             <Button variant="secondary" size="sm" leftIcon={<Trash2 size={14} />} disabled={isCleaning} onClick={handleCleanBloat}>
-              {isCleaning ? 'Cleaning...' : `Clean bloat (${summary.bloatCount.toLocaleString()})`}
+              {isCleaning ? 'Cleaning...' : `Clean duplicates (${summary.bloatCount.toLocaleString()})`}
             </Button>
           )}
           {failedIssues.length > 0 && (
@@ -183,11 +183,6 @@ export const Library: React.FC<LibraryProps> = ({
 
       <IndexingBanner progressProp={indexingProgress} />
       <WorkConnectorsBar onStatus={(text, variant) => setToastMsg({ text, variant })} onRefreshed={() => { void loadSummaryAndIssues(); void loadPage(); }} />
-      {isCleaning && (
-        <div style={{ padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: 'var(--color-surface)', border: '1px solid var(--color-hairline)', fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-          {cleanupStatus?.message || 'Cleaning duplicate records and search index bloat...'}
-        </div>
-      )}
 
       {sources.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -197,13 +192,13 @@ export const Library: React.FC<LibraryProps> = ({
               onClick={() => setShowFolders((v) => !v)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--color-surface)',
-                border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-sm)', padding: '6px 12px',
+                border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-full)', padding: '6px 14px',
                 color: 'var(--color-text)', fontSize: 'var(--text-xs)', fontWeight: 500, cursor: 'pointer',
               }}
             >
               {showFolders ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               <Folder size={13} color="var(--color-secondary)" />
-              <span>{scopedFolder ? `Filtered: ${scopedFolder.split(/[\\/]/).pop()}` : `Source folders (${sources.length})`}</span>
+              <span>{scopedFolder ? `Folder: ${scopedFolder.split(/[\\/]/).pop()}` : `Connected folders (${sources.length})`}</span>
             </button>
             {scopedFolder && (
               <Button size="sm" variant="ghost" onClick={() => { setScopedFolder(null); setPage(0); }}>Clear folder filter</Button>
@@ -236,12 +231,7 @@ export const Library: React.FC<LibraryProps> = ({
         onOpenAsset={openSourceFile}
       />
 
-      <NeedsAttentionSheet
-        isOpen={isAttentionSheetOpen}
-        onClose={() => { setIsAttentionSheetOpen(false); onCloseAttention?.(); }}
-        issues={failedIssues}
-        onShowInFolder={openSourceFile}
-      />
+      <NeedsAttentionSheet isOpen={isAttentionSheetOpen} onClose={() => { setIsAttentionSheetOpen(false); onCloseAttention?.(); }} issues={failedIssues} onShowInFolder={openSourceFile} />
       <DragDropOverlay isVisible={showDragOverlay} />
       {toastMsg && <Toast message={toastMsg.text} variant={toastMsg.variant} onDismiss={() => setToastMsg(null)} />}
     </div>

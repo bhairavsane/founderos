@@ -18,6 +18,7 @@ export {
   downloadModel,
   cancelDownload,
   importOfflineModel,
+  deleteInstalledModel,
   type InstalledModelInfo,
   type DownloadProgress,
 } from './modelApi';
@@ -160,9 +161,35 @@ export async function cancelAsk(requestId: string): Promise<void> {
   if (invoke) await invoke('cancel_ask', { requestId });
 }
 
+export interface HudShortcutStatus {
+  registered: boolean;
+  active_shortcut: string | null;
+  status: 'active' | 'collision' | 'wayland_degraded';
+  error: string | null;
+  suggested_fallback: string | null;
+}
+
 export async function hideHud(): Promise<void> {
   const invoke = await getInvoke();
   if (invoke) await invoke('hide_hud');
+}
+
+export async function toggleHud(): Promise<boolean> {
+  const invoke = await getInvoke();
+  if (invoke) return invoke<boolean>('toggle_hud');
+  return false;
+}
+
+export async function getHudShortcutConfig(): Promise<HudShortcutStatus | null> {
+  const invoke = await getInvoke();
+  if (invoke) return invoke<HudShortcutStatus>('get_hud_shortcut_config');
+  return null;
+}
+
+export async function registerHudShortcut(shortcut: string): Promise<HudShortcutStatus | null> {
+  const invoke = await getInvoke();
+  if (invoke) return invoke<HudShortcutStatus>('register_hud_shortcut', { shortcut });
+  return null;
 }
 
 export async function revealInFolder(filePath: string): Promise<void> {

@@ -1,6 +1,6 @@
 import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { SourceChunk } from '../types';
-import { ExternalLink } from './Icons';
 import { FileTypeBadge } from './ui/FileTypeBadge';
 import { cleanRowSnippet, formatShortParent } from './HUDResultRow';
 
@@ -13,27 +13,16 @@ interface SourceCardProps {
 function getFileTypeInfo(chunk: SourceChunk): {
   isCode: boolean;
   typeLabel: string;
-  isDerived: boolean;
 } {
   const ext = chunk.displayName.split('.').pop()?.toLowerCase() || '';
   const isCode = ['rs', 'ts', 'tsx', 'js', 'py', 'go', 'sql', 'sh', 'toml', 'json', 'yaml', 'yml'].includes(ext);
 
-  if (isCode) {
-    return { isCode: true, typeLabel: ext.toUpperCase(), isDerived: false };
-  }
-  if (chunk.modality === 'audio') {
-    return { isCode: false, typeLabel: 'Transcript', isDerived: true };
-  }
-  if (chunk.modality === 'video') {
-    return { isCode: false, typeLabel: 'Video Frame', isDerived: true };
-  }
-  if (chunk.modality === 'image') {
-    return { isCode: false, typeLabel: 'Image', isDerived: false };
-  }
-  if (ext === 'pdf') {
-    return { isCode: false, typeLabel: 'PDF', isDerived: false };
-  }
-  return { isCode: false, typeLabel: 'Text', isDerived: false };
+  if (isCode) return { isCode: true, typeLabel: ext.toUpperCase() };
+  if (chunk.modality === 'audio') return { isCode: false, typeLabel: 'Audio' };
+  if (chunk.modality === 'video') return { isCode: false, typeLabel: 'Video' };
+  if (chunk.modality === 'image') return { isCode: false, typeLabel: 'Image' };
+  if (ext === 'pdf') return { isCode: false, typeLabel: 'PDF' };
+  return { isCode: false, typeLabel: 'Document' };
 }
 
 function formatLocation(chunk: SourceChunk, isCode: boolean): string | null {
@@ -52,13 +41,13 @@ function formatLocation(chunk: SourceChunk, isCode: boolean): string | null {
     const eMin = Math.floor(chunk.timestampEnd / 60);
     const eSec = Math.floor(chunk.timestampEnd % 60);
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(sMin)}:${pad(sSec)} - ${pad(eMin)}:${pad(eSec)}`;
+    return `${pad(sMin)}:${pad(sSec)} – ${pad(eMin)}:${pad(eSec)}`;
   }
   return null;
 }
 
 export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) => {
-  const { isCode, typeLabel, isDerived } = getFileTypeInfo(chunk);
+  const { isCode, typeLabel } = getFileTypeInfo(chunk);
   const location = formatLocation(chunk, isCode);
   const shortDir = formatShortParent(chunk.filePath);
   const cleanExcerpt = isCode ? chunk.excerpt : (cleanRowSnippet(chunk.excerpt) || chunk.excerpt);
@@ -66,57 +55,48 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
   return (
     <div
       style={{
-        background: 'var(--color-surface)',
-        border: 'none',
-        borderRadius: 'var(--radius-sm)',
-        padding: '10px 14px',
+        background: 'var(--color-canvas)',
+        border: '1px solid var(--color-hairline)',
+        borderRadius: 'var(--radius-md)',
+        padding: '12px 16px',
         display: 'flex',
         flexDirection: 'column',
         gap: '6px',
-        boxShadow: 'inset 0 1px 0 0 rgba(255, 255, 255, 0.04)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
-          <span style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '11px' }}>[{index}]</span>
+          <span style={{ color: 'var(--color-success)', fontWeight: 600, fontSize: '11px' }}>[{index}]</span>
           <FileTypeBadge fileName={chunk.displayName} showLabel={false} iconSize={13} />
-          <span style={{ color: 'var(--color-text)', fontWeight: 500, fontSize: '12px' }}>{chunk.displayName}</span>
-          {shortDir && (
-            <span style={{ color: 'var(--color-muted)', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>{shortDir}</span>
-          )}
+          <span style={{ color: 'var(--color-text)', fontWeight: 500, fontSize: '12.5px' }}>{chunk.displayName}</span>
+          {shortDir && <span style={{ color: 'var(--color-secondary)', fontSize: '11px' }}>{shortDir}</span>}
           {location && (
-            <span style={{ color: 'var(--color-secondary)', fontSize: '11px' }}>({location})</span>
+            <span style={{ fontSize: '11px', padding: '1px 8px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', color: 'var(--color-secondary)' }}>
+              {location}
+            </span>
           )}
-          <span
-            style={{
-              fontSize: '10px',
-              padding: '1px 6px',
-              borderRadius: '3px',
-              background: 'var(--color-hairline)',
-              color: isDerived ? 'var(--color-warning)' : 'var(--color-secondary)',
-              fontWeight: 500,
-            }}
-          >
-            {typeLabel}{isDerived ? ' · Derived' : ''}
+          <span style={{ fontSize: '10.5px', padding: '1px 8px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', color: 'var(--color-secondary)' }}>
+            {typeLabel}
           </span>
         </div>
         <button
           onClick={() => onOpen(chunk.filePath)}
           style={{
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--color-secondary)',
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-hairline)',
+            borderRadius: 'var(--radius-full)',
+            color: 'var(--color-text)',
             cursor: 'pointer',
-            display: 'flex',
+            width: '26px',
+            height: '26px',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '4px',
-            fontSize: '11px',
-            padding: '2px 6px',
+            justifyContent: 'center',
+            flexShrink: 0,
           }}
           title="Open source file"
         >
-          <ExternalLink size={12} />
-          <span>Open</span>
+          <ArrowUpRight size={13} />
         </button>
       </div>
 
@@ -130,9 +110,6 @@ export const SourceCard: React.FC<SourceCardProps> = ({ index, chunk, onOpen }) 
           wordBreak: 'break-word',
           maxHeight: '120px',
           overflowY: 'auto',
-          background: isCode ? 'var(--color-canvas)' : 'transparent',
-          padding: isCode ? '6px 8px' : 0,
-          borderRadius: '4px',
         }}
       >
         {cleanExcerpt}

@@ -1,97 +1,130 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Radio } from 'lucide-react';
+import { CheckCircle2, Download, Mic } from 'lucide-react';
 import { SttStatusPayload } from '../../types/meeting';
 import { downloadSttModel, getSttStatus, installSttRuntime } from '../../services/meetingApi';
+import { cancelDownload, listenToDownloadProgress } from '../../services/api';
+import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { Progress } from '../ui/Progress';
 
 export const SttEngineBadge: React.FC = () => {
   const [stt, setStt] = useState<SttStatusPayload | null>(null);
-  const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [busyMode, setBusyMode] = useState<'parakeet' | 'runtime' | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [progressText, setProgressText] = useState('');
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     void getSttStatus().then(setStt);
   }, []);
 
+  useEffect(() => {
+    if (!busyMode) return;
+    let unlisten: (() => void) | null = null;
+    void listenToDownloadProgress((p) => {
+      const m = p.modelName.toLowerCase();
+      if (!m.includes('parakeet') && !m.includes('sherpa')) return;
+      const pct = typeof p.percentage === 'number' && !isNaN(p.percentage) ? p.percentage : 0;
+      const dlMb = ((p.downloadedBytes || 0) / (1024 * 1024)).toFixed(0);
+      const totalMb = ((p.totalBytes || 0) / (1024 * 1024)).toFixed(0);
+      const spd = typeof p.speedMbps === 'number' && p.speedMbps > 0 ? ` · ${p.speedMbps.toFixed(1)} MB/s` : '';
+      setProgress(pct);
+      setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
+    }).then((fn) => { unlisten = fn; });
+    return () => { unlisten?.(); };
+  }, [busyMode]);
+
   if (!stt) return null;
 
-  const label =
-    stt.activeEngine === 'parakeet_tdt06b_v3'
-      ? 'Parakeet-TDT 0.6B v3 (Default)'
-      : stt.activeEngine === 'moonshine_base_en'
-        ? 'Moonshine Base EN (Local)'
-        : stt.activeEngine === 'whisper_large_v3_turbo'
-          ? 'Whisper Large v3 Turbo (Fallback)'
-          : 'Speech Engine Setup Needed';
-
-  const handleInstall = async (kind: 'runtime' | 'parakeet') => {
-    setBusyLabel(kind === 'runtime' ? 'Installing runtime (~26 MB)...' : 'Downloading Parakeet + runtime...');
+  const handleInstall = async (kind: 'parakeet' | 'runtime') => {
+    setBusyMode(kind);
+    setProgress(0);
+    setProgressText(kind === 'runtime' ? 'Downloading speech engine (~26 MB)...' : 'Checking disk space & connecting...');
     setErr(null);
     try {
       if (kind === 'runtime') await installSttRuntime();
       else await downloadSttModel('parakeet-tdt-0.6b-v3');
-      const next = await getSttStatus();
-      setStt(next);
+      setStt(await getSttStatus());
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!msg.toLowerCase().includes('cancel')) setErr(msg);
     } finally {
-      setBusyLabel(null);
+      setBusyMode(null);
+      setProgress(0);
+      setProgressText('');
     }
   };
 
-  const hasSherpaWeights = stt.parakeetWeightsInstalled || stt.moonshineWeightsInstalled;
-  const needsRuntimeOnly = hasSherpaWeights && !stt.parakeetBinaryFound;
-  const needsParakeet = !hasSherpaWeights && stt.activeEngine === 'unavailable';
+  if (stt.activeEngine !== 'unavailable') {
+    const label =
+      stt.activeEngine === 'whisper_large_v3_turbo'
+        ? 'Whisper speech recognition'
+        : stt.activeEngine === 'moonshine_base_en'
+          ? 'Moonshine speech recognition'
+          : 'Parakeet speech recognition';
+    return (
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+          padding: '12px 18px', borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)',
+          border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)', flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Mic size={15} color="var(--color-success)" />
+          <span style={{ fontSize: 'var(--text-sm)', fontWeight: 500, color: 'var(--color-text)' }}>{label}</span>
+        </div>
+        <Chip variant="success"><CheckCircle2 size={12} /> Ready offline</Chip>
+      </div>
+    );
+  }
+
+  const needsRuntimeOnly = (stt.parakeetWeightsInstalled || stt.moonshineWeightsInstalled) && !stt.parakeetBinaryFound;
 
   return (
     <div
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '10px',
-        padding: '9px 12px',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-hairline)',
-        fontSize: '12px',
-        flexWrap: 'wrap',
+        display: 'flex', flexDirection: 'column', gap: '12px', padding: '18px 22px',
+        borderRadius: 'var(--radius-lg)', background: 'var(--color-surface)',
+        border: '1px solid var(--color-hairline)', boxShadow: 'var(--shadow-raised)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Radio size={13} color={stt.activeEngine === 'unavailable' ? 'var(--color-warning)' : 'var(--color-success)'} />
-        <span style={{ fontWeight: 500, color: 'var(--color-text)' }}>{label}</span>
-        {stt.reason && <span style={{ color: 'var(--color-secondary)' }}>· {stt.reason}</span>}
-        {err && <span style={{ color: 'var(--color-danger)' }}>· {err}</span>}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 300px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 'var(--text-base)', fontWeight: 500, color: 'var(--color-text)' }}>Speech transcription</span>
+            <Chip variant="warning">Setup required</Chip>
+          </div>
+          {!busyMode ? (
+            <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.5 }}>
+              {needsRuntimeOnly
+                ? 'Model weights found. Install the 26 MB speech runtime to transcribe calls locally.'
+                : 'Download Parakeet (640 MB) + speech runtime, or pick Moonshine in Settings.'}
+            </p>
+          ) : (
+            <div style={{ marginTop: '6px', maxWidth: '300px' }}>
+              <Progress value={progress} max={100} height={4} />
+              <div className="tabular" style={{ fontSize: '11px', color: 'var(--color-secondary)', marginTop: '4px' }}>
+                {progressText || `Downloading ${progress.toFixed(0)}%`}
+              </div>
+            </div>
+          )}
+        </div>
+        {busyMode === 'parakeet' ? (
+          <Button variant="secondary" size="sm" onClick={() => void cancelDownload('parakeet-tdt-0.6b-v3')}>Cancel</Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={Boolean(busyMode)}
+            leftIcon={<Download size={13} />}
+            onClick={() => void handleInstall(needsRuntimeOnly ? 'runtime' : 'parakeet')}
+          >
+            {needsRuntimeOnly ? 'Setup Speech Engine (26 MB)' : 'Download Parakeet'}
+          </Button>
+        )}
       </div>
-
-      {needsRuntimeOnly && (
-        <button
-          type="button"
-          disabled={Boolean(busyLabel)}
-          onClick={() => void handleInstall('runtime')}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px',
-            borderRadius: '6px', border: '1px solid var(--color-hairline)', background: 'var(--color-panel)',
-            color: 'var(--color-text)', fontSize: '11.5px', cursor: busyLabel ? 'wait' : 'pointer',
-          }}
-        >
-          <Download size={12} /> {busyLabel ?? 'Setup Speech Engine (~26 MB)'}
-        </button>
-      )}
-      {needsParakeet && (
-        <button
-          type="button"
-          disabled={Boolean(busyLabel)}
-          onClick={() => void handleInstall('parakeet')}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px',
-            borderRadius: '6px', border: '1px solid var(--color-hairline)', background: 'var(--color-panel)',
-            color: 'var(--color-text)', fontSize: '11.5px', cursor: busyLabel ? 'wait' : 'pointer',
-          }}
-        >
-          <Download size={12} /> {busyLabel ?? 'Download Parakeet v3'}
-        </button>
-      )}
+      {err && <div style={{ fontSize: '11.5px', color: 'var(--color-danger)' }}>{err}</div>}
     </div>
   );
 };

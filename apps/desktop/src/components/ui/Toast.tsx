@@ -47,10 +47,11 @@ export const Toast: React.FC<ToastProps> = ({
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
-        background: 'var(--color-panel)',
+        background: 'rgba(255, 255, 255, 0.92)',
+        backdropFilter: 'blur(20px)',
         border: '1px solid var(--color-hairline)',
-        borderRadius: 'var(--radius-md)',
-        padding: '10px 16px',
+        borderRadius: 'var(--radius-full)',
+        padding: '10px 18px',
         boxShadow: 'var(--shadow-menu)',
         fontSize: 'var(--text-sm)',
         color: 'var(--color-text)',
@@ -68,7 +69,7 @@ export const Toast: React.FC<ToastProps> = ({
           color: 'var(--color-secondary)',
           cursor: 'pointer',
           padding: '2px',
-          marginLeft: '8px',
+          marginLeft: '6px',
         }}
       >
         ✕

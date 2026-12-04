@@ -11,18 +11,18 @@ export interface HardwareProfileSelectorProps {
 const PROFILES: { id: HardwareProfile; name: string; desc: string }[] = [
   {
     id: 'lite',
-    name: 'Lite',
-    desc: 'Lowest background resource usage. Prioritizes low memory consumption for laptops on battery.',
+    name: 'Battery Saver',
+    desc: 'Lightest background footprint. Great when working unplugged on a laptop.',
   },
   {
     id: 'standard',
-    name: 'Standard',
-    desc: 'Balanced concurrency and response latency. Recommended for everyday desktop productivity.',
+    name: 'Balanced',
+    desc: 'Smooth everyday speed and quiet background indexing. Recommended for most computers.',
   },
   {
     id: 'performance',
-    name: 'Performance',
-    desc: 'Maximum generation throughput with multi-threaded chat evaluation and fast batch indexing.',
+    name: 'Fastest',
+    desc: 'Uses more CPU/GPU power for rapid folder indexing and faster long answers.',
   },
 ];
 
@@ -31,61 +31,50 @@ export const HardwareProfileSelector: React.FC<HardwareProfileSelectorProps> = (
   onChange,
 }) => {
   return (
-    <Card variant="panel" style={{ padding: 'var(--space-5)' }}>
-      <div style={{ marginBottom: 'var(--space-4)' }}>
-        <h3
-          style={{
-            fontSize: 'var(--text-base)',
-            fontWeight: 'var(--font-medium)',
-            color: 'var(--color-text)',
-            marginBottom: 'var(--space-1)',
-          }}
-        >
-          Hardware profile
+    <Card variant="surface" style={{ padding: '24px' }}>
+      <div style={{ marginBottom: '16px' }}>
+        <h3 style={{ fontSize: '18px', fontWeight: 'var(--font-medium)', color: 'var(--color-text)', marginBottom: '4px' }}>
+          Performance mode
         </h3>
         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)' }}>
-          Adjusts runtime concurrency and batch sizes. Indexing schema and embedding data remain identical.
+          Choose how much computer power Nodra uses in the background.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
         {PROFILES.map((p) => {
           const isSelected = profile === p.id;
           return (
-            <div
+            <button
               key={p.id}
+              type="button"
               onClick={() => onChange(p.id)}
               style={{
-                padding: '12px',
-                borderRadius: 'var(--radius-sm)',
-                background: isSelected ? 'var(--color-surface)' : 'rgba(255, 255, 255, 0.01)',
-                border: isSelected ? '1px solid var(--color-hairline-highlight)' : '1px solid var(--color-hairline)',
+                padding: '16px 18px',
+                borderRadius: 'var(--radius-md)',
+                background: isSelected ? '#FFFFFF' : 'var(--color-canvas)',
+                border: isSelected ? '1.5px solid #111317' : '1px solid var(--color-hairline)',
+                boxShadow: isSelected ? 'var(--shadow-raised)' : 'none',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
-                transition: 'background var(--duration-micro), border-color var(--duration-micro)',
+                textAlign: 'left',
+                transition: 'background var(--duration-micro), border-color var(--duration-micro), box-shadow var(--duration-micro)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: isSelected ? 'var(--color-text)' : 'var(--color-secondary)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                <span style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text)' }}>
                   {p.name}
                 </span>
                 {isSelected && (
-                  <span
-                    style={{
-                      width: '6px',
-                      height: '6px',
-                      borderRadius: 'var(--radius-full)',
-                      background: 'var(--color-accent)',
-                    }}
-                  />
+                  <span style={{ width: '8px', height: '8px', borderRadius: 'var(--radius-full)', background: '#111317' }} />
                 )}
               </div>
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.4, margin: 0 }}>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.45, margin: 0 }}>
                 {p.desc}
               </p>
-            </div>
+            </button>
           );
         })}
       </div>

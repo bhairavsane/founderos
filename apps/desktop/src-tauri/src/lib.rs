@@ -209,7 +209,7 @@ pub fn run() {
             clean_index_bloat, get_cleanup_status, get_startup_status, get_indexing_progress,
             log_frontend_event, get_recent_logs, open_logs_folder,
             get_model_status, set_preferred_chat_model, list_installed_models,
-            download_model, cancel_download, import_model,
+            download_model, cancel_download, import_model, delete_model,
             open_source_file, reveal_in_folder, read_bounded_preview, read_binary_preview_file, authorize_preview_asset,
             get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
             list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,
