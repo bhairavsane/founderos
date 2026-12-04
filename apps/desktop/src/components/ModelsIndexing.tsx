@@ -74,7 +74,11 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
       const dlMb = (dl / (1024 * 1024)).toFixed(0);
       const totalMb = (tot / (1024 * 1024)).toFixed(0);
       const spd = typeof p.speedMbps === 'number' && !isNaN(p.speedMbps) && p.speedMbps > 0 ? ` · ${p.speedMbps.toFixed(1)} MB/s` : '';
-      setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
+      if (tot === 0 && p.status && p.status !== 'downloading' && p.status !== 'complete') {
+        setProgressText(p.status);
+      } else {
+        setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
+      }
       if (pct >= 100 || p.status === 'complete') refreshAll();
     }).then((fn) => { unlistenFn = fn; });
 
@@ -156,6 +160,7 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
   };
 
   const chatReady = Boolean(modelStatus?.ollamaConnected && modelStatus.availableChatModels.length > 0);
+  const embedMissing = Boolean(modelStatus?.embeddingModel?.includes('not installed'));
 
   return (
     <div style={{ padding: '36px 44px', maxWidth: '1080px', margin: '0 auto', width: '100%' }}>
@@ -176,7 +181,11 @@ export const ModelsIndexing: React.FC<ModelsIndexingProps> = ({ onModelConfigCha
           status={projector.is_installed ? 'Ready' : (modelStatus?.ollamaConnected ? 'Ready' : 'Text search only')}
           description="Powers instant search across your documents, screenshots, voice notes, and videos."
           action={
-            !projector.is_installed ? (
+            embedMissing ? (
+              <Button variant="primary" size="sm" onClick={() => handleDownload('embeddinggemma-2-740m-q8_0')}>
+                Download EmbeddingGemma 2 (295 MB)
+              </Button>
+            ) : !projector.is_installed ? (
               <Button variant="primary" size="sm" onClick={() => handleDownload('mmproj-embeddinggemma-2-740m-f16')}>
                 Enable image, audio &amp; video search (529 MB)
               </Button>

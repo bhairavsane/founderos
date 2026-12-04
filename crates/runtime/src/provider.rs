@@ -1,8 +1,10 @@
 use crate::embedding_adapter::EmbeddingAdapter;
 use crate::error::RuntimeError;
+use crate::sidecar_adapter::SidecarEmbeddingAdapter;
 use async_trait::async_trait;
 use nodra_domain::{Modality, VectorSignature};
 use serde::{Deserialize, Serialize};
+use std::sync::{Arc, RwLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -109,20 +111,104 @@ impl InferenceProvider for DeterministicSidecarProvider {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SidecarEndpoint {
+    pub base_url: String,
+    pub api_key: String,
+    pub embed_model: Option<String>,
+    pub has_mmproj: bool,
+    pub chat_models: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct InferenceConfigSnapshot {
+    pub sidecar: Option<SidecarEndpoint>,
+    pub ollama_online: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct SharedInferenceConfig {
+    inner: Arc<RwLock<InferenceConfigSnapshot>>,
+}
+
+impl SharedInferenceConfig {
+    pub fn snapshot(&self) -> InferenceConfigSnapshot {
+        self.inner.read().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    pub fn set_sidecar(&self, sidecar: Option<SidecarEndpoint>) {
+        if let Ok(mut g) = self.inner.write() {
+            g.sidecar = sidecar;
+        }
+    }
+
+    pub fn set_ollama_online(&self, online: bool) {
+        if let Ok(mut g) = self.inner.write() {
+            g.ollama_online = online;
+        }
+    }
+
+    pub fn is_any_online(&self) -> bool {
+        let s = self.snapshot();
+        s.sidecar.is_some() || s.ollama_online
+    }
+}
+
 pub struct HybridInferenceProvider {
     signature: VectorSignature,
     adapter: crate::embedding_adapter::OllamaEmbeddingAdapter,
+    shared: SharedInferenceConfig,
+    sidecar_cache: RwLock<Option<(String, String, bool, Arc<SidecarEmbeddingAdapter>)>>,
 }
 
 impl HybridInferenceProvider {
     pub fn new(backend: &str, base_url: &str, model_tag: &str) -> Self {
+        Self::with_shared_config(
+            backend,
+            SharedInferenceConfig::default(),
+            base_url,
+            model_tag,
+        )
+    }
+
+    pub fn with_shared_config(
+        backend: &str,
+        shared: SharedInferenceConfig,
+        base_url: &str,
+        model_tag: &str,
+    ) -> Self {
         Self {
             signature: VectorSignature::canonical(backend, "canonical_v1"),
             adapter: crate::embedding_adapter::OllamaEmbeddingAdapter::new(
                 base_url.to_string(),
                 model_tag.to_string(),
             ),
+            shared,
+            sidecar_cache: RwLock::new(None),
         }
+    }
+
+    fn active_sidecar_adapter(&self) -> Option<Arc<SidecarEmbeddingAdapter>> {
+        let snap = self.shared.snapshot();
+        let sc = snap.sidecar?;
+        let embed_model = sc.embed_model?;
+        if let Ok(guard) = self.sidecar_cache.read() {
+            if let Some((ref u, ref m, mm, ref cached)) = *guard {
+                if u == &sc.base_url && m == &embed_model && mm == sc.has_mmproj {
+                    return Some(cached.clone());
+                }
+            }
+        }
+        let created = Arc::new(SidecarEmbeddingAdapter::with_auth(
+            sc.base_url.clone(),
+            embed_model.clone(),
+            sc.api_key,
+            sc.has_mmproj,
+        ));
+        if let Ok(mut guard) = self.sidecar_cache.write() {
+            *guard = Some((sc.base_url, embed_model, sc.has_mmproj, created.clone()));
+        }
+        Some(created)
     }
 }
 
@@ -146,6 +232,18 @@ impl InferenceProvider for HybridInferenceProvider {
         task: TaskType,
     ) -> Result<Vec<f32>, RuntimeError> {
         let is_query = task == TaskType::SearchQuery;
+        if let Some(sidecar) = self.active_sidecar_adapter() {
+            let vec = match modality {
+                Modality::Text => {
+                    let text = std::str::from_utf8(input)
+                        .map_err(|e| RuntimeError::Embedding(format!("Invalid UTF-8 chunk: {e}")))?;
+                    sidecar.embed_text(text, is_query).await?
+                }
+                Modality::Image | Modality::Video => sidecar.embed_image(input, is_query).await?,
+                Modality::Audio => sidecar.embed_audio(input, is_query).await?,
+            };
+            return validate_dim(vec, self.signature.dimension);
+        }
         let vec = match modality {
             Modality::Text => {
                 let text = std::str::from_utf8(input)
@@ -160,7 +258,11 @@ impl InferenceProvider for HybridInferenceProvider {
 
     async fn embed_text_batch(&self, texts: &[String], task: TaskType) -> Result<Vec<Vec<f32>>, RuntimeError> {
         let is_query = task == TaskType::SearchQuery;
-        let vecs = self.adapter.embed_text_batch(texts, is_query).await?;
+        let vecs = if let Some(sidecar) = self.active_sidecar_adapter() {
+            sidecar.embed_text_batch(texts, is_query).await?
+        } else {
+            self.adapter.embed_text_batch(texts, is_query).await?
+        };
         if vecs.len() != texts.len() {
             return Err(RuntimeError::Embedding(format!(
                 "Batch size mismatch: expected {}, got {}",
@@ -181,6 +283,12 @@ impl InferenceProvider for HybridInferenceProvider {
     }
 
     fn capabilities(&self) -> Vec<Modality> {
+        if let Some(sidecar) = self.active_sidecar_adapter() {
+            if sidecar.is_media_unsupported() {
+                return vec![Modality::Text];
+            }
+            return vec![Modality::Text, Modality::Image, Modality::Audio, Modality::Video];
+        }
         if self.adapter.is_media_unsupported() {
             vec![Modality::Text]
         } else {

@@ -43,23 +43,40 @@ fn invalidate_root_bytes_cache() {
 #[tauri::command]
 pub async fn get_model_status(
     selected: tauri::State<'_, SelectedChatModel>,
+    shared_cfg: tauri::State<'_, nodra_runtime::SharedInferenceConfig>,
 ) -> Result<ModelStatusPayload, String> {
     let (bytes, is_ollama) = tokio::join!(get_cached_root_bytes(), check_ollama_online());
     let used_gb = ((bytes as f64) / (1024.0 * 1024.0 * 1024.0) * 100.0).round() / 100.0;
+    let snap = shared_cfg.snapshot();
 
     let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let manifest = downloader.manifest();
 
-    // Prime /api/tags cache once and share across embed + chat selectors.
-    let available_chat_models = if is_ollama {
-        nodra_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
+    let mut available_chat_models: Vec<String> = snap
+        .sidecar
+        .as_ref()
+        .map(|s| s.chat_models.clone())
+        .unwrap_or_default();
+    if is_ollama {
+        for m in nodra_runtime::OllamaChatAdapter::new(crate::OLLAMA_BASE_URL.to_string())
             .list_chat_models()
             .await
-    } else {
-        Vec::new()
-    };
+        {
+            if !available_chat_models.contains(&m) {
+                available_chat_models.push(m);
+            }
+        }
+    }
+    available_chat_models.sort_by_key(|m| nodra_runtime::chat_model_priority(m));
 
-    let embed_name = if downloader.is_model_installed(&manifest.embedding_text.filename) {
+    let sidecar_embed = snap
+        .sidecar
+        .as_ref()
+        .and_then(|s| s.embed_model.as_ref())
+        .cloned();
+    let embed_name = if let Some(m) = sidecar_embed {
+        format!("{m} (ready)")
+    } else if downloader.is_model_installed(&manifest.embedding_text.filename) {
         format!("{} (installed)", manifest.embedding_text.name)
     } else if is_ollama {
         let adapter = nodra_runtime::OllamaEmbeddingAdapter::new(
@@ -87,9 +104,10 @@ pub async fn get_model_status(
     };
     let is_chat_multimodal =
         nodra_runtime::OllamaChatAdapter::check_multimodal_heuristic(&chat_name);
+    let engine_connected = snap.sidecar.is_some() || is_ollama;
 
     Ok(ModelStatusPayload {
-        ollama_connected: is_ollama,
+        ollama_connected: engine_connected,
         embedding_model: embed_name,
         dimension: 768,
         chat_model: chat_name,
@@ -135,6 +153,7 @@ pub async fn list_installed_models() -> Result<Vec<InstalledModelInfo>, String> 
 
 #[tauri::command]
 pub async fn download_model(
+    app: tauri::AppHandle,
     window: tauri::Window,
     downloads: tauri::State<'_, ActiveDownloads>,
     model_name: String,
@@ -160,6 +179,26 @@ pub async fn download_model(
         }
     });
 
+    if nodra_runtime::discover_sidecar_binary().is_none() {
+        let _ = window.emit(
+            "model-download-progress",
+            &nodra_runtime::DownloadProgress {
+                model_name: model_name.clone(),
+                downloaded_bytes: 0,
+                total_bytes: 0,
+                percentage: 0.0,
+                speed_mbps: 0.0,
+                status: "Setting up built-in local AI engine...".into(),
+            },
+        );
+        if let Err(e) = nodra_runtime::ensure_sidecar_runtime_installed(&get_nodra_root(), None).await {
+            if let Ok(mut map) = downloads.0.lock() {
+                map.remove(&model_name);
+            }
+            return Err(e.to_string());
+        }
+    }
+
     let res = downloader
         .download_file(artifact, Some(tx), cancel_rx)
         .await;
@@ -169,8 +208,19 @@ pub async fn download_model(
     }
 
     let path = res.map_err(|e| e.to_string())?;
+    let valid = nodra_runtime::ModelDownloader::verify_file_sha256(&path, &artifact.expected_sha256)
+        .map_err(|e| e.to_string())?;
+    if !valid {
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("Checksum mismatch while verifying {}", artifact.filename));
+    }
+
     invalidate_root_bytes_cache();
     nodra_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
+    if let Err(e) = crate::sidecar_manager::reload_sidecar_from_app(&app, true).await {
+        crate::app_logger::log_event("WARN", "sidecar", &format!("Sidecar start after download failed: {e}"));
+        return Err(e);
+    }
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -187,7 +237,11 @@ pub async fn cancel_download(
 }
 
 #[tauri::command]
-pub async fn import_model(source_path: String, model_name: String) -> Result<String, String> {
+pub async fn import_model(
+    app: tauri::AppHandle,
+    source_path: String,
+    model_name: String,
+) -> Result<String, String> {
     let downloader = nodra_runtime::ModelDownloader::new(get_models_dir());
     let artifact = downloader
         .manifest()
@@ -198,5 +252,12 @@ pub async fn import_model(source_path: String, model_name: String) -> Result<Str
         .map_err(|e| e.to_string())?;
     invalidate_root_bytes_cache();
     nodra_runtime::invalidate_ollama_tags_cache(crate::OLLAMA_BASE_URL);
+    let _ = crate::sidecar_manager::reload_sidecar_from_app(&app, true).await;
     Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub async fn install_inference_runtime(app: tauri::AppHandle) -> Result<bool, String> {
+    let summary = crate::sidecar_manager::reload_sidecar_from_app(&app, true).await?;
+    Ok(summary.has_any_model())
 }

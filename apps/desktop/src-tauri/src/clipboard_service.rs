@@ -45,7 +45,12 @@ pub struct ClipboardService {
 }
 
 impl ClipboardService {
-    pub fn start(storage: SqliteStorage, vector_repo: Arc<MmapVectorStore>, pipeline: Arc<IngestionPipeline>) -> Arc<Self> {
+    pub fn start(
+        storage: SqliteStorage,
+        vector_repo: Arc<MmapVectorStore>,
+        pipeline: Arc<IngestionPipeline>,
+        shared_cfg: nodra_runtime::SharedInferenceConfig,
+    ) -> Arc<Self> {
         let cfg = load_config();
         let ret_days = normalize_retention_days(cfg.clipboard_retention_days);
         let paused = Arc::new(AtomicBool::new(cfg.clipboard_paused));
@@ -67,7 +72,7 @@ impl ClipboardService {
             let _ = s_startup.prune_now(now_epoch_secs());
         });
         spawn_writer_loop(svc.clone(), write_rx);
-        spawn_backfill_wake_loop(pipeline, svc.backfill_wake.clone(), svc.shutdown.clone());
+        spawn_backfill_wake_loop(pipeline, shared_cfg, svc.backfill_wake.clone(), svc.shutdown.clone());
         spawn_prune_timer(svc.clone());
         if wayland_msg.is_none() {
             spawn_monitor_loop(svc.clone(), cfg.clipboard_excluded_apps, cfg.clipboard_excluded_domains);
@@ -136,13 +141,18 @@ fn spawn_writer_loop(svc: Arc<ClipboardService>, mut rx: mpsc::Receiver<Clipboar
     });
 }
 
-fn spawn_backfill_wake_loop(pipeline: Arc<IngestionPipeline>, wake: Arc<Notify>, shutdown: Arc<AtomicBool>) {
+fn spawn_backfill_wake_loop(
+    pipeline: Arc<IngestionPipeline>,
+    shared_cfg: nodra_runtime::SharedInferenceConfig,
+    wake: Arc<Notify>,
+    shutdown: Arc<AtomicBool>,
+) {
     tauri::async_runtime::spawn(async move {
         while !shutdown.load(Ordering::Relaxed) {
             wake.notified().await;
             tokio::time::sleep(Duration::from_millis(600)).await;
             if shutdown.load(Ordering::Relaxed) { break; }
-            if crate::paths::check_ollama_online().await {
+            if shared_cfg.is_any_online() || crate::paths::check_ollama_online().await {
                 let _ = pipeline.backfill_pending_embeddings(16).await;
             }
         }

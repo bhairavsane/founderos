@@ -97,12 +97,108 @@ where
     Ok(cleaned)
 }
 
-pub(crate) fn is_embed_only_model(name: &str) -> bool {
+#[derive(Debug, Deserialize)]
+struct OpenAiStreamLine {
+    choices: Option<Vec<OpenAiStreamChoice>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenAiStreamChoice {
+    delta: Option<OpenAiStreamDelta>,
+    finish_reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OpenAiStreamDelta {
+    content: Option<String>,
+}
+
+pub(crate) async fn stream_openai_chat<F>(
+    client: &reqwest::Client,
+    url: &str,
+    api_key: &str,
+    body: &serde_json::Value,
+    is_cancelled: &AtomicBool,
+    mut on_token: F,
+) -> Result<String, RuntimeError>
+where
+    F: FnMut(String),
+{
+    let mut req = client.post(url).json(body);
+    if !api_key.is_empty() {
+        req = req.bearer_auth(api_key);
+    }
+    let mut res = req
+        .send()
+        .await
+        .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?;
+
+    if !res.status().is_success() {
+        let status = res.status();
+        let err_txt = res.text().await.unwrap_or_default();
+        return Err(RuntimeError::Inference(format!("Sidecar chat error {status}: {err_txt}")));
+    }
+
+    let mut line_buf = String::new();
+    let mut full_raw = String::new();
+    let mut in_think = false;
+    let mut stop_emitting = false;
+
+    while let Some(bytes) = res
+        .chunk()
+        .await
+        .map_err(|e| RuntimeError::OllamaConnection(e.to_string()))?
+    {
+        if is_cancelled.load(Ordering::Relaxed) {
+            break;
+        }
+        line_buf.push_str(&String::from_utf8_lossy(&bytes));
+        while let Some(pos) = line_buf.find('\n') {
+            let line = line_buf[..pos].trim().to_string();
+            line_buf.drain(..=pos);
+            if line.is_empty() || line.starts_with(':') {
+                continue;
+            }
+            let data = line.strip_prefix("data:").map(str::trim).unwrap_or(&line);
+            if data == "[DONE]" {
+                let cleaned = crate::chat_adapter::clean_model_answer(&full_raw);
+                if cleaned.is_empty() && !is_cancelled.load(Ordering::Relaxed) {
+                    return Err(RuntimeError::Inference("Model returned an empty response".to_string()));
+                }
+                return Ok(cleaned);
+            }
+            if let Ok(parsed) = serde_json::from_str::<OpenAiStreamLine>(data) {
+                if let Some(choice) = parsed.choices.and_then(|mut c| c.drain(..).next()) {
+                    if let Some(chunk) = choice.delta.and_then(|d| d.content) {
+                        process_stream_chunk(
+                            &chunk,
+                            &mut full_raw,
+                            &mut in_think,
+                            &mut stop_emitting,
+                            &mut on_token,
+                        );
+                    }
+                    if choice.finish_reason.is_some() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    let cleaned = crate::chat_adapter::clean_model_answer(&full_raw);
+    if cleaned.is_empty() && !is_cancelled.load(Ordering::Relaxed) {
+        return Err(RuntimeError::Inference("Model returned an empty response".to_string()));
+    }
+    Ok(cleaned)
+}
+
+pub fn is_embed_only_model(name: &str) -> bool {
     let l = name.to_ascii_lowercase();
     l.contains("embed") || l.contains("bge-") || l.contains("e5-") || l.contains("mmproj")
 }
 
-pub(crate) fn chat_model_priority(name: &str) -> (usize, i32) {
+pub fn chat_model_priority(name: &str) -> (usize, i32) {
     let l = name.to_ascii_lowercase();
     let tier = if l.contains("nodra-chat") || l.contains("smollm2") {
         99

@@ -46,9 +46,11 @@ pub async fn search(
 #[tauri::command]
 pub async fn ask(
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
+    shared_cfg: tauri::State<'_, nodra_runtime::SharedInferenceConfig>,
     question: String,
 ) -> Result<AskResponsePayload, String> {
-    let adapter = std::sync::Arc::new(nodra_runtime::OllamaChatAdapter::new(
+    let adapter = std::sync::Arc::new(nodra_runtime::UnifiedChatAdapter::new(
+        shared_cfg.inner().clone(),
         crate::OLLAMA_BASE_URL.to_string(),
     ));
     let rag = nodra_pipeline::RAGService::with_chat_adapter(retriever.inner().clone(), adapter);

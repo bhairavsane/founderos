@@ -54,7 +54,7 @@ export const ModelWeightsCard: React.FC<ModelWeightsCardProps> = ({
           Offline models
         </h3>
         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', marginTop: '4px', marginBottom: 0 }}>
-          Downloaded once to your computer. Remove any model at any time to free disk space.
+          Downloaded once to your computer with the built-in AI engine — no terminal or external apps needed. Remove any model at any time to free disk space.
         </p>
       </div>
 

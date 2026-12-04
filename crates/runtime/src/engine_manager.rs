@@ -101,28 +101,65 @@ impl InferenceEngineManager {
     }
 
     pub fn discover_engine_binary() -> Option<PathBuf> {
-        let candidates = [
-            "C:\\Program Files\\Ollama\\ollama.exe",
-            "D:\\Ollama\\ollama.exe",
-            "C:\\Ollama\\ollama.exe",
-        ];
-
-        for c in &candidates {
-            let p = Path::new(c);
-            if p.exists() {
-                return Some(p.to_path_buf());
+        #[cfg(target_os = "windows")]
+        {
+            let candidates = [
+                "C:\\Program Files\\Ollama\\ollama.exe",
+                "D:\\Ollama\\ollama.exe",
+                "C:\\Ollama\\ollama.exe",
+            ];
+            for c in &candidates {
+                let p = Path::new(c);
+                if p.exists() {
+                    return Some(p.to_path_buf());
+                }
+            }
+            if let Ok(userprofile) = std::env::var("USERPROFILE") {
+                let local_app_data = PathBuf::from(userprofile)
+                    .join("AppData")
+                    .join("Local")
+                    .join("Programs")
+                    .join("Ollama")
+                    .join("ollama.exe");
+                if local_app_data.exists() {
+                    return Some(local_app_data);
+                }
             }
         }
 
-        if let Ok(userprofile) = std::env::var("USERPROFILE") {
-            let local_app_data = PathBuf::from(userprofile)
-                .join("AppData")
-                .join("Local")
-                .join("Programs")
-                .join("Ollama")
-                .join("ollama.exe");
-            if local_app_data.exists() {
-                return Some(local_app_data);
+        #[cfg(target_os = "macos")]
+        {
+            let candidates = [
+                "/opt/homebrew/bin/ollama",
+                "/usr/local/bin/ollama",
+                "/Applications/Ollama.app/Contents/Resources/ollama",
+            ];
+            for c in &candidates {
+                let p = Path::new(c);
+                if p.exists() {
+                    return Some(p.to_path_buf());
+                }
+            }
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            let candidates = ["/usr/local/bin/ollama", "/usr/bin/ollama"];
+            for c in &candidates {
+                let p = Path::new(c);
+                if p.exists() {
+                    return Some(p.to_path_buf());
+                }
+            }
+        }
+
+        if let Some(path_var) = std::env::var_os("PATH") {
+            let exe = if cfg!(windows) { "ollama.exe" } else { "ollama" };
+            for dir in std::env::split_paths(&path_var) {
+                let p = dir.join(exe);
+                if p.is_file() {
+                    return Some(p);
+                }
             }
         }
 

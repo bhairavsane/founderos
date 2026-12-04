@@ -29,7 +29,9 @@ pub async fn ask_stream(
         .or_else(|| selected_chat_model.0.read().ok().and_then(|g| g.clone()))
         .unwrap_or_else(|| "auto".to_string());
 
-    let adapter = Arc::new(nodra_runtime::OllamaChatAdapter::new(
+    let shared_cfg = app.state::<nodra_runtime::SharedInferenceConfig>();
+    let adapter = Arc::new(nodra_runtime::UnifiedChatAdapter::new(
+        shared_cfg.inner().clone(),
         crate::OLLAMA_BASE_URL.to_string(),
     ));
     let rag = RAGService::with_chat_adapter(retriever.inner().clone(), adapter);

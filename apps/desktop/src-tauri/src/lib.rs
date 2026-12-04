@@ -31,6 +31,7 @@ pub mod preview_reader;
 pub mod search_commands;
 pub mod shortcut_config;
 pub mod shortcut_manager;
+pub mod sidecar_manager;
 pub mod spotlight_check;
 pub mod stt_commands;
 pub mod tap_policy;
@@ -56,6 +57,8 @@ fn spawn_background_init(
     pipeline: Arc<nodra_pipeline::IngestionPipeline>,
     _watcher: Option<Arc<nodra_pipeline::WatcherService>>,
     engine_state: Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>>,
+    sidecar_state: sidecar_manager::SharedSidecarState,
+    shared_cfg: nodra_runtime::SharedInferenceConfig,
     startup_status: SharedStartupStatus,
 ) {
     let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
@@ -78,11 +81,29 @@ fn spawn_background_init(
 
     tauri::async_runtime::spawn(async move {
         let t0 = std::time::Instant::now();
+        let sidecar_res = sidecar_manager::sync_sidecar_with_models(
+            Some(&app_handle),
+            &sidecar_state,
+            &shared_cfg,
+            true,
+            None,
+        )
+        .await;
+        if let Err(ref e) = sidecar_res {
+            app_logger::log_event("WARN", "sidecar", &format!("Sidecar startup skipped/failed: {e}"));
+        }
+
         let mgr = nodra_runtime::InferenceEngineManager::init_or_attach().await;
-        let ready = mgr.is_ready();
+        let ollama_mgr_ready = mgr.is_ready();
         if let Ok(mut slot) = engine_state.lock() { *slot = Some(mgr); }
         let online = paths::check_ollama_online().await;
-        let active_chat = if online {
+        shared_cfg.set_ollama_online(online);
+
+        let snap_cfg = shared_cfg.snapshot();
+        let sidecar_ready = snap_cfg.sidecar.is_some();
+        let ready = sidecar_ready || ollama_mgr_ready;
+
+        if shared_cfg.is_any_online() {
             let p_backfill = pipeline.clone();
             tauri::async_runtime::spawn(async move {
                 match nodra_pipeline::backfill_with_backoff(&p_backfill, 32).await {
@@ -91,13 +112,33 @@ fn spawn_background_init(
                     _ => {}
                 }
             });
+        }
+
+        let active_chat = if let Some(first_sc) = snap_cfg.sidecar.as_ref().and_then(|s| {
+            let mut c = s.chat_models.clone();
+            c.sort_by_key(|m| nodra_runtime::chat_model_priority(m));
+            c.into_iter().next()
+        }) {
+            Some(first_sc)
+        } else if online {
             Some(nodra_runtime::OllamaChatAdapter::new(OLLAMA_BASE_URL.to_string()).select_best_chat_model().await)
         } else {
             None
         };
-        app_logger::log_event("INFO", "startup", &format!("Engine ready={ready} ollama={online} chat={active_chat:?} in {:.2}s", t0.elapsed().as_secs_f32()));
+        let active_embed = snap_cfg.sidecar.as_ref().and_then(|s| s.embed_model.clone());
+
+        app_logger::log_event(
+            "INFO",
+            "startup",
+            &format!("Engine ready={ready} sidecar={sidecar_ready} ollama={online} chat={active_chat:?} in {:.2}s", t0.elapsed().as_secs_f32()),
+        );
         if let Ok(mut g) = startup_status.0.write() {
-            g.engine_ready = ready; g.ollama_online = online; g.active_chat_model = active_chat;
+            g.engine_ready = ready;
+            g.ollama_online = online;
+            g.active_chat_model = active_chat;
+            if active_embed.is_some() {
+                g.active_embed_model = active_embed;
+            }
         }
         if let Ok(snap) = startup_status.0.read() { let _ = app_handle.emit("app-startup-status", &*snap); }
     });
@@ -116,11 +157,25 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .or_else(|_| SqliteStorage::open_in_memory())
         .expect("Failed to initialize SQLite");
     let vector_repo = Arc::new(MmapVectorStore::new(slab_path, sig.clone()));
-    let provider = Arc::new(nodra_runtime::HybridInferenceProvider::new(backend, OLLAMA_BASE_URL, "nodra-embed"));
+    let shared_cfg = nodra_runtime::SharedInferenceConfig::default();
+    let sidecar_state = sidecar_manager::SharedSidecarState::default();
+    let provider = Arc::new(nodra_runtime::HybridInferenceProvider::with_shared_config(
+        backend,
+        shared_cfg.clone(),
+        OLLAMA_BASE_URL,
+        "nodra-embed",
+    ));
     let pipeline = Arc::new(nodra_pipeline::IngestionPipeline::new(storage.clone(), vector_repo.clone(), provider.clone()));
     let retriever = Arc::new(HybridRetriever::new(storage.clone(), vector_repo.clone(), provider.clone()));
-    let clipboard_svc = clipboard_service::ClipboardService::start(storage.clone(), vector_repo.clone(), pipeline.clone());
+    let clipboard_svc = clipboard_service::ClipboardService::start(
+        storage.clone(),
+        vector_repo.clone(),
+        pipeline.clone(),
+        shared_cfg.clone(),
+    );
     app.manage(tap_server::start_tap_server(pipeline.clone()));
+    app.manage(shared_cfg.clone());
+    app.manage(sidecar_state.clone());
     app.manage(provider);
     app.manage(clipboard_svc);
     let engine_state: Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>> = Arc::new(Mutex::new(None));
@@ -161,7 +216,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray::ensure_autostart_registered();
     let _ = shortcut_manager::init_shortcuts(app.handle());
     if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
-    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, startup_status);
+    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, sidecar_state, shared_cfg, startup_status);
     Ok(())
 }
 
@@ -209,7 +264,7 @@ pub fn run() {
             clean_index_bloat, get_cleanup_status, get_startup_status, get_indexing_progress,
             log_frontend_event, get_recent_logs, open_logs_folder,
             get_model_status, set_preferred_chat_model, list_installed_models,
-            download_model, cancel_download, import_model, delete_model,
+            download_model, cancel_download, import_model, delete_model, install_inference_runtime,
             open_source_file, reveal_in_folder, read_bounded_preview, read_binary_preview_file, authorize_preview_asset,
             get_clipboard_status, set_clipboard_paused, set_clipboard_retention,
             list_clipboard_items, delete_clipboard_item, clear_clipboard_history, search_clipboard_stream,
