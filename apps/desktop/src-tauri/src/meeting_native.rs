@@ -1,4 +1,5 @@
 use nodra_domain::MeetingPlatform;
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectedWindowSignal {
@@ -9,18 +10,30 @@ pub struct DetectedWindowSignal {
 }
 
 const BROWSER_PROCS: &[&str] = &[
-    "chrome", "msedge", "brave", "firefox", "arc", "safari", "opera", "vivaldi", "chromium",
+    "chrome", "msedge", "brave", "firefox", "arc", "safari",
+    "opera", "vivaldi", "chromium", "chrome_proxy", "msedge_proxy",
 ];
 
-/// Validates `Meet - abc-defg-hij` style Google Meet active call titles without regex deps.
+pub fn is_browser_process(proc_low: &str) -> bool {
+    BROWSER_PROCS.iter().any(|b| proc_low.contains(b))
+}
+
+/// Validates active Google Meet tab, calendar-named Meet, or Meet PWA window titles.
 pub fn is_google_meet_call_title(title: &str) -> bool {
-    let Some(idx) = title.find("Meet - ") else {
+    let trimmed = title.trim();
+    let low = trimmed.to_ascii_lowercase();
+    if low.contains("meet help") || low.contains("google meet support") {
         return false;
-    };
-    let rest = &title[idx + 7..];
-    let code: String = rest.chars().take_while(|c| c.is_ascii_lowercase() || *c == '-').collect();
-    let parts: Vec<&str> = code.split('-').collect();
-    parts.len() == 3 && parts[0].len() == 3 && parts[1].len() == 4 && parts[2].len() == 3
+    }
+    if trimmed == "Meet" || trimmed == "Google Meet" {
+        return true;
+    }
+    trimmed.starts_with("Meet - ")
+        || trimmed.contains("Meet - ")
+        || trimmed.contains("Meet \u{2013} ")
+        || low.contains("google meet - ")
+        || low.starts_with("google meet")
+        || low.contains("meet.google.com")
 }
 
 pub fn classify_meeting_window(process_name: &str, class_name: &str, title: &str) -> Option<MeetingPlatform> {
@@ -30,17 +43,15 @@ pub fn classify_meeting_window(process_name: &str, class_name: &str, title: &str
     if proc_low.contains("zoom") {
         let in_call = class_name == "ZPContentViewWndClass"
             || (title_low.contains("zoom meeting") && !title_low.contains("zoom workplace"));
-        if in_call {
-            return Some(MeetingPlatform::Zoom);
-        }
+        if in_call { return Some(MeetingPlatform::Zoom); }
     }
-    if proc_low.contains("teams") || proc_low.contains("ms-teams") {
+    if proc_low.contains("teams") || proc_low.contains("ms-teams") || proc_low.contains("msteams") {
         let idle = title_low == "microsoft teams" || title_low.starts_with("chat |") || title_low.starts_with("calendar |");
         if !title.trim().is_empty() && !idle && (title_low.contains("meeting") || title_low.contains("call") || title.contains('|')) {
             return Some(MeetingPlatform::MsTeams);
         }
     }
-    if BROWSER_PROCS.iter().any(|b| proc_low.contains(b)) && is_google_meet_call_title(title) {
+    if is_browser_process(&proc_low) && is_google_meet_call_title(title) {
         return Some(MeetingPlatform::GoogleMeet);
     }
     if (proc_low.contains("slack") && title_low.contains("huddle"))
@@ -51,13 +62,29 @@ pub fn classify_meeting_window(process_name: &str, class_name: &str, title: &str
     None
 }
 
-pub fn probe_active_meeting_windows() -> Vec<DetectedWindowSignal> {
-    #[cfg(target_os = "windows")]
-    { windows::scan_windows() }
-    #[cfg(target_os = "macos")]
-    { macos::scan_apps() }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    { Vec::new() }
+pub fn classify_active_mic_process(proc_low: &str) -> Option<MeetingPlatform> {
+    if proc_low.contains("zoom") { Some(MeetingPlatform::Zoom) }
+    else if proc_low.contains("teams") || proc_low.contains("ms-teams") || proc_low.contains("msteams") { Some(MeetingPlatform::MsTeams) }
+    else if proc_low.contains("slack") || proc_low.contains("webex") { Some(MeetingPlatform::Other) }
+    else if is_browser_process(proc_low) { Some(MeetingPlatform::GoogleMeet) }
+    else { None }
+}
+
+pub fn correlate_active_mic_signals(visible_procs: &HashSet<String>, mic_procs: &HashSet<String>, out: &mut Vec<DetectedWindowSignal>) {
+    for proc_low in mic_procs {
+        if out.iter().any(|s| s.process_name.eq_ignore_ascii_case(proc_low)) { continue; }
+        let Some(platform) = classify_active_mic_process(proc_low) else { continue };
+        if !visible_procs.is_empty() && !visible_procs.iter().any(|v| v == proc_low || v.contains(proc_low)) {
+            continue;
+        }
+        let label = match platform {
+            MeetingPlatform::GoogleMeet => format!("Google Meet ({proc_low})"),
+            MeetingPlatform::Zoom => "Zoom Meeting".to_string(),
+            MeetingPlatform::MsTeams => "Microsoft Teams Call".to_string(),
+            MeetingPlatform::Other => format!("Active Call ({proc_low})"),
+        };
+        out.push(DetectedWindowSignal { platform, title: label, process_name: proc_low.clone(), mic_active: true });
+    }
 }
 
 pub fn apply_screen_share_stealth(window: &tauri::WebviewWindow, stealth: bool) -> bool {
@@ -89,90 +116,25 @@ pub fn apply_screen_share_stealth(window: &tauri::WebviewWindow, stealth: bool) 
     { let _ = (window, stealth); false }
 }
 
-#[cfg(target_os = "windows")]
-mod windows {
-    use super::*;
-    use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM};
-    use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
-    };
-
-    unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> i32 {
-        if IsWindowVisible(hwnd) == 0 {
-            return 1;
-        }
-        let mut title_buf = [0u16; 256];
-        let t_len = GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32);
-        if t_len <= 0 {
-            return 1;
-        }
-        let title = String::from_utf16_lossy(&title_buf[..t_len as usize]);
-        let mut cls_buf = [0u16; 128];
-        let c_len = GetClassNameW(hwnd, cls_buf.as_mut_ptr(), cls_buf.len() as i32);
-        let class_name = if c_len > 0 { String::from_utf16_lossy(&cls_buf[..c_len as usize]) } else { String::new() };
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, &mut pid);
-        let proc_name = query_proc_name(pid).unwrap_or_default();
-        if let Some(platform) = classify_meeting_window(&proc_name, &class_name, &title) {
-            let list = &mut *(lparam as *mut Vec<DetectedWindowSignal>);
-            list.push(DetectedWindowSignal { platform, title, process_name: proc_name, mic_active: true });
-        }
-        1
-    }
-
-    unsafe fn query_proc_name(pid: u32) -> Option<String> {
-        if pid == 0 { return None; }
-        let handle = OpenProcess(0x1000, 0, pid);
-        if handle.is_null() { return None; }
-        let mut buf = [0u16; 260];
-        let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len);
-        CloseHandle(handle);
-        if ok == 0 || len == 0 { return None; }
-        let full = String::from_utf16_lossy(&buf[..len as usize]);
-        std::path::Path::new(&full).file_stem().and_then(|s| s.to_str()).map(str::to_string)
-    }
-
-    pub fn scan_windows() -> Vec<DetectedWindowSignal> {
-        let mut out: Vec<DetectedWindowSignal> = Vec::new();
-        unsafe { let _ = EnumWindows(Some(enum_cb), (&mut out as *mut Vec<DetectedWindowSignal>) as LPARAM); }
-        out
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod macos {
-    use super::*;
-    use objc2_app_kit::NSWorkspace;
-
-    pub fn scan_apps() -> Vec<DetectedWindowSignal> {
-        let mut out = Vec::new();
-        let apps = NSWorkspace::sharedWorkspace().runningApplications();
-        for app in apps.iter() {
-            let Some(name) = app.localizedName().map(|n| n.to_string()) else { continue };
-            let low = name.to_ascii_lowercase();
-            if low.contains("zoom.us") || low.contains("microsoft teams") {
-                if let Some(platform) = classify_meeting_window(&low, "", &name) {
-                    out.push(DetectedWindowSignal { platform, title: name, process_name: low, mic_active: true });
-                }
-            }
-        }
-        out
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn classifies_zoom_meet_teams_and_ignores_youtube_or_idle_lobby() {
+    fn classifies_zoom_meet_teams_and_active_mic_fallback() {
         assert_eq!(classify_meeting_window("chrome", "", "Meet - kyx-pqrn-vwt"), Some(MeetingPlatform::GoogleMeet));
+        assert_eq!(classify_meeting_window("brave", "", "Meet - Weekly Sync - Brave"), Some(MeetingPlatform::GoogleMeet));
         assert_eq!(classify_meeting_window("chrome", "", "YouTube - Music Mix"), None);
         assert_eq!(classify_meeting_window("Zoom", "ZPContentViewWndClass", "Zoom Meeting"), Some(MeetingPlatform::Zoom));
         assert_eq!(classify_meeting_window("Zoom", "ZPToolBar", "Zoom Workplace"), None);
         assert_eq!(classify_meeting_window("ms-teams", "", "Weekly Sync | Microsoft Teams"), Some(MeetingPlatform::MsTeams));
         assert_eq!(classify_meeting_window("ms-teams", "", "Chat | Microsoft Teams"), None);
+
+        let vis = HashSet::from(["chrome".to_string()]);
+        let mic = HashSet::from(["chrome".to_string(), "valorant-win64-shipping".to_string()]);
+        let mut out = Vec::new();
+        correlate_active_mic_signals(&vis, &mic, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].platform, MeetingPlatform::GoogleMeet);
+        assert!(out[0].mic_active);
     }
 }

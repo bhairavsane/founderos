@@ -1,7 +1,9 @@
 use crate::meeting_audio::now_epoch_secs_i64;
-use crate::meeting_native::{probe_active_meeting_windows, DetectedWindowSignal};
+use crate::meeting_native::DetectedWindowSignal;
+use crate::meeting_probe_os::probe_active_meeting_windows;
 use crate::meeting_session::{DetectorCore, DetectorPhase, DetectorSnapshot, MeetingServiceState};
 use nodra_storage::SqliteStorage;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Emitter, Manager};
@@ -57,7 +59,7 @@ impl DetectorCore {
     }
 
     pub fn snapshot(&self, now_epoch: i64, pre_roll_secs: f64) -> DetectorSnapshot {
-        let (active_meeting_id, elapsed_secs, monologue_nudge, live_recall, live_contradictions, wrapup_rescue) =
+        let (active_meeting_id, elapsed_secs, monologue_nudge, live_recall, live_contradictions, wrapup_rescue, stt_warning) =
             if let Some(ref s) = self.session {
                 (
                     Some(s.meeting_id),
@@ -66,9 +68,10 @@ impl DetectorCore {
                     s.latest_recall.clone(),
                     s.contradictions.clone(),
                     s.wrapup_rescue.clone(),
+                    s.stt_warning.clone(),
                 )
             } else {
-                (None, 0.0, None, None, Vec::new(), Vec::new())
+                (None, 0.0, None, None, Vec::new(), Vec::new(), None)
             };
         DetectorSnapshot {
             phase: self.phase,
@@ -83,6 +86,7 @@ impl DetectorCore {
             live_contradictions,
             wrapup_rescue,
             stealth_enabled: self.stealth_enabled,
+            stt_warning,
         }
     }
 }
@@ -101,8 +105,17 @@ pub fn spawn_meeting_detector_loop(app: tauri::AppHandle) {
                 let pre = state.audio.pre_roll.lock().map(|b| b.buffered_seconds()).unwrap_or(0.0);
                 (changed, core.snapshot(now, pre))
             };
-            if changed {
+            match snap.phase {
+                DetectorPhase::PreRollPrompt => crate::meeting_capture::ensure_preroll_worker(&state),
+                DetectorPhase::Idle | DetectorPhase::Cooldown
+                    if state.audio.is_preroll_capturing.swap(false, Ordering::SeqCst) => {
+                        if let Ok(mut buf) = state.audio.pre_roll.lock() { buf.zeroize_wipe(); }
+                    }
+                _ => {}
+            }
+            if changed || matches!(snap.phase, DetectorPhase::PreRollPrompt | DetectorPhase::Recording) {
                 let _ = app.emit("meeting-detector-updated", &snap);
+                crate::meeting_popup::sync_meeting_popup(&app, &snap);
                 if snap.phase == DetectorPhase::PreRollPrompt {
                     if let Some(main_win) = app.get_webview_window("main") {
                         let _ = crate::meeting_native::apply_screen_share_stealth(&main_win, snap.stealth_enabled);

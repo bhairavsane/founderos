@@ -4,6 +4,7 @@ import { DetectorSnapshot, MeetingPlatform } from '../types/meeting';
 
 export interface MeetingAutoPopupProps {
   snapshot: DetectorSnapshot;
+  standalone?: boolean;
   onStart: () => void;
   onDismiss: () => void;
   onOpenCopilot: () => void;
@@ -20,6 +21,7 @@ export function formatPlatformLabel(p?: MeetingPlatform | null): string {
 
 export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
   snapshot,
+  standalone = false,
   onStart,
   onDismiss,
   onOpenCopilot,
@@ -38,22 +40,25 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
       aria-label="Meeting assistant popup"
       role="status"
       style={{
-        position: 'fixed',
-        top: '16px',
-        right: '16px',
-        width: '360px',
+        position: standalone ? 'relative' : 'fixed',
+        top: standalone ? undefined : '16px',
+        right: standalone ? undefined : '16px',
+        width: standalone ? '100%' : '360px',
+        height: standalone ? '100%' : undefined,
+        boxSizing: 'border-box',
         zIndex: 60,
         background: 'var(--color-surface)',
         border: '1px solid var(--color-hairline-highlight)',
         borderRadius: 'var(--radius-md)',
-        boxShadow: 'var(--shadow-sheet)',
+        boxShadow: standalone ? 'none' : 'var(--shadow-sheet)',
         padding: '14px',
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: 'space-between',
         gap: '10px',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+      <div data-tauri-drag-region={standalone ? true : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: standalone ? 'grab' : 'default' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <span
             style={{
@@ -105,6 +110,12 @@ export const MeetingAutoPopup: React.FC<MeetingAutoPopupProps> = ({
             Open: {flash.openByMe} by you · {flash.openToMe} to you
             {flash.driftedCount > 0 ? ` · ${flash.driftedCount} drifted` : ''}
           </div>
+        </div>
+      )}
+
+      {isRecording && snapshot.sttWarning && (
+        <div style={{ fontSize: '11.5px', color: 'var(--color-warning)', background: 'var(--color-panel)', borderRadius: 'var(--radius-sm)', padding: '6px 8px' }}>
+          {snapshot.sttWarning}
         </div>
       )}
 

@@ -14,11 +14,15 @@ pub mod hud_macos;
 pub mod indexing_commands;
 pub mod maintenance_commands;
 pub mod meeting_audio;
+pub mod meeting_capture;
 pub mod meeting_commands;
 pub mod meeting_detector;
 pub mod meeting_native;
+pub mod meeting_popup;
+pub mod meeting_probe_os;
 pub mod meeting_session;
 pub mod meeting_stt_worker;
+pub mod meeting_wasapi_win;
 pub mod memory_commands;
 pub mod model_commands;
 pub mod paths;
@@ -152,6 +156,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let summon_on_boot = hud_commands::has_summon_flag(&args);
     let minimized_on_boot = hud_commands::has_minimized_flag(&args);
     hud_macos::setup_hud_window(app)?;
+    meeting_popup::setup_meeting_popup(app);
     tray::init_tray_and_lifecycle(app, !summon_on_boot && !minimized_on_boot)?;
     tray::ensure_autostart_registered();
     let _ = shortcut_manager::init_shortcuts(app.handle());
@@ -215,8 +220,8 @@ pub fn run() {
             get_meeting_detector_status, start_meeting_recording, dismiss_meeting_prompt,
             submit_meeting_turn, incinerate_last_minute, stop_meeting_recording,
             list_meetings, get_meeting_dossier, list_open_commitments,
-            resolve_commitment, set_meeting_stealth,
-            get_stt_status, list_stt_models, download_stt_model,
+            resolve_commitment, set_meeting_stealth, open_meeting_copilot,
+            get_stt_status, list_stt_models, download_stt_model, install_stt_runtime,
             get_tap_status, ingest_local_notion_cache, ingest_export_archive, pick_archive_file
         ])
         .build(tauri::generate_context!())

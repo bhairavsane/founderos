@@ -38,6 +38,21 @@
         "skipTaskbar": true,
         "center": true,
         "url": "/#hud"
+      },
+      {
+        "label": "meeting-popup",
+        "title": "Nodra Meeting Copilot",
+        "width": 388,
+        "height": 290,
+        "visible": false,
+        "focus": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "url": "/#meeting-popup"
       }
     ],
     "security": {

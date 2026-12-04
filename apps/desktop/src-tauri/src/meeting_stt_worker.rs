@@ -8,8 +8,6 @@ use nodra_pipeline::meeting_subtext::{analyze_turn_advisory, check_monologue_nud
 use nodra_pipeline::HybridRetriever;
 use nodra_runtime::{LocalSttAdapter, SttEngineKind, SttProvider};
 use nodra_storage::SqliteStorage;
-use std::io::Read;
-use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -34,10 +32,7 @@ impl VadUtteranceChunker {
         let dur = samples.len() as f64 / SAMPLE_RATE_HZ as f64;
         let rms = compute_rms(samples);
         if rms >= 0.015 {
-            if !self.active {
-                self.active = true;
-                self.start_sec = self.elapsed_sec;
-            }
+            if !self.active { self.active = true; self.start_sec = self.elapsed_sec; }
             self.silent_chunks = 0;
             self.buf.extend_from_slice(samples);
         } else if self.active {
@@ -45,8 +40,7 @@ impl VadUtteranceChunker {
             self.buf.extend_from_slice(samples);
         }
         self.elapsed_sec += dur;
-        let max_len = SAMPLE_RATE_HZ * 10;
-        if self.active && (self.silent_chunks >= 3 || self.buf.len() >= max_len) {
+        if self.active && (self.silent_chunks >= 3 || self.buf.len() >= SAMPLE_RATE_HZ * 10) {
             let pcm = std::mem::take(&mut self.buf);
             self.active = false;
             self.silent_chunks = 0;
@@ -58,11 +52,8 @@ impl VadUtteranceChunker {
 }
 
 pub async fn process_meeting_turn(
-    app: &tauri::AppHandle,
-    state: &Arc<MeetingServiceState>,
-    storage: &SqliteStorage,
-    retriever: &Arc<HybridRetriever>,
-    payload: SubmitTurnPayload,
+    app: &tauri::AppHandle, state: &Arc<MeetingServiceState>, storage: &SqliteStorage,
+    retriever: &Arc<HybridRetriever>, payload: SubmitTurnPayload,
 ) -> Result<DetectorSnapshot, String> {
     let (meeting_id, asset_id, chunk_index) = {
         let core = state.core.lock().map_err(|_| "Detector lock poisoned".to_string())?;
@@ -114,63 +105,75 @@ pub async fn process_meeting_turn(
     Ok(snap)
 }
 
-fn spawn_ffmpeg_mic_pcm() -> Option<std::process::Child> {
-    let mut cmd = Command::new("ffmpeg");
-    #[cfg(target_os = "windows")]
-    cmd.args(["-f", "dshow", "-i", "audio=default"]);
-    #[cfg(target_os = "macos")]
-    cmd.args(["-f", "avfoundation", "-i", ":0"]);
-    #[cfg(target_os = "linux")]
-    cmd.args(["-f", "pulse", "-i", "default"]);
-    cmd.args(["-ac", "1", "-ar", "16000", "-f", "s16le", "-loglevel", "error", "pipe:1"])
-        .stdout(Stdio::piped()).stderr(Stdio::null());
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
-    }
-    cmd.spawn().ok()
+struct SttWorkerCtx {
+    app: tauri::AppHandle,
+    state: Arc<MeetingServiceState>,
+    storage: SqliteStorage,
+    retriever: Arc<HybridRetriever>,
+    adapter: LocalSttAdapter,
 }
 
-pub fn spawn_live_stt_worker(app: tauri::AppHandle) {
-    let adapter = LocalSttAdapter::new(crate::paths::get_models_dir());
-    if adapter.status(None).active_engine == SttEngineKind::Unavailable {
-        return;
-    }
-    let Some(mut child) = spawn_ffmpeg_mic_pcm() else { return; };
-    let Some(mut stdout) = child.stdout.take() else { let _ = child.kill(); return; };
-    let state = app.state::<Arc<MeetingServiceState>>().inner().clone();
-    let storage = app.state::<SqliteStorage>().inner().clone();
-    let retriever = app.state::<Arc<HybridRetriever>>().inner().clone();
-
-    tauri::async_runtime::spawn(async move {
-        let mut vad = VadUtteranceChunker::default();
-        let mut raw = vec![0u8; SAMPLE_RATE_HZ]; // 0.5s of i16 mono
-        while state.audio.is_capturing.load(Ordering::Relaxed) {
-            let Ok(n) = tokio::task::block_in_place(|| stdout.read(&mut raw)) else { break };
-            if n < 2 { break; }
-            let samples: Vec<i16> = raw[..n - (n % 2)].as_chunks::<2>().0.iter().copied().map(i16::from_le_bytes).collect();
-            let _ = state.audio.record_probe_chunk(&samples, &[], None);
-            if let Some((start_sec, end_sec, pcm, _rms)) = vad.push_frame(&samples) {
-                if let Ok(text) = adapter.transcribe_pcm_i16(&pcm, SAMPLE_RATE_HZ as u32, None).await {
-                    if !text.trim().is_empty() {
-                        let _ = process_meeting_turn(&app, &state, &storage, &retriever, SubmitTurnPayload {
-                            speaker_channel: SpeakerChannel::You, speaker_label: "You".into(),
-                            start_sec, end_sec, transcript: text,
-                            turn_latency_ms: None, rms_energy_ratio: None, keyframe_path: None,
-                        }).await;
-                    }
+async fn flush_vad_segments(
+    ctx: &SttWorkerCtx,
+    vad: &mut VadUtteranceChunker,
+    samples: &[i16],
+    channel: SpeakerChannel,
+    ratio: Option<f32>,
+) {
+    for chunk in samples.chunks(SAMPLE_RATE_HZ / 2) {
+        if let Some((start_sec, end_sec, pcm, _)) = vad.push_frame(chunk) {
+            if let Ok(text) = ctx.adapter.transcribe_pcm_i16(&pcm, SAMPLE_RATE_HZ as u32, None).await {
+                if !text.trim().is_empty() {
+                    let label = if channel == SpeakerChannel::You { "You" } else { "Counterparty" }.to_string();
+                    let _ = process_meeting_turn(&ctx.app, &ctx.state, &ctx.storage, &ctx.retriever, SubmitTurnPayload {
+                        speaker_channel: channel, speaker_label: label, start_sec, end_sec, transcript: text,
+                        turn_latency_ms: None, rms_energy_ratio: ratio, keyframe_path: None,
+                    }).await;
                 }
             }
         }
-        let _ = child.kill();
+    }
+}
+
+pub fn spawn_live_stt_worker(app: tauri::AppHandle, pre_roll: crate::meeting_session::PreRollPcm) {
+    let adapter = LocalSttAdapter::new(crate::paths::get_models_dir());
+    let status = adapter.status(None);
+    let state = app.state::<Arc<MeetingServiceState>>().inner().clone();
+    if status.active_engine == SttEngineKind::Unavailable {
+        let msg = status.reason.unwrap_or_else(|| "Speech engine unavailable.".into());
+        crate::app_logger::log_event("WARN", "meetings", &msg);
+        if let Ok(mut core) = state.core.lock() {
+            if let Some(ref mut s) = core.session { s.stt_warning = Some(msg); }
+            let snap = core.snapshot(now_epoch_secs_i64(), 0.0);
+            drop(core);
+            let _ = app.emit("meeting-detector-updated", &snap);
+        }
+        return;
+    }
+    let ctx = SttWorkerCtx {
+        storage: app.state::<SqliteStorage>().inner().clone(),
+        retriever: app.state::<Arc<HybridRetriever>>().inner().clone(),
+        app,
+        state: state.clone(),
+        adapter,
+    };
+    tauri::async_runtime::spawn(async move {
+        let (mut vad_you, mut vad_them) = (VadUtteranceChunker::default(), VadUtteranceChunker::default());
+        flush_vad_segments(&ctx, &mut vad_you, &pre_roll.0, SpeakerChannel::You, None).await;
+        flush_vad_segments(&ctx, &mut vad_them, &pre_roll.1, SpeakerChannel::Them, None).await;
+        let mut rx = crate::meeting_capture::spawn_capture_stream(state.clone());
+        while state.audio.is_capturing.load(Ordering::Relaxed) {
+            let Some((ch0, ch1)) = rx.recv().await else { break };
+            let metrics = state.audio.record_probe_chunk(&ch0, &ch1, None);
+            flush_vad_segments(&ctx, &mut vad_you, &ch0, SpeakerChannel::You, None).await;
+            flush_vad_segments(&ctx, &mut vad_them, &ch1, SpeakerChannel::Them, metrics.ch1_energy_ratio).await;
+        }
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn vad_chunker_flushes_speech_segment_after_silence_tail() {
         let mut vad = VadUtteranceChunker::default();

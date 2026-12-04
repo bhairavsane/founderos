@@ -32,6 +32,7 @@ export const IDLE_DETECTOR_SNAPSHOT: DetectorSnapshot = {
   liveContradictions: [],
   wrapupRescue: [],
   stealthEnabled: true,
+  sttWarning: null,
 };
 
 export async function getMeetingDetectorStatus(): Promise<DetectorSnapshot> {
@@ -101,6 +102,7 @@ export async function getSttStatus(languageHint?: string): Promise<SttStatusPayl
     (await invokeMeeting<SttStatusPayload>('get_stt_status', { languageHint: languageHint ?? null })) ?? {
       activeEngine: 'unavailable',
       parakeetWeightsInstalled: false,
+      moonshineWeightsInstalled: false,
       whisperWeightsInstalled: false,
       parakeetBinaryFound: false,
       whisperBinaryFound: false,
@@ -111,6 +113,14 @@ export async function getSttStatus(languageHint?: string): Promise<SttStatusPayl
 
 export async function downloadSttModel(modelName: string): Promise<string | null> {
   return invokeMeeting<string>('download_stt_model', { modelName });
+}
+
+export async function installSttRuntime(): Promise<SttStatusPayload | null> {
+  return invokeMeeting<SttStatusPayload>('install_stt_runtime');
+}
+
+export async function openMeetingCopilot(): Promise<void> {
+  await invokeMeeting<void>('open_meeting_copilot');
 }
 
 export async function listenToMeetingDetector(

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Radio } from 'lucide-react';
 import { SttStatusPayload } from '../../types/meeting';
-import { downloadSttModel, getSttStatus } from '../../services/meetingApi';
+import { downloadSttModel, getSttStatus, installSttRuntime } from '../../services/meetingApi';
 
 export const SttEngineBadge: React.FC = () => {
   const [stt, setStt] = useState<SttStatusPayload | null>(null);
-  const [downloading, setDownloading] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -17,23 +17,30 @@ export const SttEngineBadge: React.FC = () => {
   const label =
     stt.activeEngine === 'parakeet_tdt06b_v3'
       ? 'Parakeet-TDT 0.6B v3 (Default)'
-      : stt.activeEngine === 'whisper_large_v3_turbo'
-        ? 'Whisper Large v3 Turbo (Fallback)'
-        : 'Speech Engine Setup Needed';
+      : stt.activeEngine === 'moonshine_base_en'
+        ? 'Moonshine Base EN (Local)'
+        : stt.activeEngine === 'whisper_large_v3_turbo'
+          ? 'Whisper Large v3 Turbo (Fallback)'
+          : 'Speech Engine Setup Needed';
 
-  const handleInstallParakeet = async () => {
-    setDownloading(true);
+  const handleInstall = async (kind: 'runtime' | 'parakeet') => {
+    setBusyLabel(kind === 'runtime' ? 'Installing runtime (~26 MB)...' : 'Downloading Parakeet + runtime...');
     setErr(null);
     try {
-      await downloadSttModel('parakeet-tdt-0.6b-v3');
+      if (kind === 'runtime') await installSttRuntime();
+      else await downloadSttModel('parakeet-tdt-0.6b-v3');
       const next = await getSttStatus();
       setStt(next);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
-      setDownloading(false);
+      setBusyLabel(null);
     }
   };
+
+  const hasSherpaWeights = stt.parakeetWeightsInstalled || stt.moonshineWeightsInstalled;
+  const needsRuntimeOnly = hasSherpaWeights && !stt.parakeetBinaryFound;
+  const needsParakeet = !hasSherpaWeights && stt.activeEngine === 'unavailable';
 
   return (
     <div
@@ -57,25 +64,32 @@ export const SttEngineBadge: React.FC = () => {
         {err && <span style={{ color: 'var(--color-danger)' }}>· {err}</span>}
       </div>
 
-      {!stt.parakeetWeightsInstalled && (
+      {needsRuntimeOnly && (
         <button
           type="button"
-          disabled={downloading}
-          onClick={() => void handleInstallParakeet()}
+          disabled={Boolean(busyLabel)}
+          onClick={() => void handleInstall('runtime')}
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '4px 10px',
-            borderRadius: '6px',
-            border: '1px solid var(--color-hairline)',
-            background: 'var(--color-panel)',
-            color: 'var(--color-text)',
-            fontSize: '11.5px',
-            cursor: downloading ? 'wait' : 'pointer',
+            display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px',
+            borderRadius: '6px', border: '1px solid var(--color-hairline)', background: 'var(--color-panel)',
+            color: 'var(--color-text)', fontSize: '11.5px', cursor: busyLabel ? 'wait' : 'pointer',
           }}
         >
-          <Download size={12} /> {downloading ? 'Downloading Parakeet...' : 'Download Parakeet v3'}
+          <Download size={12} /> {busyLabel ?? 'Setup Speech Engine (~26 MB)'}
+        </button>
+      )}
+      {needsParakeet && (
+        <button
+          type="button"
+          disabled={Boolean(busyLabel)}
+          onClick={() => void handleInstall('parakeet')}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '4px 10px',
+            borderRadius: '6px', border: '1px solid var(--color-hairline)', background: 'var(--color-panel)',
+            color: 'var(--color-text)', fontSize: '11.5px', cursor: busyLabel ? 'wait' : 'pointer',
+          }}
+        >
+          <Download size={12} /> {busyLabel ?? 'Download Parakeet v3'}
         </button>
       )}
     </div>
