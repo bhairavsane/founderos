@@ -92,6 +92,17 @@ See [`docs/reports/phase0-feasibility-gate.md`](docs/reports/phase0-feasibility-
 
 ---
 
+## Install
+
+Download the latest installer from [Releases](https://github.com/bhairavsane/nodra/releases):
+- **macOS (Apple Silicon & Intel):** Open the `.dmg` and drag **Nodra.app** to **Applications**. Because Nodra is a free open-source release without a paid Apple Developer ID certificate yet, macOS Gatekeeper may show *"Nodra.app is damaged and can't be opened"* for browser downloads. Clear the quarantine flag once in **Terminal** and open normally:
+  ```bash
+  xattr -cr /Applications/Nodra.app
+  ```
+- **Windows / Linux:** Run the Windows setup `.exe` / `.msi` or the Linux `.deb` / `.AppImage`.
+
+---
+
 ## Quickstart
 
 ### Prerequisites
