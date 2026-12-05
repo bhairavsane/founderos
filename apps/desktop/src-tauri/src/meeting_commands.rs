@@ -36,7 +36,7 @@ pub fn get_meeting_detector_status(state: tauri::State<'_, Arc<MeetingServiceSta
     state.core.lock().map(|c| c.snapshot(now, pre)).unwrap_or(DetectorSnapshot {
         phase: DetectorPhase::Idle, platform: None, title: None, pre_roll_secs: 0.0,
         brain_load: None, active_meeting_id: None, elapsed_secs: 0.0, monologue_nudge: None,
-        live_recall: None, live_contradictions: Vec::new(), wrapup_rescue: Vec::new(), stealth_enabled: true,
+        live_recall: None, live_contradictions: Vec::new(), wrapup_rescue: Vec::new(), stealth_enabled: true, stt_warning: None,
     })
 }
 
@@ -49,12 +49,13 @@ pub fn start_meeting_recording(
     title: Option<String>,
 ) -> Result<DetectorSnapshot, String> {
     let now = now_epoch_secs_i64();
-    let snap = {
+    let (pre_pcm, snap) = {
         let mut core = state.core.lock().map_err(|_| "Detector lock poisoned".to_string())?;
-        begin_recording_in_core(&mut core, &storage, &state.audio, platform, title, now)?;
-        core.snapshot(now, 0.0)
+        let (_, pre_pcm) = begin_recording_in_core(&mut core, &storage, &state.audio, platform, title, now)?;
+        (pre_pcm, core.snapshot(now, 0.0))
     };
-    spawn_live_stt_worker(app.clone());
+    spawn_live_stt_worker(app.clone(), pre_pcm);
+    crate::meeting_popup::sync_meeting_popup(&app, &snap);
     let _ = app.emit("meeting-detector-updated", &snap);
     Ok(snap)
 }
@@ -62,6 +63,7 @@ pub fn start_meeting_recording(
 #[tauri::command]
 pub fn dismiss_meeting_prompt(app: tauri::AppHandle, state: tauri::State<'_, Arc<MeetingServiceState>>) -> Result<DetectorSnapshot, String> {
     if let Ok(mut buf) = state.audio.pre_roll.lock() { buf.zeroize_wipe(); }
+    state.audio.is_preroll_capturing.store(false, Ordering::SeqCst);
     state.audio.is_capturing.store(false, Ordering::SeqCst);
     let now = now_epoch_secs_i64();
     let snap = {
@@ -70,6 +72,7 @@ pub fn dismiss_meeting_prompt(app: tauri::AppHandle, state: tauri::State<'_, Arc
         core.brain_load = None;
         core.snapshot(now, 0.0)
     };
+    crate::meeting_popup::sync_meeting_popup(&app, &snap);
     let _ = app.emit("meeting-detector-updated", &snap);
     Ok(snap)
 }
@@ -134,8 +137,15 @@ pub async fn stop_meeting_recording(
     }).map_err(|e| e.to_string())?;
     if let Ok(mut core) = state.core.lock() { core.phase = DetectorPhase::Cooldown; core.brain_load = None; }
     let snap = get_meeting_detector_status(state);
+    crate::meeting_popup::sync_meeting_popup(&app, &snap);
     let _ = app.emit("meeting-detector-updated", &snap);
     storage.get_meeting_dossier(meeting_id).map_err(|e| e.to_string())?.ok_or_else(|| "Missing compiled dossier".to_string())
+}
+
+#[tauri::command]
+pub fn open_meeting_copilot(app: tauri::AppHandle) {
+    crate::tray::show_main_window(&app);
+    let _ = app.emit("nodra:navigate-tab", "meetings");
 }
 
 #[tauri::command]
@@ -161,7 +171,7 @@ pub fn resolve_commitment(storage: tauri::State<'_, SqliteStorage>, commitment_i
 #[tauri::command]
 pub fn set_meeting_stealth(app: tauri::AppHandle, state: tauri::State<'_, Arc<MeetingServiceState>>, enabled: bool) -> bool {
     if let Ok(mut core) = state.core.lock() { core.stealth_enabled = enabled; }
-    for label in ["main", "hud"] {
+    for label in ["main", "hud", "meeting-popup"] {
         if let Some(win) = app.get_webview_window(label) { let _ = apply_screen_share_stealth(&win, enabled); }
     }
     enabled

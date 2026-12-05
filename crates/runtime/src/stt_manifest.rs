@@ -11,16 +11,12 @@ const MOONSHINE_TINY_COMMIT: &str = "bf2b762c076d8ea61e2af0b3851c9564fb77552e";
 const MOONSHINE_BASE_COMMIT: &str = "052b0798ad1bf046a140fdd4efcd9426530fa3f5";
 const WHISPER_COMMIT: &str = "5359861c739e955e79d9a303bcbc70fb988958b1";
 const TOKENS_SHA256: &str = "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea";
+const SHERPA_RELEASE: &str = "v2.0.3";
 
 fn art(name: &str, commit: &str, filename: String, url: String, size_bytes: u64, sha: &str, engine: &str) -> ModelArtifact {
     ModelArtifact {
-        name: name.to_string(),
-        repo_commit: commit.to_string(),
-        filename,
-        url,
-        size_bytes,
-        expected_sha256: sha.to_string(),
-        engine_version: engine.to_string(),
+        name: name.to_string(), repo_commit: commit.to_string(), filename, url,
+        size_bytes, expected_sha256: sha.to_string(), engine_version: engine.to_string(),
     }
 }
 
@@ -29,14 +25,23 @@ fn moonshine_bundle_for(prefix: &str, dir: &str, repo: &str, commit: &str, sizes
     let files = ["preprocess.onnx", "encode.int8.onnx", "cached_decode.int8.onnx", "uncached_decode.int8.onnx", "tokens.txt"];
     let tags = ["preprocess", "encode", "cached", "uncached", "tokens"];
     std::array::from_fn(|i| art(
-        &format!("{prefix}-{}", tags[i]),
-        commit,
-        format!("{dir}/{}", files[i]),
-        format!("{base}/{}", files[i]),
-        sizes[i],
-        shas[i],
-        "sherpa-onnx-1.11",
+        &format!("{prefix}-{}", tags[i]), commit, format!("{dir}/{}", files[i]),
+        format!("{base}/{}", files[i]), sizes[i], shas[i], "sherpa-onnx-2.0",
     ))
+}
+
+pub fn sherpa_onnx_runtime_artifact() -> Option<ModelArtifact> {
+    let base = format!("https://github.com/k2-fsa/sherpa-onnx/releases/download/{SHERPA_RELEASE}");
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    let spec = Some(("sherpa-onnx-win-x64.tar.bz2", "sherpa-onnx-v2.0.3-win-x64-shared-MD-Release-no-tts.tar.bz2", 26_028_350u64, "88adaac47d3b3fe5b341634fd17f8287340d1b99e23ba1b5a57ffc0a2a38d0bc"));
+    #[cfg(target_os = "macos")]
+    let spec = Some(("sherpa-onnx-osx.tar.bz2", "sherpa-onnx-v2.0.3-osx-universal2-shared-no-tts.tar.bz2", 43_399_439u64, "9fa9f41b28b961a32ff538ae640dd54f7e92c3c2942d1a41728f36153e747ce5"));
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    let spec = Some(("sherpa-onnx-linux-x64.tar.bz2", "sherpa-onnx-v2.0.3-linux-x64-shared-no-tts.tar.bz2", 27_264_882u64, "c16987540bc90cd10bab271023b2dcfb0864892b5af74cb1c9a9c7f1c4efe3af"));
+    #[cfg(not(any(all(target_os = "windows", target_arch = "x86_64"), target_os = "macos", all(target_os = "linux", target_arch = "x86_64"))))]
+    let spec: Option<(&str, &str, u64, &str)> = None;
+
+    spec.map(|(fname, remote_name, sz, sha)| art("sherpa-onnx-runtime", SHERPA_RELEASE, fname.into(), format!("{base}/{remote_name}"), sz, sha, SHERPA_RELEASE))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,10 +61,10 @@ impl Default for PinnedSttManifest {
         let pk_base = format!("https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/{PARAKEET_COMMIT}");
         let wh_base = format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/{WHISPER_COMMIT}");
         Self {
-            parakeet_encoder: art("parakeet-tdt-0.6b-v3-encoder", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/encoder.int8.onnx"), format!("{pk_base}/encoder.int8.onnx"), 652_282_294, "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479", "sherpa-onnx-1.11"),
-            parakeet_decoder: art("parakeet-tdt-0.6b-v3-decoder", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/decoder.int8.onnx"), format!("{pk_base}/decoder.int8.onnx"), 11_845_274, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", "sherpa-onnx-1.11"),
-            parakeet_joiner: art("parakeet-tdt-0.6b-v3-joiner", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/joiner.int8.onnx"), format!("{pk_base}/joiner.int8.onnx"), 6_355_277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", "sherpa-onnx-1.11"),
-            parakeet_tokens: art("parakeet-tdt-0.6b-v3-tokens", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/tokens.txt"), format!("{pk_base}/tokens.txt"), 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", "sherpa-onnx-1.11"),
+            parakeet_encoder: art("parakeet-tdt-0.6b-v3-encoder", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/encoder.int8.onnx"), format!("{pk_base}/encoder.int8.onnx"), 652_282_294, "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479", "sherpa-onnx-2.0"),
+            parakeet_decoder: art("parakeet-tdt-0.6b-v3-decoder", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/decoder.int8.onnx"), format!("{pk_base}/decoder.int8.onnx"), 11_845_274, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", "sherpa-onnx-2.0"),
+            parakeet_joiner: art("parakeet-tdt-0.6b-v3-joiner", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/joiner.int8.onnx"), format!("{pk_base}/joiner.int8.onnx"), 6_355_277, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", "sherpa-onnx-2.0"),
+            parakeet_tokens: art("parakeet-tdt-0.6b-v3-tokens", PARAKEET_COMMIT, format!("{PARAKEET_MODEL_DIR}/tokens.txt"), format!("{pk_base}/tokens.txt"), 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", "sherpa-onnx-2.0"),
             moonshine_tiny: moonshine_bundle_for(
                 "moonshine-tiny-en", MOONSHINE_TINY_DIR, "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8", MOONSHINE_TINY_COMMIT,
                 [6_800_738, 18_249_187, 45_264_830, 53_216_096, 436_688],
@@ -90,7 +95,6 @@ impl PinnedSttManifest {
     pub fn parakeet_total_bytes(&self) -> u64 { self.parakeet_bundle().iter().map(|a| a.size_bytes).sum() }
     pub fn moonshine_tiny_total_bytes(&self) -> u64 { self.moonshine_tiny.iter().map(|a| a.size_bytes).sum() }
     pub fn moonshine_base_total_bytes(&self) -> u64 { self.moonshine_base.iter().map(|a| a.size_bytes).sum() }
-
     pub fn is_parakeet_installed(&self, models_dir: &Path) -> bool { all_installed(models_dir, &self.parakeet_bundle()) }
     pub fn is_moonshine_tiny_installed(&self, models_dir: &Path) -> bool {
         let refs: Vec<&ModelArtifact> = self.moonshine_tiny.iter().collect();

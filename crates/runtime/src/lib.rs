@@ -31,6 +31,6 @@ pub use provider::{
 };
 pub use sidecar_adapter::SidecarEmbeddingAdapter;
 pub use sidecar_server::SidecarServer;
-pub use stt_adapter::{LocalSttAdapter, SttEngineKind, SttProvider, SttStatusPayload};
-pub use stt_manifest::PinnedSttManifest;
+pub use stt_adapter::{discover_stt_binary, LocalSttAdapter, SttEngineKind, SttProvider, SttStatusPayload};
+pub use stt_manifest::{sherpa_onnx_runtime_artifact, PinnedSttManifest};
 pub use types::{HardwareProfile, ModelInfo, OllamaChatMessage, OllamaChatRequest, OllamaEmbedRequest};

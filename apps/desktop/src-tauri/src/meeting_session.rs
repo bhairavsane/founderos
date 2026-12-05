@@ -36,6 +36,7 @@ pub struct DetectorSnapshot {
     pub live_contradictions: Vec<ContradictionAlert>,
     pub wrapup_rescue: Vec<TrackedQuestion>,
     pub stealth_enabled: bool,
+    pub stt_warning: Option<String>,
 }
 
 pub struct ActiveMeetingSession {
@@ -52,6 +53,7 @@ pub struct ActiveMeetingSession {
     pub contradictions: Vec<ContradictionAlert>,
     pub latest_recall: Option<CurveballRecallCard>,
     pub wrapup_rescue: Vec<TrackedQuestion>,
+    pub stt_warning: Option<String>,
 }
 
 pub struct DetectorCore {
@@ -89,6 +91,8 @@ impl Default for MeetingServiceState {
     }
 }
 
+pub type PreRollPcm = (Vec<i16>, Vec<i16>);
+
 pub fn begin_recording_in_core(
     core: &mut DetectorCore,
     storage: &SqliteStorage,
@@ -96,7 +100,7 @@ pub fn begin_recording_in_core(
     platform_override: Option<MeetingPlatform>,
     title_override: Option<String>,
     now_epoch: i64,
-) -> Result<Uuid, String> {
+) -> Result<(Uuid, PreRollPcm), String> {
     let platform = platform_override
         .or_else(|| core.signal.as_ref().map(|s| s.platform))
         .unwrap_or(MeetingPlatform::Other);
@@ -109,9 +113,8 @@ pub fn begin_recording_in_core(
     storage
         .upsert_meeting_session(meeting_id, asset_id, &title, platform, now_epoch, MeetingStatus::Recording)
         .map_err(|e| e.to_string())?;
-    if let Ok(mut buf) = audio.pre_roll.lock() {
-        let _ = buf.drain_all();
-    }
+    let pre_pcm = audio.pre_roll.lock().map(|mut b| b.drain_all()).unwrap_or_default();
+    audio.is_preroll_capturing.store(false, std::sync::atomic::Ordering::SeqCst);
     audio.is_capturing.store(true, std::sync::atomic::Ordering::SeqCst);
     core.phase = DetectorPhase::Recording;
     core.missing_since = None;
@@ -119,6 +122,7 @@ pub fn begin_recording_in_core(
         meeting_id, asset_id, title, platform, started_at: now_epoch, chunk_index: 0,
         continuous_you_secs: 0.0, monologue_nudge: None, question_tracker: QuestionTracker::default(),
         segments: Vec::new(), contradictions: Vec::new(), latest_recall: None, wrapup_rescue: Vec::new(),
+        stt_warning: None,
     });
-    Ok(meeting_id)
+    Ok((meeting_id, pre_pcm))
 }

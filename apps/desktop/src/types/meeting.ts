@@ -111,11 +111,12 @@ export interface BrainLoadFlashcard {
   topDriftedItems: string[];
 }
 
-export type SttEngineKind = 'parakeet_tdt06b_v3' | 'whisper_large_v3_turbo' | 'unavailable';
+export type SttEngineKind = 'parakeet_tdt06b_v3' | 'moonshine_base_en' | 'whisper_large_v3_turbo' | 'unavailable';
 
 export interface SttStatusPayload {
   activeEngine: SttEngineKind;
   parakeetWeightsInstalled: boolean;
+  moonshineWeightsInstalled: boolean;
   whisperWeightsInstalled: boolean;
   parakeetBinaryFound: boolean;
   whisperBinaryFound: boolean;
@@ -135,4 +136,5 @@ export interface DetectorSnapshot {
   liveContradictions: ContradictionAlert[];
   wrapupRescue: TrackedQuestion[];
   stealthEnabled: boolean;
+  sttWarning?: string | null;
 }

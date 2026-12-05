@@ -33,6 +33,7 @@ export const IDLE_DETECTOR_SNAPSHOT: DetectorSnapshot = {
   liveContradictions: [],
   wrapupRescue: [],
   stealthEnabled: true,
+  sttWarning: null,
 };
 
 export async function getMeetingDetectorStatus(): Promise<DetectorSnapshot> {
@@ -102,6 +103,7 @@ export async function getSttStatus(languageHint?: string): Promise<SttStatusPayl
     (await invokeMeeting<SttStatusPayload>('get_stt_status', { languageHint: languageHint ?? null })) ?? {
       activeEngine: 'unavailable',
       parakeetWeightsInstalled: false,
+      moonshineWeightsInstalled: false,
       whisperWeightsInstalled: false,
       parakeetBinaryFound: false,
       whisperBinaryFound: false,
@@ -126,6 +128,14 @@ export async function downloadSttModel(modelName: string): Promise<string> {
   if (!hasTauri()) throw new Error('Tauri backend is not available.');
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<string>('download_stt_model', { modelName });
+}
+
+export async function installSttRuntime(): Promise<SttStatusPayload | null> {
+  return invokeMeeting<SttStatusPayload>('install_stt_runtime');
+}
+
+export async function openMeetingCopilot(): Promise<void> {
+  await invokeMeeting<void>('open_meeting_copilot');
 }
 
 export async function listenToMeetingDetector(

@@ -11,16 +11,12 @@ import { useMeetingDetector } from './hooks/useMeetingDetector';
 import { NavTab, IndexingProgress, StartupStatus, ModelConfigState, CleanupStatusPayload } from './types';
 import { indexingRunningFixture, indexingPausedFixture, indexingErrorFixture } from './fixtures/indexing';
 import {
-  fetchIndexingProgress,
-  fetchStartupStatus,
-  fetchModelStatus,
-  listenToIndexingProgress,
-  listenToStartupStatus,
+  fetchIndexingProgress, fetchStartupStatus, fetchModelStatus, isTauri,
+  listenToIndexingProgress, listenToStartupStatus,
 } from './services/api';
 import { fetchCleanupStatus, listenToCleanupStatus, logFrontendEvent } from './services/libraryApi';
 
 const DevGallery = import.meta.env.DEV ? React.lazy(() => import('./components/dev/DevGallery')) : null;
-
 const isDevModeUrl = () =>
   typeof window !== 'undefined' &&
   (window.location.hash.startsWith('#/dev/gallery') ||
@@ -56,9 +52,7 @@ export const App: React.FC = () => {
   const popoverMode = queryParams.get('popover');
   const fixtureProgress = useMemo(() => buildFixtureProgress(popoverMode), [popoverMode]);
 
-  const refreshModelStatus = useCallback(() => {
-    fetchModelStatus().then(setModelStatus).catch(() => {});
-  }, []);
+  const refreshModelStatus = useCallback(() => { fetchModelStatus().then(setModelStatus).catch(() => {}); }, []);
 
   useEffect(() => {
     const handleHash = () => setIsDevRoute(isDevModeUrl());
@@ -75,9 +69,16 @@ export const App: React.FC = () => {
     let unsubIndex: (() => void) | undefined;
     let unsubStartup: (() => void) | undefined;
     let unsubCleanup: (() => void) | undefined;
+    let unsubNav: (() => void) | undefined;
     listenToIndexingProgress(setIndexingProgress).then((fn) => { unsubIndex = fn; });
     listenToCleanupStatus(setCleanupStatus).then((fn) => { unsubCleanup = fn; });
     listenToStartupStatus((st) => { setStartupStatus(st); refreshModelStatus(); }).then((fn) => { unsubStartup = fn; });
+    if (isTauri()) {
+      void import('@tauri-apps/api/event')
+        .then(({ listen }) => listen<string>('nodra:navigate-tab', (ev) => { if (ev.payload === 'meetings') setCurrentTab('meetings'); }))
+        .then((fn) => { unsubNav = fn; })
+        .catch(() => {});
+    }
 
     const onWinError = (ev: ErrorEvent) => logFrontendEvent('ERROR', 'frontend', `${ev.message} (${ev.filename}:${ev.lineno})`);
     const onRejection = (ev: PromiseRejectionEvent) => logFrontendEvent('ERROR', 'frontend', `Unhandled promise: ${String(ev.reason)}`);
@@ -90,7 +91,7 @@ export const App: React.FC = () => {
     window.addEventListener('unhandledrejection', onRejection);
     window.addEventListener('contextmenu', onContextMenu);
     return () => {
-      unsubIndex?.(); unsubStartup?.(); unsubCleanup?.();
+      unsubIndex?.(); unsubStartup?.(); unsubCleanup?.(); unsubNav?.();
       window.removeEventListener('error', onWinError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('contextmenu', onContextMenu);
@@ -100,18 +101,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (key === 'r' || key === 'p'))) {
-        e.preventDefault();
-        return;
-      }
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (key === 'r' || key === 'p'))) { e.preventDefault(); return; }
       if ((e.ctrlKey || e.metaKey) && key === 'k') {
         e.preventDefault();
-        if (currentTab === 'home' || currentTab === 'search') {
-          window.dispatchEvent(new CustomEvent('nodra:focus-search'));
-        } else {
-          setCurrentTab('search');
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent('nodra:focus-search')), 40);
-        }
+        if (currentTab === 'home' || currentTab === 'search') { window.dispatchEvent(new CustomEvent('nodra:focus-search')); }
+        else { setCurrentTab('search'); window.setTimeout(() => window.dispatchEvent(new CustomEvent('nodra:focus-search')), 40); }
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -121,15 +115,8 @@ export const App: React.FC = () => {
   const handleOptimisticIndexingStart = useCallback((folderPath: string) => {
     const folderName = folderPath.split(/[\\/]/).filter(Boolean).pop() || folderPath;
     setIndexingProgress({
-      runId: `pending-${Date.now()}`,
-      state: 'running',
-      stage: 'scanning',
-      filesDone: 0,
-      bytesDone: 0,
-      skipped: 0,
-      failed: 0,
-      rssMb: 0,
-      currentFile: { name: folderName, path: folderPath },
+      runId: `pending-${Date.now()}`, state: 'running', stage: 'scanning',
+      filesDone: 0, bytesDone: 0, skipped: 0, failed: 0, rssMb: 0, currentFile: { name: folderName, path: folderPath },
     });
   }, []);
 
@@ -191,7 +178,9 @@ export const App: React.FC = () => {
           </div>
         </main>
       </div>
-      <MeetingAutoPopup snapshot={detector} onStart={startNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />
+      {!isTauri() && (
+        <MeetingAutoPopup snapshot={detector} onStart={startNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />
+      )}
     </div>
   );
 };
