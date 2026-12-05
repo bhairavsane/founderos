@@ -71,7 +71,7 @@ export async function fetchStartupStatus(): Promise<StartupStatus> {
   if (invoke) {
     return invoke<StartupStatus>('get_startup_status');
   }
-  return { vectorsLoaded: true, vectorCount: 0, engineReady: false, ollamaOnline: false };
+  return { vectorsLoaded: true, vectorCount: 0, engineReady: false, engineChecked: true, ollamaOnline: false };
 }
 
 export async function listenToStartupStatus(callback: (status: StartupStatus) => void): Promise<() => void> {

@@ -164,6 +164,11 @@ html.hud-root #root {
   to { transform: rotate(360deg); }
 }
 
+@keyframes nodraWave {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
 .hud-sr-only {
   position: absolute;
   width: 1px;

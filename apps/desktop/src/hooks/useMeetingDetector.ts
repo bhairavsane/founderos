@@ -6,6 +6,8 @@ import {
   IDLE_DETECTOR_SNAPSHOT,
   incinerateLastMinute,
   listenToMeetingDetector,
+  pauseMeetingRecording,
+  resumeMeetingRecording,
   startMeetingRecording,
   stopMeetingRecording,
 } from '../services/meetingApi';
@@ -47,5 +49,13 @@ export function useMeetingDetector() {
     void stopMeetingRecording();
   }, []);
 
-  return { detector, startNotes, dismissPrompt, wipeLast60s, stopNotes };
+  const pauseNotes = useCallback(() => {
+    void pauseMeetingRecording().then((next) => { if (next) setDetector(next); });
+  }, []);
+
+  const resumeNotes = useCallback(() => {
+    void resumeMeetingRecording().then((next) => { if (next) setDetector(next); });
+  }, []);
+
+  return { detector, startNotes, pauseNotes, resumeNotes, dismissPrompt, wipeLast60s, stopNotes };
 }

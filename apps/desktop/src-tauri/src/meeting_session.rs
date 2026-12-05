@@ -17,6 +17,7 @@ pub enum DetectorPhase {
     Candidate,
     PreRollPrompt,
     Recording,
+    Paused,
     Finalizing,
     Cooldown,
 }
@@ -115,6 +116,7 @@ pub fn begin_recording_in_core(
         .map_err(|e| e.to_string())?;
     let pre_pcm = audio.pre_roll.lock().map(|mut b| b.drain_all()).unwrap_or_default();
     audio.is_preroll_capturing.store(false, std::sync::atomic::Ordering::SeqCst);
+    audio.is_paused.store(false, std::sync::atomic::Ordering::SeqCst);
     audio.is_capturing.store(true, std::sync::atomic::Ordering::SeqCst);
     core.phase = DetectorPhase::Recording;
     core.missing_since = None;

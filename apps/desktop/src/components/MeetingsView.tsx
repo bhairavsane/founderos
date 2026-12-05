@@ -88,7 +88,7 @@ export const MeetingsView: React.FC<MeetingsViewProps> = ({ detector, onIncinera
     }
   };
 
-  const isRec = detector.phase === 'recording';
+  const isRec = detector.phase === 'recording' || detector.phase === 'paused';
 
   return (
     <div style={{ padding: '36px 44px', maxWidth: '1080px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>

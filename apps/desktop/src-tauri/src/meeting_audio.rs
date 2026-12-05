@@ -107,6 +107,7 @@ pub struct LiveAudioState {
     pub pre_roll: Mutex<DualChannelPreRollBuffer>,
     pub ch1_baseline_rms: Mutex<f32>,
     pub is_capturing: AtomicBool,
+    pub is_paused: AtomicBool,
     pub is_preroll_capturing: AtomicBool,
 }
 
@@ -116,6 +117,7 @@ impl Default for LiveAudioState {
             pre_roll: Mutex::new(DualChannelPreRollBuffer::new(PRE_ROLL_SECONDS)),
             ch1_baseline_rms: Mutex::new(0.08),
             is_capturing: AtomicBool::new(false),
+            is_paused: AtomicBool::new(false),
             is_preroll_capturing: AtomicBool::new(false),
         }
     }

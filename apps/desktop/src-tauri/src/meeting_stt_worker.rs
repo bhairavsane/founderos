@@ -164,6 +164,9 @@ pub fn spawn_live_stt_worker(app: tauri::AppHandle, pre_roll: crate::meeting_ses
         let mut rx = crate::meeting_capture::spawn_capture_stream(state.clone());
         while state.audio.is_capturing.load(Ordering::Relaxed) {
             let Some((ch0, ch1)) = rx.recv().await else { break };
+            if state.audio.is_paused.load(Ordering::Relaxed) {
+                continue;
+            }
             let metrics = state.audio.record_probe_chunk(&ch0, &ch1, None);
             flush_vad_segments(&ctx, &mut vad_you, &ch0, SpeakerChannel::You, None).await;
             flush_vad_segments(&ctx, &mut vad_them, &ch1, SpeakerChannel::Them, metrics.ch1_energy_ratio).await;

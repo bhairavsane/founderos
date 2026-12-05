@@ -54,6 +54,14 @@ export async function dismissMeetingPrompt(): Promise<DetectorSnapshot | null> {
   return invokeMeeting<DetectorSnapshot>('dismiss_meeting_prompt');
 }
 
+export async function pauseMeetingRecording(): Promise<DetectorSnapshot | null> {
+  return invokeMeeting<DetectorSnapshot>('pause_meeting_recording');
+}
+
+export async function resumeMeetingRecording(): Promise<DetectorSnapshot | null> {
+  return invokeMeeting<DetectorSnapshot>('resume_meeting_recording');
+}
+
 export async function submitMeetingTurn(params: {
   speakerChannel: SpeakerChannel;
   speakerLabel: string;

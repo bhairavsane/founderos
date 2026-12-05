@@ -40,6 +40,8 @@ pub struct StartupStatusPayload {
     pub vectors_loaded: bool,
     pub vector_count: usize,
     pub engine_ready: bool,
+    #[serde(default)]
+    pub engine_checked: bool,
     pub ollama_online: bool,
     pub active_chat_model: Option<String>,
     pub active_embed_model: Option<String>,

@@ -42,8 +42,9 @@ export const App: React.FC = () => {
   const [indexingProgress, setIndexingProgress] = useState<IndexingProgress | null>(null);
   const [startupStatus, setStartupStatus] = useState<StartupStatus | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelConfigState | null>(null);
+  const [isFetchingModelStatus, setIsFetchingModelStatus] = useState(true);
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatusPayload>({ isCleaning: false, message: null });
-  const { detector, startNotes, dismissPrompt, wipeLast60s, stopNotes } = useMeetingDetector();
+  const { detector, startNotes, pauseNotes, resumeNotes, dismissPrompt, wipeLast60s, stopNotes } = useMeetingDetector();
 
   const hoverTab = (queryParams.get('hover') as NavTab) || null;
   const focusTab = (queryParams.get('focus') as NavTab) || null;
@@ -52,7 +53,12 @@ export const App: React.FC = () => {
   const popoverMode = queryParams.get('popover');
   const fixtureProgress = useMemo(() => buildFixtureProgress(popoverMode), [popoverMode]);
 
-  const refreshModelStatus = useCallback(() => { fetchModelStatus().then(setModelStatus).catch(() => {}); }, []);
+  const refreshModelStatus = useCallback(() => {
+    fetchModelStatus()
+      .then(setModelStatus)
+      .catch(() => {})
+      .finally(() => setIsFetchingModelStatus(false));
+  }, []);
 
   useEffect(() => {
     const handleHash = () => setIsDevRoute(isDevModeUrl());
@@ -62,7 +68,9 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchIndexingProgress().then((snap) => { if (snap) setIndexingProgress(snap); }).catch(() => {});
-    fetchStartupStatus().then(setStartupStatus).catch(() => {});
+    fetchStartupStatus()
+      .then(setStartupStatus)
+      .catch(() => setStartupStatus({ vectorsLoaded: true, vectorCount: 0, engineReady: false, engineChecked: true, ollamaOnline: false }));
     fetchCleanupStatus().then(setCleanupStatus).catch(() => {});
     refreshModelStatus();
 
@@ -162,7 +170,13 @@ export const App: React.FC = () => {
               <UniversalSearch initialQuery={searchInitialQuery} onAskAboutResults={(q) => { setAskInitialQuery(q); setCurrentTab('ask'); }} />
             )}
             {currentTab === 'ask' && (
-              <AskNodra initialQuery={askInitialQuery} modelStatus={modelStatus} onModelChange={refreshModelStatus} onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }} />
+              <AskNodra
+                initialQuery={askInitialQuery}
+                modelStatus={modelStatus}
+                isEngineChecking={isFetchingModelStatus || (startupStatus ? !startupStatus.engineChecked : true)}
+                onModelChange={refreshModelStatus}
+                onNavigateToSearch={(q) => { setSearchInitialQuery(q); setCurrentTab('search'); }}
+              />
             )}
             {currentTab === 'meetings' && <MeetingsView detector={detector} onIncinerate60s={wipeLast60s} />}
             {currentTab === 'library' && (
@@ -179,7 +193,7 @@ export const App: React.FC = () => {
         </main>
       </div>
       {!isTauri() && (
-        <MeetingAutoPopup snapshot={detector} onStart={startNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />
+        <MeetingAutoPopup snapshot={detector} onStart={startNotes} onPause={pauseNotes} onResume={resumeNotes} onDismiss={dismissPrompt} onOpenCopilot={() => setCurrentTab('meetings')} onIncinerate60s={wipeLast60s} onStop={stopNotes} />
       )}
     </div>
   );

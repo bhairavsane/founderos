@@ -40,7 +40,7 @@ impl DetectorCore {
                     self.brain_load = None;
                 }
             }
-            DetectorPhase::Recording => {
+            DetectorPhase::Recording | DetectorPhase::Paused => {
                 if active_sig.is_some() {
                     self.missing_since = None;
                 } else if self.missing_since.is_none() {
@@ -113,7 +113,14 @@ pub fn spawn_meeting_detector_loop(app: tauri::AppHandle) {
                     }
                 _ => {}
             }
-            if changed || matches!(snap.phase, DetectorPhase::PreRollPrompt | DetectorPhase::Recording) {
+            if changed {
+                crate::app_logger::log_event(
+                    "INFO",
+                    "meetings",
+                    &format!("Detector phase -> {:?} (title={:?})", snap.phase, snap.title),
+                );
+            }
+            if changed || matches!(snap.phase, DetectorPhase::PreRollPrompt | DetectorPhase::Recording | DetectorPhase::Paused) {
                 let _ = app.emit("meeting-detector-updated", &snap);
                 crate::meeting_popup::sync_meeting_popup(&app, &snap);
                 if snap.phase == DetectorPhase::PreRollPrompt {

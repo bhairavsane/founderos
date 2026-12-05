@@ -13,6 +13,7 @@ import { ChatHealthPill } from './ui/ChatHealthPill';
 interface AskNodraProps {
   initialQuery?: string;
   modelStatus?: ModelConfigState | null;
+  isEngineChecking?: boolean;
   onModelChange?: () => void;
   onNavigateToSearch?: (query: string) => void;
 }
@@ -20,6 +21,7 @@ interface AskNodraProps {
 export const AskNodra: React.FC<AskNodraProps> = ({
   initialQuery = '',
   modelStatus = null,
+  isEngineChecking = false,
   onModelChange,
   onNavigateToSearch,
 }) => {
@@ -146,7 +148,7 @@ export const AskNodra: React.FC<AskNodraProps> = ({
             New chat
           </Button>
         )}
-        <ChatHealthPill modelStatus={modelStatus} allowSelect onModelChanged={onModelChange} />
+        <ChatHealthPill modelStatus={modelStatus} isChecking={isEngineChecking} allowSelect onModelChanged={onModelChange} />
       </div>
 
       <PinnedMemoryStrip memories={pinnedMemories} onUnpin={handleUnpin} />

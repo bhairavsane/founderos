@@ -1,7 +1,7 @@
 export type MeetingPlatform = 'zoom' | 'google_meet' | 'ms_teams' | 'other';
 export type MeetingStatus = 'recording' | 'processing' | 'completed' | 'failed';
 export type SpeakerChannel = 'you' | 'them';
-export type DetectorPhase = 'idle' | 'candidate' | 'pre_roll_prompt' | 'recording' | 'finalizing' | 'cooldown';
+export type DetectorPhase = 'idle' | 'candidate' | 'pre_roll_prompt' | 'recording' | 'paused' | 'finalizing' | 'cooldown';
 export type CommitmentDirection = 'outbound_by_me' | 'inbound_to_me';
 export type CommitmentStatus = 'open' | 'fulfilled' | 'drifted' | 'dismissed';
 export type QuestionStatus = 'open' | 'addressed' | 'unresolved_check';

@@ -7,9 +7,18 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Progress } from '../ui/Progress';
 
+export const DEFAULT_STT_MODEL = 'moonshine-base-en';
+
+export const STT_DOWNLOAD_OPTIONS = [
+  { id: 'moonshine-base-en', label: 'Moonshine Base · 274 MB', shortName: 'Moonshine Base' },
+  { id: 'moonshine-tiny-en', label: 'Moonshine Tiny · 118 MB', shortName: 'Moonshine Tiny' },
+  { id: 'parakeet-tdt-0.6b-v3', label: 'Parakeet 0.6B · 640 MB', shortName: 'Parakeet' },
+] as const;
+
 export const SttEngineBadge: React.FC = () => {
   const [stt, setStt] = useState<SttStatusPayload | null>(null);
-  const [busyMode, setBusyMode] = useState<'parakeet' | 'runtime' | null>(null);
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_STT_MODEL);
+  const [busyMode, setBusyMode] = useState<'model' | 'runtime' | null>(null);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -23,7 +32,7 @@ export const SttEngineBadge: React.FC = () => {
     let unlisten: (() => void) | null = null;
     void listenToDownloadProgress((p) => {
       const m = p.modelName.toLowerCase();
-      if (!m.includes('parakeet') && !m.includes('sherpa')) return;
+      if (!m.includes(selectedModel.split('-')[0]) && !m.includes('sherpa')) return;
       const pct = typeof p.percentage === 'number' && !isNaN(p.percentage) ? p.percentage : 0;
       const dlMb = ((p.downloadedBytes || 0) / (1024 * 1024)).toFixed(0);
       const totalMb = ((p.totalBytes || 0) / (1024 * 1024)).toFixed(0);
@@ -32,18 +41,20 @@ export const SttEngineBadge: React.FC = () => {
       setProgressText(`${dlMb} / ${totalMb} MB (${pct.toFixed(0)}%${spd})`);
     }).then((fn) => { unlisten = fn; });
     return () => { unlisten?.(); };
-  }, [busyMode]);
+  }, [busyMode, selectedModel]);
 
   if (!stt) return null;
 
-  const handleInstall = async (kind: 'parakeet' | 'runtime') => {
+  const activeOpt = STT_DOWNLOAD_OPTIONS.find((o) => o.id === selectedModel) ?? STT_DOWNLOAD_OPTIONS[0];
+
+  const handleInstall = async (kind: 'model' | 'runtime') => {
     setBusyMode(kind);
     setProgress(0);
     setProgressText(kind === 'runtime' ? 'Downloading speech engine (~26 MB)...' : 'Checking disk space & connecting...');
     setErr(null);
     try {
       if (kind === 'runtime') await installSttRuntime();
-      else await downloadSttModel('parakeet-tdt-0.6b-v3');
+      else await downloadSttModel(selectedModel);
       setStt(await getSttStatus());
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -99,7 +110,7 @@ export const SttEngineBadge: React.FC = () => {
             <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-secondary)', lineHeight: 1.5 }}>
               {needsRuntimeOnly
                 ? 'Model weights found. Install the 26 MB speech runtime to transcribe calls locally.'
-                : 'Download Parakeet (640 MB) + speech runtime, or pick Moonshine in Settings.'}
+                : 'Pick a local speech model to transcribe calls privately on your Mac.'}
             </p>
           ) : (
             <div style={{ marginTop: '6px', maxWidth: '300px' }}>
@@ -110,19 +121,37 @@ export const SttEngineBadge: React.FC = () => {
             </div>
           )}
         </div>
-        {busyMode === 'parakeet' ? (
-          <Button variant="secondary" size="sm" onClick={() => void cancelDownload('parakeet-tdt-0.6b-v3')}>Cancel</Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={Boolean(busyMode)}
-            leftIcon={<Download size={13} />}
-            onClick={() => void handleInstall(needsRuntimeOnly ? 'runtime' : 'parakeet')}
-          >
-            {needsRuntimeOnly ? 'Setup Speech Engine (26 MB)' : 'Download Parakeet'}
-          </Button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {!needsRuntimeOnly && !busyMode && (
+            <select
+              aria-label="Transcription model"
+              value={selectedModel}
+              onChange={(e) => setSelectedModel(e.target.value)}
+              style={{
+                background: 'var(--color-panel)', color: 'var(--color-text)',
+                border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-full)',
+                padding: '6px 12px', fontSize: '12px', cursor: 'pointer', outline: 'none',
+              }}
+            >
+              {STT_DOWNLOAD_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+          )}
+          {busyMode === 'model' ? (
+            <Button variant="secondary" size="sm" onClick={() => void cancelDownload(selectedModel)}>Cancel</Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={Boolean(busyMode)}
+              leftIcon={<Download size={13} />}
+              onClick={() => void handleInstall(needsRuntimeOnly ? 'runtime' : 'model')}
+            >
+              {needsRuntimeOnly ? 'Setup Speech Engine (26 MB)' : `Download ${activeOpt.shortName}`}
+            </Button>
+          )}
+        </div>
       </div>
       {err && <div style={{ fontSize: '11.5px', color: 'var(--color-danger)' }}>{err}</div>}
     </div>
