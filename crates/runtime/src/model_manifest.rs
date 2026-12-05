@@ -28,8 +28,8 @@ impl Default for PinnedModelManifest {
                 filename: "embeddinggemma-2-q8_0.gguf".to_string(),
                 url: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/main/embeddinggemma-2-Q8_0.gguf".to_string(),
                 size_bytes: 309_855_456,
-                expected_sha256: "0ac803e56aa216306210fbb7fe88c19adf40ccd4ebd5ffdcb63be9526501abef".to_string(),
-                engine_version: "llama.cpp-b3800".to_string(),
+                expected_sha256: "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135".to_string(),
+                engine_version: "llama.cpp-b12973".to_string(),
             },
             embedding_projector: ModelArtifact {
                 name: "mmproj-embeddinggemma-2-740m-f16".to_string(),
@@ -37,8 +37,8 @@ impl Default for PinnedModelManifest {
                 filename: "mmproj-embeddinggemma-2-q8_0.gguf".to_string(),
                 url: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/main/mmproj-embeddinggemma-2-Q8_0.gguf".to_string(),
                 size_bytes: 554_821_056,
-                expected_sha256: "0a4fdf5e45176d9de79965fcec34a3d4e0d8b84ae983bccdd6b4735a6b960a1e".to_string(),
-                engine_version: "llama.cpp-b3800".to_string(),
+                expected_sha256: "0531309472a6bc6f4b146c3736eee7795ec9db1903c25490d3c937490cef6dd8".to_string(),
+                engine_version: "llama.cpp-b12973".to_string(),
             },
             chat_standard: ModelArtifact {
                 name: "llama-3.2-3b-instruct-q4_k_m".to_string(),
@@ -46,8 +46,8 @@ impl Default for PinnedModelManifest {
                 filename: "llama-3.2-3b-instruct-q4_k_m.gguf".to_string(),
                 url: "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf".to_string(),
                 size_bytes: 2_019_377_696,
-                expected_sha256: "4cb1444f81355e47d236ada8190f0325ce46412a83f3ab62a1d63bb314592ebc".to_string(),
-                engine_version: "llama.cpp-b3800".to_string(),
+                expected_sha256: "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff".to_string(),
+                engine_version: "llama.cpp-b12973".to_string(),
             },
             chat_lite: ModelArtifact {
                 name: "smollm2-1.7b-instruct-q4_k_m".to_string(),
@@ -55,8 +55,8 @@ impl Default for PinnedModelManifest {
                 filename: "smollm2-1.7b-instruct-q4_k_m.gguf".to_string(),
                 url: "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf".to_string(),
                 size_bytes: 1_055_609_536,
-                expected_sha256: "697ef022637a26165cd8fdf936f4b7df15cff6c0a29430d8a9b16bfc0ee067e6".to_string(),
-                engine_version: "llama.cpp-b3800".to_string(),
+                expected_sha256: "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33".to_string(),
+                engine_version: "llama.cpp-b12973".to_string(),
             },
         }
     }

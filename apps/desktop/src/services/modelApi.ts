@@ -36,10 +36,10 @@ export interface DownloadProgress {
 }
 
 const fallbackModels: InstalledModelInfo[] = [
-  { name: 'embeddinggemma-2-740m-q8_0', filename: 'embeddinggemma-2-q8_0.gguf', installed: false, sizeBytes: 309855456, engineVersion: 'llama.cpp-b3800' },
-  { name: 'mmproj-embeddinggemma-2-740m-f16', filename: 'mmproj-embeddinggemma-2-q8_0.gguf', installed: false, sizeBytes: 554821056, engineVersion: 'llama.cpp-b3800' },
-  { name: 'llama-3.2-3b-instruct-q4_k_m', filename: 'llama-3.2-3b-instruct-q4_k_m.gguf', installed: false, sizeBytes: 2019377696, engineVersion: 'llama.cpp-b3800' },
-  { name: 'smollm2-1.7b-instruct-q4_k_m', filename: 'smollm2-1.7b-instruct-q4_k_m.gguf', installed: false, sizeBytes: 1055609536, engineVersion: 'llama.cpp-b3800' },
+  { name: 'embeddinggemma-2-740m-q8_0', filename: 'embeddinggemma-2-q8_0.gguf', installed: false, sizeBytes: 309855456, engineVersion: 'llama.cpp-b12973' },
+  { name: 'mmproj-embeddinggemma-2-740m-f16', filename: 'mmproj-embeddinggemma-2-q8_0.gguf', installed: false, sizeBytes: 554821056, engineVersion: 'llama.cpp-b12973' },
+  { name: 'llama-3.2-3b-instruct-q4_k_m', filename: 'llama-3.2-3b-instruct-q4_k_m.gguf', installed: false, sizeBytes: 2019377696, engineVersion: 'llama.cpp-b12973' },
+  { name: 'smollm2-1.7b-instruct-q4_k_m', filename: 'smollm2-1.7b-instruct-q4_k_m.gguf', installed: false, sizeBytes: 1055609536, engineVersion: 'llama.cpp-b12973' },
 ];
 
 export async function fetchModelStatus(): Promise<ModelConfigState> {

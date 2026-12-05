@@ -109,7 +109,7 @@ pub async fn download_stt_model(window: tauri::Window, downloads: tauri::State<'
 }
 
 #[tauri::command]
-pub async fn delete_model(model_name: String) -> Result<(), String> {
+pub async fn delete_model(app: tauri::AppHandle, model_name: String) -> Result<(), String> {
     let (dir, stt, low) = (get_models_dir(), PinnedSttManifest::default(), model_name.to_ascii_lowercase());
     if low == "parakeet-tdt-0.6b-v3" { let _ = std::fs::remove_dir_all(dir.join(PARAKEET_MODEL_DIR)); return Ok(()); }
     if low == "moonshine-tiny-en" { let _ = std::fs::remove_dir_all(dir.join(MOONSHINE_TINY_DIR)); return Ok(()); }
@@ -122,6 +122,7 @@ pub async fn delete_model(model_name: String) -> Result<(), String> {
     if let Some(a) = dl.manifest().find_artifact(&model_name) {
         let p = dir.join(&a.filename); if p.exists() { std::fs::remove_file(&p).map_err(|e| e.to_string())?; }
         for i in 0..4 { let _ = std::fs::remove_file(p.with_extension(format!("part{i}"))); }
+        let _ = crate::sidecar_manager::reload_sidecar_from_app(&app, false).await;
         return Ok(());
     }
     Err(format!("Unknown model: {model_name}"))

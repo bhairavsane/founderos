@@ -137,6 +137,9 @@ fn is_resident_mode(app: &tauri::AppHandle) -> bool {
 
 fn cleanup_before_quit(app: &tauri::AppHandle) {
     app_logger::log_event("INFO", "app", "Exiting Nodra cleanly");
+    if let Some(sidecar) = app.try_state::<crate::sidecar_manager::SharedSidecarState>() {
+        crate::sidecar_manager::stop_sidecar(sidecar.inner());
+    }
     if let Some(engine) = app.try_state::<Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>>>() {
         if let Ok(mut guard) = engine.inner().lock() {
             if let Some(mut mgr) = guard.take() {
