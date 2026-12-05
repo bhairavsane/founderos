@@ -4,19 +4,22 @@ import { setPreferredChatModel } from '../../services/api';
 
 interface ChatHealthPillProps {
   modelStatus: ModelConfigState | null;
+  isChecking?: boolean;
   allowSelect?: boolean;
   onModelChanged?: () => void;
 }
 
 export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
   modelStatus,
+  isChecking = false,
   allowSelect = false,
   onModelChanged,
 }) => {
   const connected = Boolean(modelStatus?.ollamaConnected);
   const models = modelStatus?.availableChatModels ?? [];
-  const active = modelStatus?.chatModel || 'Checking...';
+  const active = modelStatus?.chatModel || '';
   const isReady = connected && models.length > 0;
+  const showChecking = !isReady && Boolean(isChecking);
 
   const handleSelect = async (val: string) => {
     await setPreferredChatModel(val || null);
@@ -38,18 +41,39 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
         color: 'var(--color-secondary)',
       }}
     >
+      {showChecking ? (
+        <span
+          aria-hidden="true"
+          style={{
+            width: '10px',
+            height: '10px',
+            borderRadius: '50%',
+            border: '1.5px solid var(--color-hairline)',
+            borderTopColor: 'var(--color-accent)',
+            animation: 'spin 0.8s linear infinite',
+            flexShrink: 0,
+          }}
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          style={{
+            width: '7px',
+            height: '7px',
+            borderRadius: '50%',
+            background: isReady ? 'var(--color-success-dot)' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
+            flexShrink: 0,
+          }}
+        />
+      )}
       <span
-        aria-hidden="true"
         style={{
-          width: '7px',
-          height: '7px',
-          borderRadius: '50%',
-          background: isReady ? 'var(--color-success-dot)' : connected ? 'var(--color-warning)' : 'var(--color-danger)',
-          flexShrink: 0,
+          color: 'var(--color-text)',
+          fontWeight: 500,
+          ...(showChecking ? { animation: 'pulse 1.5s ease-in-out infinite' } : {}),
         }}
-      />
-      <span style={{ color: 'var(--color-text)', fontWeight: 500 }}>
-        {isReady ? 'Chat ready' : connected ? 'No chat model' : 'Local AI offline'}
+      >
+        {isReady ? 'Chat ready' : showChecking ? 'Checking local AI...' : connected ? 'No chat model' : 'Local AI offline'}
       </span>
       {allowSelect && isReady && models.length > 0 ? (
         <select
@@ -75,7 +99,7 @@ export const ChatHealthPill: React.FC<ChatHealthPillProps> = ({
         </select>
       ) : (
         <span style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
-          {modelStatus ? active : 'connecting...'}
+          {showChecking ? (active || 'starting engine...') : (active || 'unavailable')}
         </span>
       )}
     </div>

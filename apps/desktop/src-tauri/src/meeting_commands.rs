@@ -61,9 +61,38 @@ pub fn start_meeting_recording(
 }
 
 #[tauri::command]
+pub fn pause_meeting_recording(app: tauri::AppHandle, state: tauri::State<'_, Arc<MeetingServiceState>>) -> Result<DetectorSnapshot, String> {
+    state.audio.is_paused.store(true, Ordering::SeqCst);
+    let now = now_epoch_secs_i64();
+    let snap = {
+        let mut core = state.core.lock().map_err(|_| "Detector lock poisoned".to_string())?;
+        if core.phase == DetectorPhase::Recording { core.phase = DetectorPhase::Paused; }
+        core.snapshot(now, 0.0)
+    };
+    crate::meeting_popup::sync_meeting_popup(&app, &snap);
+    let _ = app.emit("meeting-detector-updated", &snap);
+    Ok(snap)
+}
+
+#[tauri::command]
+pub fn resume_meeting_recording(app: tauri::AppHandle, state: tauri::State<'_, Arc<MeetingServiceState>>) -> Result<DetectorSnapshot, String> {
+    state.audio.is_paused.store(false, Ordering::SeqCst);
+    let now = now_epoch_secs_i64();
+    let snap = {
+        let mut core = state.core.lock().map_err(|_| "Detector lock poisoned".to_string())?;
+        if core.phase == DetectorPhase::Paused { core.phase = DetectorPhase::Recording; }
+        core.snapshot(now, 0.0)
+    };
+    crate::meeting_popup::sync_meeting_popup(&app, &snap);
+    let _ = app.emit("meeting-detector-updated", &snap);
+    Ok(snap)
+}
+
+#[tauri::command]
 pub fn dismiss_meeting_prompt(app: tauri::AppHandle, state: tauri::State<'_, Arc<MeetingServiceState>>) -> Result<DetectorSnapshot, String> {
     if let Ok(mut buf) = state.audio.pre_roll.lock() { buf.zeroize_wipe(); }
     state.audio.is_preroll_capturing.store(false, Ordering::SeqCst);
+    state.audio.is_paused.store(false, Ordering::SeqCst);
     state.audio.is_capturing.store(false, Ordering::SeqCst);
     let now = now_epoch_secs_i64();
     let snap = {
@@ -118,6 +147,7 @@ pub async fn stop_meeting_recording(
     storage: tauri::State<'_, SqliteStorage>,
     retriever: tauri::State<'_, Arc<HybridRetriever>>,
 ) -> Result<MeetingDossier, String> {
+    state.audio.is_paused.store(false, Ordering::SeqCst);
     state.audio.is_capturing.store(false, Ordering::SeqCst);
     if let Ok(mut buf) = state.audio.pre_roll.lock() { buf.zeroize_wipe(); }
     let (meeting_id, title, segments, contradictions, unresolved) = {

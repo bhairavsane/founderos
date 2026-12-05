@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
-    "test": "node --import ./scripts/tsx-loader.mjs --test src/services/citationParser.test.ts src/services/queryIntent.test.ts src/services/memoryApi.test.ts src/components/ui/ProgressRing.test.ts src/utils/fileType.test.ts src/utils/mergeSearchResults.test.ts src/utils/hudActions.test.ts src/components/HUDActionDrawer.test.tsx src/components/HUDPreviewPane.test.tsx src/components/HUDClipboardPane.test.tsx src/components/SummonHUD.test.tsx src/components/models/ModelDownloadRow.test.tsx src/components/meeting/Meetings.test.tsx",
+    "test": "node --import ./scripts/tsx-loader.mjs --test src/services/citationParser.test.ts src/services/queryIntent.test.ts src/services/memoryApi.test.ts src/components/ui/ProgressRing.test.ts src/components/ui/ChatHealthPill.test.tsx src/utils/fileType.test.ts src/utils/mergeSearchResults.test.ts src/utils/hudActions.test.ts src/components/HUDActionDrawer.test.tsx src/components/HUDPreviewPane.test.tsx src/components/HUDClipboardPane.test.tsx src/components/SummonHUD.test.tsx src/components/models/ModelDownloadRow.test.tsx src/components/meeting/Meetings.test.tsx",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -52,6 +52,7 @@ export interface StartupStatus {
   vectorsLoaded: boolean;
   vectorCount: number;
   engineReady: boolean;
+  engineChecked?: boolean;
   ollamaOnline: boolean;
   activeChatModel?: string | null;
   activeEmbedModel?: string | null;

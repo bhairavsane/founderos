@@ -4,13 +4,13 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MeetingAutoPopup } from '../MeetingAutoPopup.tsx';
 import { ActionProofCard } from './ActionProofCard.tsx';
-import { SttEngineBadge } from './SttEngineBadge.tsx';
+import { DEFAULT_STT_MODEL, STT_DOWNLOAD_OPTIONS, SttEngineBadge } from './SttEngineBadge.tsx';
 import { SubtextAndDriftStrip } from './SubtextAndDriftStrip.tsx';
 import { IDLE_DETECTOR_SNAPSHOT } from '../../services/meetingApi.ts';
 import type { ActionProofBundle, DetectorSnapshot } from '../../types/meeting.ts';
 
 describe('Meetings UI components', () => {
-  test('MeetingAutoPopup renders 15s Brain-Load flashcard, stealth badge, and pre-roll seconds', () => {
+  test('MeetingAutoPopup renders friendly pre-roll prompt, wave animation, and Transcribe CTA', () => {
     const snap: DetectorSnapshot = {
       ...IDLE_DETECTOR_SNAPSHOT,
       phase: 'pre_roll_prompt',
@@ -39,10 +39,52 @@ describe('Meetings UI components', () => {
       />
     );
     assert.match(html, /Google Meet/);
+    assert.match(html, /Call detected/);
     assert.match(html, /Stealth/);
-    assert.match(html, /15s Brain-Load Flashcard/);
-    assert.match(html, /Pre-roll buffered: 28s/);
-    assert.match(html, /Start Notes/);
+    assert.match(html, /Last call: Acme Sync/);
+    assert.match(html, /3 open follow-ups/);
+    assert.match(html, /nodraWave/);
+    assert.match(html, /Transcribe/);
+  });
+
+  test('MeetingAutoPopup renders Pause, Resume, and Stop icon actions across recording and paused phases', () => {
+    const recHtml = renderToStaticMarkup(
+      <MeetingAutoPopup
+        snapshot={{ ...IDLE_DETECTOR_SNAPSHOT, phase: 'recording', platform: 'google_meet', elapsedSecs: 75 }}
+        onStart={() => {}}
+        onPause={() => {}}
+        onResume={() => {}}
+        onDismiss={() => {}}
+        onOpenCopilot={() => {}}
+        onIncinerate60s={() => {}}
+        onStop={() => {}}
+      />
+    );
+    assert.match(recHtml, /Transcribing/);
+    assert.match(recHtml, /1:15/);
+    assert.match(recHtml, /Pause/);
+    assert.match(recHtml, /Stop/);
+
+    const pausedHtml = renderToStaticMarkup(
+      <MeetingAutoPopup
+        snapshot={{ ...IDLE_DETECTOR_SNAPSHOT, phase: 'paused', platform: 'google_meet', elapsedSecs: 75 }}
+        onStart={() => {}}
+        onPause={() => {}}
+        onResume={() => {}}
+        onDismiss={() => {}}
+        onOpenCopilot={() => {}}
+        onIncinerate60s={() => {}}
+        onStop={() => {}}
+      />
+    );
+    assert.match(pausedHtml, /Paused/);
+    assert.match(pausedHtml, /Resume/);
+    assert.match(pausedHtml, /Stop/);
+  });
+
+  test('SttEngineBadge defaults to Moonshine Base instead of Parakeet', () => {
+    assert.equal(DEFAULT_STT_MODEL, 'moonshine-base-en');
+    assert.equal(STT_DOWNLOAD_OPTIONS[0].id, 'moonshine-base-en');
   });
 
   test('ActionProofCard renders soft advisory recommendation without decisive verdict', () => {

@@ -41,6 +41,13 @@ pub fn init_tray_and_lifecycle(app: &tauri::App, show_main_on_startup: bool) -> 
             }
         });
 
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .icon(tauri::include_image!("icons/tray/tray-template@2x.png"))
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon().cloned() {
         builder = builder.icon(icon);
     }

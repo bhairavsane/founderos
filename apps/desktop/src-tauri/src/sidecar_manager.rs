@@ -11,6 +11,8 @@ use std::time::Duration;
 use tauri::{Emitter, Manager};
 use tokio::sync::mpsc;
 
+const SIDECAR_HEALTH_TIMEOUT: Duration = Duration::from_secs(20);
+
 #[derive(Clone, Default)]
 pub struct SharedSidecarState(pub Arc<Mutex<Option<SidecarServer>>>);
 
@@ -92,7 +94,7 @@ pub async fn sync_sidecar_with_models(
     let mut server = SidecarServer::new_router(bin, preset_path, 2).map_err(|e| e.to_string())?;
     server.start().map_err(|e| e.to_string())?;
 
-    let healthy = server.wait_until_healthy(Duration::from_secs(6)).await;
+    let healthy = server.wait_until_healthy(SIDECAR_HEALTH_TIMEOUT).await;
     if !healthy {
         server.stop();
         shared_cfg.set_sidecar(None);

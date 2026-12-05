@@ -101,16 +101,32 @@ pub fn apply_screen_share_stealth(window: &tauri::WebviewWindow, stealth: bool) 
     }
     #[cfg(target_os = "macos")]
     {
-        use tauri_nspanel::objc2::{msg_send, runtime::AnyObject};
-        if let Ok(ns_win_ptr) = window.ns_window() {
-            unsafe {
-                let ns_win: *mut AnyObject = ns_win_ptr.cast();
-                let sharing: usize = if stealth { 0 } else { 1 };
-                let _: () = msg_send![ns_win, setSharingType: sharing];
+        use tauri::Manager;
+        let win = window.clone();
+        let app = window.app_handle().clone();
+        if let Err(e) = app.run_on_main_thread(move || {
+            use tauri_nspanel::objc2::{msg_send, runtime::AnyObject};
+            match win.ns_window() {
+                Ok(ns_win_ptr) => unsafe {
+                    let ns_win: *mut AnyObject = ns_win_ptr.cast();
+                    let sharing: usize = if stealth { 0 } else { 1 };
+                    let _: () = msg_send![ns_win, setSharingType: sharing];
+                },
+                Err(e) => crate::app_logger::log_event(
+                    "WARN",
+                    "meetings",
+                    &format!("Failed to access ns_window for stealth: {e}"),
+                ),
             }
-            return true;
+        }) {
+            crate::app_logger::log_event(
+                "WARN",
+                "meetings",
+                &format!("Failed to dispatch stealth to main thread: {e}"),
+            );
+            return false;
         }
-        false
+        true
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     { let _ = (window, stealth); false }

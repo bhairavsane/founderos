@@ -90,33 +90,58 @@ mod macos {
     struct AudioObjectPropertyAddress { m_selector: u32, m_scope: u32, m_element: u32 }
     #[link(name = "CoreAudio", kind = "framework")]
     extern "C" {
+        fn AudioObjectGetPropertyDataSize(in_object_id: u32, in_addr: *const AudioObjectPropertyAddress, qual_sz: u32, qual: *const std::ffi::c_void, out_sz: *mut u32) -> i32;
         fn AudioObjectGetPropertyData(in_object_id: u32, in_addr: *const AudioObjectPropertyAddress, qual_sz: u32, qual: *const std::ffi::c_void, io_sz: *mut u32, out_data: *mut std::ffi::c_void) -> i32;
     }
 
-    fn is_default_mic_running() -> bool {
-        let addr_dev = AudioObjectPropertyAddress { m_selector: u32::from_be_bytes(*b"dIn "), m_scope: u32::from_be_bytes(*b"glob"), m_element: 0 };
-        let (mut dev_id, mut sz) = (0u32, std::mem::size_of::<u32>() as u32);
-        if unsafe { AudioObjectGetPropertyData(1, &addr_dev, 0, std::ptr::null(), &mut sz, (&mut dev_id as *mut u32).cast()) } != 0 || dev_id == 0 {
-            return false;
-        }
+    fn is_device_mic_running(dev_id: u32) -> bool {
+        if dev_id == 0 { return false; }
         let addr_run = AudioObjectPropertyAddress { m_selector: u32::from_be_bytes(*b"gone"), m_scope: u32::from_be_bytes(*b"glob"), m_element: 0 };
         let (mut running, mut rsz) = (0u32, std::mem::size_of::<u32>() as u32);
         unsafe { AudioObjectGetPropertyData(dev_id, &addr_run, 0, std::ptr::null(), &mut rsz, (&mut running as *mut u32).cast()) == 0 && running != 0 }
     }
 
+    fn is_any_mic_running() -> bool {
+        let addr_devs = AudioObjectPropertyAddress { m_selector: u32::from_be_bytes(*b"dev#"), m_scope: u32::from_be_bytes(*b"glob"), m_element: 0 };
+        let mut bytes = 0u32;
+        if unsafe { AudioObjectGetPropertyDataSize(1, &addr_devs, 0, std::ptr::null(), &mut bytes) } == 0 && bytes >= 4 {
+            let mut devs = vec![0u32; (bytes as usize) / std::mem::size_of::<u32>()];
+            if unsafe { AudioObjectGetPropertyData(1, &addr_devs, 0, std::ptr::null(), &mut bytes, devs.as_mut_ptr().cast()) } == 0 {
+                let addr_in = AudioObjectPropertyAddress { m_selector: u32::from_be_bytes(*b"stm#"), m_scope: u32::from_be_bytes(*b"inpt"), m_element: 0 };
+                for dev_id in devs {
+                    let mut st_sz = 0u32;
+                    if unsafe { AudioObjectGetPropertyDataSize(dev_id, &addr_in, 0, std::ptr::null(), &mut st_sz) } == 0 && st_sz > 0 && is_device_mic_running(dev_id) {
+                        return true;
+                    }
+                }
+            }
+        }
+        let addr_dev = AudioObjectPropertyAddress { m_selector: u32::from_be_bytes(*b"dIn "), m_scope: u32::from_be_bytes(*b"glob"), m_element: 0 };
+        let (mut dev_id, mut sz) = (0u32, std::mem::size_of::<u32>() as u32);
+        unsafe { AudioObjectGetPropertyData(1, &addr_dev, 0, std::ptr::null(), &mut sz, (&mut dev_id as *mut u32).cast()) == 0 && is_device_mic_running(dev_id) }
+    }
+
+    fn format_signal_title(platform: MeetingPlatform, app_name: &str) -> String {
+        match platform {
+            MeetingPlatform::GoogleMeet => format!("Google Meet ({app_name})"),
+            _ => app_name.to_string(),
+        }
+    }
+
     pub fn scan_apps() -> Vec<DetectedWindowSignal> {
         let mut out = Vec::new();
-        let mic_running = is_default_mic_running();
+        let mic_running = is_any_mic_running();
         let ws = NSWorkspace::sharedWorkspace();
         let front = ws.frontmostApplication().and_then(|a| a.localizedName()).map(|n| n.to_string().to_ascii_lowercase());
         for app in ws.runningApplications().iter() {
             let Some(name) = app.localizedName().map(|n| n.to_string()) else { continue };
             let low = name.to_ascii_lowercase();
             if low.contains("zoom.us") || low.contains("microsoft teams") {
-                out.push(DetectedWindowSignal { platform: if low.contains("zoom") { MeetingPlatform::Zoom } else { MeetingPlatform::MsTeams }, title: name, process_name: low, mic_active: true });
+                let platform = if low.contains("zoom") { MeetingPlatform::Zoom } else { MeetingPlatform::MsTeams };
+                out.push(DetectedWindowSignal { platform, title: name, process_name: low, mic_active: true });
             } else if mic_running && (is_browser_process(&low) || low.contains("slack") || low.contains("webex")) && front.as_deref() == Some(low.as_str()) {
                 let platform = classify_active_mic_process(&low).unwrap_or(MeetingPlatform::GoogleMeet);
-                out.push(DetectedWindowSignal { platform, title: name, process_name: low, mic_active: true });
+                out.push(DetectedWindowSignal { platform, title: format_signal_title(platform, &name), process_name: low, mic_active: true });
             }
         }
         if out.is_empty() && mic_running {
@@ -124,7 +149,7 @@ mod macos {
                 let Some(name) = app.localizedName().map(|n| n.to_string()) else { continue };
                 let low = name.to_ascii_lowercase();
                 if let Some(platform) = classify_active_mic_process(&low) {
-                    out.push(DetectedWindowSignal { platform, title: name, process_name: low, mic_active: true });
+                    out.push(DetectedWindowSignal { platform, title: format_signal_title(platform, &name), process_name: low, mic_active: true });
                     break;
                 }
             }

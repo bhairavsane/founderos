@@ -11,11 +11,13 @@ pub mod ollama_tags;
 pub mod parallel_downloader;
 pub mod provider;
 pub mod sidecar_adapter;
+pub mod sidecar_chat_adapter;
 pub mod sidecar_manifest;
 pub mod sidecar_server;
 pub mod stt_adapter;
 pub mod stt_manifest;
 pub mod types;
+pub mod unified_chat_adapter;
 
 pub use chat_adapter::{ChatAdapter, OllamaChatAdapter, SidecarChatAdapter, UnifiedChatAdapter};
 pub use chat_stream::chat_model_priority;

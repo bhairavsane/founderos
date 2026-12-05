@@ -153,3 +153,23 @@ async fn sidecar_and_unified_chat_adapter_stream_openai_sse() {
     assert_eq!(model, "smollm2-1.7b-instruct-q4_k_m");
     assert_eq!(streamed, "Hello from sidecar [1].");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sidecar_health_check_fails_fast_when_process_exits() {
+    let mut server = nodra_runtime::SidecarServer::new(
+        std::path::PathBuf::from("/usr/bin/true"),
+        std::path::PathBuf::from("unused.gguf"),
+        None,
+    )
+    .expect("ephemeral port should bind");
+    server.start().expect("spawning /usr/bin/true should succeed");
+    let t0 = std::time::Instant::now();
+    let healthy = server.wait_until_healthy(std::time::Duration::from_secs(10)).await;
+    assert!(!healthy, "exited process must not report healthy");
+    assert!(
+        t0.elapsed() < std::time::Duration::from_secs(2),
+        "health check should fail fast on process exit instead of waiting 10s (elapsed {:?})",
+        t0.elapsed()
+    );
+}
