@@ -154,11 +154,18 @@ impl SharedInferenceConfig {
     }
 }
 
+struct CachedSidecarAdapter {
+    base_url: String,
+    embed_model: String,
+    has_mmproj: bool,
+    adapter: Arc<SidecarEmbeddingAdapter>,
+}
+
 pub struct HybridInferenceProvider {
     signature: VectorSignature,
     adapter: crate::embedding_adapter::OllamaEmbeddingAdapter,
     shared: SharedInferenceConfig,
-    sidecar_cache: RwLock<Option<(String, String, bool, Arc<SidecarEmbeddingAdapter>)>>,
+    sidecar_cache: RwLock<Option<CachedSidecarAdapter>>,
 }
 
 impl HybridInferenceProvider {
@@ -193,9 +200,12 @@ impl HybridInferenceProvider {
         let sc = snap.sidecar?;
         let embed_model = sc.embed_model?;
         if let Ok(guard) = self.sidecar_cache.read() {
-            if let Some((ref u, ref m, mm, ref cached)) = *guard {
-                if u == &sc.base_url && m == &embed_model && mm == sc.has_mmproj {
-                    return Some(cached.clone());
+            if let Some(ref cached) = *guard {
+                if cached.base_url == sc.base_url
+                    && cached.embed_model == embed_model
+                    && cached.has_mmproj == sc.has_mmproj
+                {
+                    return Some(cached.adapter.clone());
                 }
             }
         }
@@ -206,7 +216,12 @@ impl HybridInferenceProvider {
             sc.has_mmproj,
         ));
         if let Ok(mut guard) = self.sidecar_cache.write() {
-            *guard = Some((sc.base_url, embed_model, sc.has_mmproj, created.clone()));
+            *guard = Some(CachedSidecarAdapter {
+                base_url: sc.base_url,
+                embed_model,
+                has_mmproj: sc.has_mmproj,
+                adapter: created.clone(),
+            });
         }
         Some(created)
     }

@@ -50,17 +50,28 @@ use tauri::{Emitter, Manager};
 
 pub const OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
 
-fn spawn_background_init(
+struct BackgroundInitArgs {
     app_handle: tauri::AppHandle,
     storage: SqliteStorage,
     vector_repo: Arc<MmapVectorStore>,
     pipeline: Arc<nodra_pipeline::IngestionPipeline>,
-    _watcher: Option<Arc<nodra_pipeline::WatcherService>>,
     engine_state: Arc<Mutex<Option<nodra_runtime::InferenceEngineManager>>>,
     sidecar_state: sidecar_manager::SharedSidecarState,
     shared_cfg: nodra_runtime::SharedInferenceConfig,
     startup_status: SharedStartupStatus,
-) {
+}
+
+fn spawn_background_init(args: BackgroundInitArgs) {
+    let BackgroundInitArgs {
+        app_handle,
+        storage,
+        vector_repo,
+        pipeline,
+        engine_state,
+        sidecar_state,
+        shared_cfg,
+        startup_status,
+    } = args;
     let (ss_vec, app_vec) = (startup_status.clone(), app_handle.clone());
     let (st_scope, app_scope) = (storage.clone(), app_vec.clone());
     tauri::async_runtime::spawn(async move {
@@ -216,7 +227,17 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray::ensure_autostart_registered();
     let _ = shortcut_manager::init_shortcuts(app.handle());
     if summon_on_boot { let _ = hud_commands::toggle_hud_window(app.handle()); }
-    spawn_background_init(app.handle().clone(), storage, vector_repo, pipeline, watcher, engine_state, sidecar_state, shared_cfg, startup_status);
+    let _ = watcher;
+    spawn_background_init(BackgroundInitArgs {
+        app_handle: app.handle().clone(),
+        storage,
+        vector_repo,
+        pipeline,
+        engine_state,
+        sidecar_state,
+        shared_cfg,
+        startup_status,
+    });
     Ok(())
 }
 
